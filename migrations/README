@@ -1,0 +1,16 @@
+Generic single-database configuration.
+
+# Tạo migration mới sau khi thay đổi model
+.venv\Scripts\python.exe -m alembic revision --autogenerate -m "tên_thay_đổi"
+
+# Chạy migration lên DB
+.venv\Scripts\python.exe -m alembic upgrade head
+
+# Rollback 1 bước
+.venv\Scripts\python.exe -m alembic downgrade -1
+
+# Xem version hiện tại
+.venv\Scripts\python.exe -m alembic current
+
+# Xem lịch sử migration
+.venv\Scripts\python.exe -m alembic history

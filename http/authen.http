@@ -1,0 +1,26 @@
+@baseUrl = http://localhost:8000/api/v1
+
+### [LOGIN] Đăng nhập
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "john@example.com",
+  "password": "secret1234"
+}
+
+###
+
+### [REFRESH] Làm mới access token
+POST {{baseUrl}}/auth/refresh
+Content-Type: application/json
+
+{
+  "refreshToken": "your-refresh-token-here"
+}
+
+###
+
+### [LOGOUT] Đăng xuất
+POST {{baseUrl}}/auth/logout
+Authorization: Bearer your-access-token-here

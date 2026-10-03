@@ -1,0 +1,76 @@
+@baseUrl = http://localhost:8000/api/v1
+@userId = 00000000-0000-0000-0000-000000000001
+
+### [LIST] Lấy danh sách users
+GET {{baseUrl}}/users/
+
+###
+
+### [LIST] Phân trang
+GET {{baseUrl}}/users/?$top=10&$skip=0
+
+###
+
+### [LIST] Filter theo role
+GET {{baseUrl}}/users/?$filter=role eq 'admin'
+
+###
+
+### [LIST] Sort theo ngày tạo
+GET {{baseUrl}}/users/?$orderby=createdAt desc
+
+###
+
+### [GET] Lấy thông tin 1 user
+GET {{baseUrl}}/users/{{userId}}
+
+###
+
+### [CREATE] Tạo user mới
+POST {{baseUrl}}/users/
+Content-Type: application/json
+
+{
+  "username": "johndoe",
+  "fullname": "John Doe",
+  "email": "john@example.com",
+  "gender": "male",
+  "role": "user",
+  "password": "secret1234",
+  "phoneNumber": "0912345678",
+  "avatarUrl": null
+}
+
+###
+
+### [UPDATE] Cập nhật toàn bộ thông tin user
+PUT {{baseUrl}}/users/{{userId}}
+Content-Type: application/json
+
+{
+  "username": "johndoe",
+  "fullname": "John Doe Updated",
+  "email": "john@example.com",
+  "gender": "male",
+  "role": "admin",
+  "password": "newpassword123",
+  "isActive": true,
+  "phoneNumber": "0912345678",
+  "avatarUrl": "https://example.com/avatar.png"
+}
+
+###
+
+### [PATCH] Cập nhật một phần
+PATCH {{baseUrl}}/users/{{userId}}
+Content-Type: application/json
+
+{
+  "fullname": "John Doe Patched",
+  "isActive": false
+}
+
+###
+
+### [DELETE] Xóa user
+DELETE {{baseUrl}}/users/{{userId}}

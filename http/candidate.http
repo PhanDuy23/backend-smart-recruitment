@@ -1,0 +1,38 @@
+@baseUrl = http://localhost:8000/api/v1
+@candidateId = 00000000-0000-0000-0000-000000000001
+
+### [LIST] Lấy danh sách ứng viên
+GET {{baseUrl}}/candidates/
+
+###
+
+### [LIST] Phân trang
+GET {{baseUrl}}/candidates/?$top=10&$skip=0
+
+###
+
+### [GET] Lấy thông tin 1 ứng viên
+GET {{baseUrl}}/candidates/{{candidateId}}
+
+###
+
+### [CREATE] Tạo hồ sơ ứng viên
+POST {{baseUrl}}/candidates/
+Content-Type: application/json
+
+{
+}
+
+###
+
+### [PATCH] Cập nhật hồ sơ ứng viên
+PATCH {{baseUrl}}/candidates/{{candidateId}}
+Content-Type: application/json
+
+{
+}
+
+###
+
+### [DELETE] Xóa hồ sơ ứng viên
+DELETE {{baseUrl}}/candidates/{{candidateId}}
