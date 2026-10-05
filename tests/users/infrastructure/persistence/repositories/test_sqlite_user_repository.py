@@ -5,7 +5,7 @@ from modules.users.domain.entities import User
 from modules.users.domain.interfaces.repositories import (
     UserRepositoryABC,
 )
-from modules.users.infrastructure.persistence.models.sqlite import (
+from modules.users.infrastructure.persistence.models.orm import (
     UserModel,
 )
 from shared.helpers.odata_helper import ODataHelper

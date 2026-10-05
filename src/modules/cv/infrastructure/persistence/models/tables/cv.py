@@ -1,0 +1,99 @@
+from datetime import UTC, datetime
+from decimal import Decimal
+from uuid import UUID, uuid4
+
+from sqlalchemy import DateTime, Enum, ForeignKey, Numeric, String, Text
+from sqlalchemy.orm import Mapped, mapped_column
+
+from modules.cv.domain.entities import Cv
+from modules.cv.domain.enums import CvProcessingStatus, CvStatus
+from modules.cv.infrastructure.persistence.models.orm import BaseModel
+
+
+class CvModel(BaseModel):
+    __tablename__ = 'cvs'
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    tenant_id: Mapped[UUID] = mapped_column(nullable=False, index=True)
+    candidate_id: Mapped[UUID] = mapped_column(
+        ForeignKey('candidates.id', ondelete='CASCADE'), nullable=False
+    )
+    cv_level_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey('cv_levels.id', ondelete='SET NULL'), nullable=True
+    )
+    title: Mapped[str] = mapped_column(String(255), nullable=False)
+    summary: Mapped[str | None] = mapped_column(Text, nullable=True)
+    total_years_of_experience: Mapped[Decimal | None] = mapped_column(
+        Numeric(5, 2), nullable=True
+    )
+    expected_salary: Mapped[Decimal | None] = mapped_column(
+        Numeric(12, 2), nullable=True
+    )
+    currency: Mapped[str | None] = mapped_column(String(10), nullable=True)
+    available_from: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    processing_status: Mapped[CvProcessingStatus] = mapped_column(
+        Enum(CvProcessingStatus),
+        nullable=False,
+        default=CvProcessingStatus.PENDING,
+    )
+    status: Mapped[CvStatus] = mapped_column(
+        Enum(CvStatus), nullable=False, default=CvStatus.DRAFT
+    )
+    created_by: Mapped[UUID | None] = mapped_column(nullable=True)
+    updated_by: Mapped[UUID | None] = mapped_column(nullable=True)
+    deleted_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True, default=None
+    )
+
+    def to_entity(self) -> Cv:
+        return Cv(
+            id=self.id,
+            tenant_id=self.tenant_id,
+            candidate_id=self.candidate_id,
+            cv_level_id=self.cv_level_id,
+            title=self.title,
+            summary=self.summary,
+            total_years_of_experience=self.total_years_of_experience,
+            expected_salary=self.expected_salary,
+            currency=self.currency,
+            available_from=(
+                self.available_from.timestamp() if self.available_from else None
+            ),
+            processing_status=self.processing_status,
+            status=self.status,
+            created_by=self.created_by,
+            updated_by=self.updated_by,
+            deleted_at=self.deleted_at.timestamp() if self.deleted_at else None,
+            created_at=self.created_at.timestamp(),
+            updated_at=self.updated_at.timestamp(),
+        )
+
+    @classmethod
+    def from_entity(cls, entity: Cv) -> 'CvModel':
+        return cls(
+            id=entity.id,
+            tenant_id=entity.tenant_id,
+            candidate_id=entity.candidate_id,
+            cv_level_id=entity.cv_level_id,
+            title=entity.title,
+            summary=entity.summary,
+            total_years_of_experience=entity.total_years_of_experience,
+            expected_salary=entity.expected_salary,
+            currency=entity.currency,
+            available_from=(
+                datetime.fromtimestamp(entity.available_from, tz=UTC)
+                if entity.available_from
+                else None
+            ),
+            processing_status=entity.processing_status,
+            status=entity.status,
+            created_by=entity.created_by,
+            updated_by=entity.updated_by,
+            deleted_at=(
+                datetime.fromtimestamp(entity.deleted_at, tz=UTC)
+                if entity.deleted_at
+                else None
+            ),
+        )

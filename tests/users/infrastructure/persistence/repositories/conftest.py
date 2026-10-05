@@ -7,11 +7,11 @@ from modules.users.domain.entities import User
 from modules.users.domain.interfaces.repositories import (
     UserRepositoryABC,
 )
-from modules.users.infrastructure.persistence.models.sqlite import (
+from modules.users.infrastructure.persistence.models.orm import (
     BaseModel,
     UserModel,
 )
-from modules.users.infrastructure.persistence.repositories.sqlite import (
+from modules.users.infrastructure.persistence.repositories.orm import (
     SQLiteUserRepository,
 )
 from shared.utils.validation_types import HashedSecretStr

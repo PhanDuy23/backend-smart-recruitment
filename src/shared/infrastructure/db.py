@@ -9,7 +9,7 @@ def register_model(base_model: type[ActiveRecordBaseModel]) -> None:
     Call this once per module, typically in the module's di.py or models/__init__.py:
 
         from shared.infrastructure.db import register_model
-        from modules.users.infrastructure.persistence.models.sqlite import BaseModel
+        from modules.users.infrastructure.persistence.models.orm import BaseModel
         register_model(BaseModel)
     """
     _registry.add(base_model)

@@ -1,0 +1,136 @@
+from decimal import Decimal
+from typing import Self
+from uuid import UUID
+
+from pydantic import Field
+
+from modules.cv.domain.enums import CvProcessingStatus, CvStatus
+from shared.domain.bases.entity import Entity
+
+
+class Cv(Entity):
+    tenant_id: UUID
+    candidate_id: UUID
+    cv_level_id: UUID | None = None
+
+    title: str = Field(min_length=1, max_length=255)
+    summary: str | None = None
+
+    total_years_of_experience: Decimal | None = None
+    expected_salary: Decimal | None = None
+    currency: str | None = Field(default=None, max_length=10)
+    available_from: float | None = None  # Unix timestamp (date precision)
+
+    processing_status: CvProcessingStatus = CvProcessingStatus.PENDING
+    status: CvStatus = CvStatus.DRAFT
+
+    created_by: UUID | None = None
+    updated_by: UUID | None = None
+    deleted_at: float | None = None  # Unix timestamp, None = not deleted
+
+    @property
+    def is_deleted(self) -> bool:
+        return self.deleted_at is not None
+
+    @property
+    def is_processed(self) -> bool:
+        return self.processing_status == CvProcessingStatus.COMPLETED
+
+    class Builder(Entity.Builder):
+        def __init__(self) -> None:
+            super().__init__()
+            self._tenant_id = None
+            self._candidate_id = None
+            self._cv_level_id = None
+            self._title = None
+            self._summary = None
+            self._total_years_of_experience = None
+            self._expected_salary = None
+            self._currency = None
+            self._available_from = None
+            self._processing_status = CvProcessingStatus.PENDING
+            self._status = CvStatus.DRAFT
+            self._created_by = None
+            self._updated_by = None
+            self._deleted_at = None
+
+        def with_tenant_id(self, tenant_id: UUID) -> Self:
+            self._tenant_id = tenant_id
+            return self
+
+        def with_candidate_id(self, candidate_id: UUID) -> Self:
+            self._candidate_id = candidate_id
+            return self
+
+        def with_cv_level_id(self, cv_level_id: UUID | None) -> Self:
+            self._cv_level_id = cv_level_id
+            return self
+
+        def with_title(self, title: str) -> Self:
+            self._title = title
+            return self
+
+        def with_summary(self, summary: str | None) -> Self:
+            self._summary = summary
+            return self
+
+        def with_total_years_of_experience(
+            self, total_years_of_experience: Decimal | None
+        ) -> Self:
+            self._total_years_of_experience = total_years_of_experience
+            return self
+
+        def with_expected_salary(self, expected_salary: Decimal | None) -> Self:
+            self._expected_salary = expected_salary
+            return self
+
+        def with_currency(self, currency: str | None) -> Self:
+            self._currency = currency
+            return self
+
+        def with_available_from(self, available_from: float | None) -> Self:
+            self._available_from = available_from
+            return self
+
+        def with_processing_status(
+            self, processing_status: CvProcessingStatus | str
+        ) -> Self:
+            self._processing_status = processing_status
+            return self
+
+        def with_status(self, status: CvStatus | str) -> Self:
+            self._status = status
+            return self
+
+        def with_created_by(self, created_by: UUID | None) -> Self:
+            self._created_by = created_by
+            return self
+
+        def with_updated_by(self, updated_by: UUID | None) -> Self:
+            self._updated_by = updated_by
+            return self
+
+        def with_deleted_at(self, deleted_at: float | None) -> Self:
+            self._deleted_at = deleted_at
+            return self
+
+        def build(self) -> 'Cv':
+            return Cv.model_validate(
+                {
+                    'id': self._id,
+                    'tenant_id': self._tenant_id,
+                    'candidate_id': self._candidate_id,
+                    'cv_level_id': self._cv_level_id,
+                    'title': self._title,
+                    'summary': self._summary,
+                    'total_years_of_experience': self._total_years_of_experience,
+                    'expected_salary': self._expected_salary,
+                    'currency': self._currency,
+                    'available_from': self._available_from,
+                    'processing_status': self._processing_status,
+                    'status': self._status,
+                    'created_by': self._created_by,
+                    'updated_by': self._updated_by,
+                    'deleted_at': self._deleted_at,
+                }
+            )

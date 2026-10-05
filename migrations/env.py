@@ -5,14 +5,15 @@ from alembic import context
 from sqlalchemy import pool
 from sqlalchemy.ext.asyncio import async_engine_from_config
 
-# ── Load project settings (reads .env automatically) ──────────────────────────
-from core.config import settings
-
-# ── Import all models so their metadata is registered ─────────────────────────
-# Add one import per module as the project grows:
+import modules.cv.infrastructure.persistence.models  # noqa: F401
 import modules.users.infrastructure.persistence.models  # noqa: F401
 
-from modules.users.infrastructure.persistence.models.sqlite import BaseModel
+# ── Load project settings (reads .env automatically) ──────────────────────────
+from core.config import settings
+from modules.cv.infrastructure.persistence.models.orm import BaseModel as CvBaseModel
+from modules.users.infrastructure.persistence.models.orm import (
+    BaseModel as UsersBaseModel,
+)
 
 # ── Alembic config ─────────────────────────────────────────────────────────────
 config = context.config
@@ -27,7 +28,7 @@ _db_url = settings.database.url.get_secret_value().replace(
 )
 config.set_main_option('sqlalchemy.url', _db_url)
 
-target_metadata = BaseModel.metadata
+target_metadata = [UsersBaseModel.metadata, CvBaseModel.metadata]
 
 
 # ── Offline mode ───────────────────────────────────────────────────────────────
