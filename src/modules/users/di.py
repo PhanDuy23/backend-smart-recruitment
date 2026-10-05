@@ -11,7 +11,7 @@ from modules.users.infrastructure.instrumentation.use_cases import (
     ListUsersInstrumentation,
     UpdateUserInstrumentation,
 )
-from modules.users.infrastructure.persistence.repositories.sqlite import (
+from modules.users.infrastructure.persistence.repositories.orm import (
     SQLiteUserRepository,
 )
 from shared.application.instrumentation import (

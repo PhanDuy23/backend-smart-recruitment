@@ -1,6 +1,6 @@
 from sqladmin import ModelView
 
-from modules.users.infrastructure.persistence.models.sqlite import (
+from modules.users.infrastructure.persistence.models.orm import (
     UserModel,
 )
 
