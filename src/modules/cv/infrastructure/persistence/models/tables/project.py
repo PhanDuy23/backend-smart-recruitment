@@ -2,7 +2,7 @@ from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
 from sqlalchemy import DateTime, ForeignKey, String, Text
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from modules.cv.domain.entities import Project
 from modules.cv.infrastructure.persistence.models.orm import BaseModel
@@ -32,6 +32,13 @@ class ProjectModel(BaseModel):
     github_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
     created_by: Mapped[UUID | None] = mapped_column(nullable=True)
     updated_by: Mapped[UUID | None] = mapped_column(nullable=True)
+
+    # ── Relationships ──────────────────────────────────────────────────────────
+    cv: Mapped['CvModel'] = relationship(  # noqa: F821
+        'CvModel',
+        back_populates='projects',
+        lazy='select',
+    )
 
     def to_entity(self) -> Project:
         return Project(

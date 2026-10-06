@@ -1,0 +1,94 @@
+"""Mock in-memory repository cho Cv — dùng trong test."""
+
+from decimal import Decimal
+from typing import Any
+from uuid import UUID
+
+from odata_v4_query import ODataQueryOptions
+from pydantic import BaseModel
+
+from modules.cv.domain.entities.cv import Cv
+from modules.cv.domain.enums import CvProcessingStatus, CvStatus
+from modules.cv.domain.interfaces.cv_repository import CvRepositoryABC
+from shared.infrastructure.persistence.repositories.mock import MockRepository
+
+
+class _MockCvModel(BaseModel):
+    id: UUID
+    tenant_id: UUID
+    candidate_id: UUID
+    cv_level_id: UUID | None = None
+    title: str
+    summary: str | None = None
+    total_years_of_experience: Decimal | None = None
+    expected_salary: Decimal | None = None
+    currency: str | None = None
+    available_from: float | None = None
+    processing_status: str = CvProcessingStatus.PENDING
+    status: str = CvStatus.DRAFT
+    created_by: UUID | None = None
+    updated_by: UUID | None = None
+    deleted_at: float | None = None
+    created_at: float = 0.0
+    updated_at: float = 0.0
+
+    def to_entity(self) -> Cv:
+        return Cv(
+            id=self.id,
+            tenant_id=self.tenant_id,
+            candidate_id=self.candidate_id,
+            cv_level_id=self.cv_level_id,
+            title=self.title,
+            summary=self.summary,
+            total_years_of_experience=self.total_years_of_experience,
+            expected_salary=self.expected_salary,
+            currency=self.currency,
+            available_from=self.available_from,
+            processing_status=self.processing_status,  # type: ignore[arg-type]
+            status=self.status,  # type: ignore[arg-type]
+            created_by=self.created_by,
+            updated_by=self.updated_by,
+            deleted_at=self.deleted_at,
+            created_at=self.created_at,
+            updated_at=self.updated_at,
+        )
+
+    @classmethod
+    def from_entity(cls, entity: Cv) -> '_MockCvModel':
+        return cls(
+            id=entity.id,
+            tenant_id=entity.tenant_id,
+            candidate_id=entity.candidate_id,
+            cv_level_id=entity.cv_level_id,
+            title=entity.title,
+            summary=entity.summary,
+            total_years_of_experience=entity.total_years_of_experience,
+            expected_salary=entity.expected_salary,
+            currency=entity.currency,
+            available_from=entity.available_from,
+            processing_status=entity.processing_status.value,
+            status=entity.status.value,
+            created_by=entity.created_by,
+            updated_by=entity.updated_by,
+            deleted_at=entity.deleted_at,
+            created_at=entity.created_at,
+            updated_at=entity.updated_at,
+        )
+
+
+class MockCvRepository(
+    MockRepository[Cv, _MockCvModel], CvRepositoryABC
+):
+    def _to_mock_model(self, entity: Cv, **_kwargs: Any) -> _MockCvModel:
+        return _MockCvModel.from_entity(entity)
+
+    async def all_by_candidate(
+        self,
+        candidate_id: UUID,
+        odata_options: ODataQueryOptions | None = None,  # noqa: ARG002
+    ) -> list[Cv]:
+        return [
+            m.to_entity()
+            for m in self._storage.values()
+            if m.candidate_id == candidate_id
+        ]

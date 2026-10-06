@@ -2,7 +2,7 @@ from uuid import UUID, uuid4
 
 from sqlalchemy import Enum, ForeignKey, String, Text
 from sqlalchemy.dialects.postgresql import ENUM
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from modules.cv.domain.entities import CvFile
 from modules.cv.domain.enums import CvFileType, CvProcessingStatus
@@ -29,6 +29,13 @@ class CvFileModel(BaseModel):
     )
     is_primary: Mapped[bool] = mapped_column(nullable=False, default=False)
     created_by: Mapped[UUID | None] = mapped_column(nullable=True)
+
+    # ── Relationships ──────────────────────────────────────────────────────────
+    cv: Mapped['CvModel'] = relationship(  # noqa: F821
+        'CvModel',
+        back_populates='files',
+        lazy='select',
+    )
 
     def to_entity(self) -> CvFile:
         return CvFile(

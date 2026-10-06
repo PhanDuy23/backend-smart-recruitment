@@ -3,7 +3,7 @@ from uuid import UUID
 
 from odata_v4_query import ODataQueryOptions
 
-from modules.cv.cv_profile.domain.entities.cv import Cv
+from modules.cv.domain.entities.cv import Cv
 from shared.domain.bases.repository import RepositoryABC
 
 

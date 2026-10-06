@@ -9,7 +9,7 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
 )
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from modules.cv.domain.entities import CvSkill, Skill
 from modules.cv.domain.enums import SkillType
@@ -27,6 +27,13 @@ class SkillModel(BaseModel):
     skill_type: Mapped[SkillType] = mapped_column(Enum(SkillType), nullable=False)
     name: Mapped[str] = mapped_column(String(100), nullable=False)
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+    # ── Relationships ──────────────────────────────────────────────────────────
+    cv_skills: Mapped[list['CvSkillModel']] = relationship(
+        'CvSkillModel',
+        back_populates='skill',
+        lazy='select',
+    )
 
     def to_entity(self) -> Skill:
         return Skill(
@@ -69,6 +76,18 @@ class CvSkillModel(BaseModel):
     )
     created_by: Mapped[UUID | None] = mapped_column(nullable=True)
     updated_by: Mapped[UUID | None] = mapped_column(nullable=True)
+
+    # ── Relationships ──────────────────────────────────────────────────────────
+    cv: Mapped['CvModel'] = relationship(  # noqa: F821
+        'CvModel',
+        back_populates='cv_skills',
+        lazy='select',
+    )
+    skill: Mapped['SkillModel'] = relationship(
+        'SkillModel',
+        back_populates='cv_skills',
+        lazy='select',
+    )
 
     def to_entity(self) -> CvSkill:
         return CvSkill(
