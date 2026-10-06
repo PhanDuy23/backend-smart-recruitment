@@ -1,7 +1,7 @@
 from uuid import UUID, uuid4
 
 from sqlalchemy import Enum, ForeignKey, String, UniqueConstraint
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from modules.cv.domain.entities import CvLanguage, Language
 from modules.cv.domain.enums import Proficiency
@@ -20,6 +20,13 @@ class LanguageModel(BaseModel):
     tenant_id: Mapped[UUID] = mapped_column(nullable=False, index=True)
     name: Mapped[str] = mapped_column(String(100), nullable=False)
     code: Mapped[str | None] = mapped_column(String(20), nullable=True)
+
+    # ── Relationships ──────────────────────────────────────────────────────────
+    cv_languages: Mapped[list['CvLanguageModel']] = relationship(
+        'CvLanguageModel',
+        back_populates='language',
+        lazy='select',
+    )
 
     def to_entity(self) -> Language:
         return Language(
@@ -63,6 +70,18 @@ class CvLanguageModel(BaseModel):
     certificate: Mapped[str | None] = mapped_column(String(255), nullable=True)
     created_by: Mapped[UUID | None] = mapped_column(nullable=True)
     updated_by: Mapped[UUID | None] = mapped_column(nullable=True)
+
+    # ── Relationships ──────────────────────────────────────────────────────────
+    cv: Mapped['CvModel'] = relationship(  # noqa: F821
+        'CvModel',
+        back_populates='cv_languages',
+        lazy='select',
+    )
+    language: Mapped['LanguageModel'] = relationship(
+        'LanguageModel',
+        back_populates='cv_languages',
+        lazy='select',
+    )
 
     def to_entity(self) -> CvLanguage:
         return CvLanguage(

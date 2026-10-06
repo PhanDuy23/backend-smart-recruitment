@@ -33,6 +33,9 @@ ignore = [
     "N805",    # First argument of a method should be named `self`
     "PERF203", # try-except within a loop incurs performance overhead
     "PGH003",  # Use specific rule codes when ignoring type issues
+    "TC001", # Move application import into a type-checking block
+    "TC003", # Move standard library import into a type-checking block
+    "PLR0911", # Too many return statements
     "PLR0913", # Too many arguments in function definition
     "S104",    # Possible binding to all interfaces
     "RUF012",  # Mutable class attributes should be annotated with `typing.ClassVar`
@@ -42,8 +45,12 @@ ignore = [
 
 [lint.per-file-ignores]
 "tests/*" = [
+    "ANN001", # Missing type annotation for public function argument
     "ANN201", # Missing type annotation for public function
-    "INP001", # File is part of an implicit namespace package, but does not include an `__init__.py` file
+    "ARG001", # Unused function argument (fixtures injected by pytest)
+    "INP001", # File is part of an implicit namespace package
+    "PLC0415", # import should be at top-level (fixture-level imports OK)
+    "PLR2004", # Magic value in comparison (HTTP status codes in assertions)
     "S101",   # Use of `assert` detected
 ]
 

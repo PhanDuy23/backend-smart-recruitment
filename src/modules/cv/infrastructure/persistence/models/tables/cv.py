@@ -3,7 +3,7 @@ from decimal import Decimal
 from uuid import UUID, uuid4
 
 from sqlalchemy import DateTime, Enum, ForeignKey, Numeric, String, Text
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from modules.cv.domain.entities import Cv
 from modules.cv.domain.enums import CvProcessingStatus, CvStatus
@@ -45,6 +45,55 @@ class CvModel(BaseModel):
     updated_by: Mapped[UUID | None] = mapped_column(nullable=True)
     deleted_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True, default=None
+    )
+
+    # ── Relationships ──────────────────────────────────────────────────────────
+    candidate: Mapped['CandidateModel'] = relationship(  # noqa: F821
+        'CandidateModel',
+        back_populates='cvs',
+        lazy='select',
+    )
+    files: Mapped[list['CvFileModel']] = relationship(  # noqa: F821
+        'CvFileModel',
+        back_populates='cv',
+        lazy='selectin',
+        cascade='all, delete-orphan',
+    )
+    work_experiences: Mapped[list['WorkExperienceModel']] = relationship(  # noqa: F821
+        'WorkExperienceModel',
+        back_populates='cv',
+        lazy='selectin',
+        cascade='all, delete-orphan',
+    )
+    educations: Mapped[list['EducationModel']] = relationship(  # noqa: F821
+        'EducationModel',
+        back_populates='cv',
+        lazy='selectin',
+        cascade='all, delete-orphan',
+    )
+    projects: Mapped[list['ProjectModel']] = relationship(  # noqa: F821
+        'ProjectModel',
+        back_populates='cv',
+        lazy='selectin',
+        cascade='all, delete-orphan',
+    )
+    certificates: Mapped[list['CertificateModel']] = relationship(  # noqa: F821
+        'CertificateModel',
+        back_populates='cv',
+        lazy='selectin',
+        cascade='all, delete-orphan',
+    )
+    cv_skills: Mapped[list['CvSkillModel']] = relationship(  # noqa: F821
+        'CvSkillModel',
+        back_populates='cv',
+        lazy='selectin',
+        cascade='all, delete-orphan',
+    )
+    cv_languages: Mapped[list['CvLanguageModel']] = relationship(  # noqa: F821
+        'CvLanguageModel',
+        back_populates='cv',
+        lazy='selectin',
+        cascade='all, delete-orphan',
     )
 
     def to_entity(self) -> Cv:

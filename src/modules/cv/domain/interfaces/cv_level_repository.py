@@ -1,6 +1,6 @@
 from abc import abstractmethod
 
-from modules.cv.cv_profile.domain.entities.cv_level import CvLevel
+from modules.cv.domain.entities.cv_level import CvLevel
 from shared.domain.bases.repository import RepositoryABC
 
 

@@ -3,7 +3,7 @@ from decimal import Decimal
 from uuid import UUID, uuid4
 
 from sqlalchemy import DateTime, ForeignKey, Numeric, String, Text
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from modules.cv.domain.entities import Education
 from modules.cv.infrastructure.persistence.models.orm import BaseModel
@@ -30,6 +30,13 @@ class EducationModel(BaseModel):
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_by: Mapped[UUID | None] = mapped_column(nullable=True)
     updated_by: Mapped[UUID | None] = mapped_column(nullable=True)
+
+    # ── Relationships ──────────────────────────────────────────────────────────
+    cv: Mapped['CvModel'] = relationship(  # noqa: F821
+        'CvModel',
+        back_populates='educations',
+        lazy='select',
+    )
 
     def to_entity(self) -> Education:
         return Education(

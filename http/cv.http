@@ -1,0 +1,80 @@
+@baseUrl = http://localhost:8000/api/v1
+@tenantId = 9d8c7b6a-5f4e-3d2c-1b0a-987654321000
+@cvId = 00000000-0000-0000-0000-000000000000
+@candidateId = 00000000-0000-0000-0000-000000000000
+
+# ---------------------------------------------------------------------------
+# Upload CV
+# ---------------------------------------------------------------------------
+# Lưu ý: Thay đường dẫn file thực tế vào "< ./path/to/your-file.pdf"
+# IDE hỗ trợ multipart/form-data với cú pháp `< <path>` cho binary file.
+# ---------------------------------------------------------------------------
+
+### [UPLOAD] Upload file CV — PDF
+POST {{baseUrl}}/cvs/upload?tenant_id={{tenantId}}
+Content-Type: multipart/form-data; boundary=----FormBoundary7MA4YWxkTrZu0gW
+
+------FormBoundary7MA4YWxkTrZu0gW
+Content-Disposition: form-data; name="file"; filename="cv_example.pdf"
+Content-Type: application/pdf
+
+< ./cv_example.pdf
+------FormBoundary7MA4YWxkTrZu0gW--
+
+###
+
+### [UPLOAD] Upload file CV — DOCX
+POST {{baseUrl}}/cvs/upload?tenant_id={{tenantId}}
+Content-Type: multipart/form-data; boundary=----FormBoundary7MA4YWxkTrZu0gW
+
+------FormBoundary7MA4YWxkTrZu0gW
+Content-Disposition: form-data; name="file"; filename="cv_example.docx"
+Content-Type: application/vnd.openxmlformats-officedocument.wordprocessingml.document
+
+< ./cv_example.docx
+------FormBoundary7MA4YWxkTrZu0gW--
+
+###
+
+### [UPLOAD] Upload file CV — DOC
+POST {{baseUrl}}/cvs/upload?tenant_id={{tenantId}}
+Content-Type: multipart/form-data; boundary=----FormBoundary7MA4YWxkTrZu0gW
+
+------FormBoundary7MA4YWxkTrZu0gW
+Content-Disposition: form-data; name="file"; filename="cv_example.doc"
+Content-Type: application/msword
+
+< ./cv_example.doc
+------FormBoundary7MA4YWxkTrZu0gW--
+
+###
+
+# ---------------------------------------------------------------------------
+# Upload CV — Test lỗi
+# ---------------------------------------------------------------------------
+
+### [UPLOAD] Lỗi 415 — Định dạng không hỗ trợ (.xlsx)
+POST {{baseUrl}}/cvs/upload?tenant_id={{tenantId}}
+Content-Type: multipart/form-data; boundary=----FormBoundary7MA4YWxkTrZu0gW
+
+------FormBoundary7MA4YWxkTrZu0gW
+Content-Disposition: form-data; name="file"; filename="cv_wrong.xlsx"
+Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
+
+< ./cv_wrong.xlsx
+------FormBoundary7MA4YWxkTrZu0gW--
+
+###
+
+### [UPLOAD] Lỗi 400 — Thiếu tenant_id
+POST {{baseUrl}}/cvs/upload
+Content-Type: multipart/form-data; boundary=----FormBoundary7MA4YWxkTrZu0gW
+
+------FormBoundary7MA4YWxkTrZu0gW
+Content-Disposition: form-data; name="file"; filename="cv_example.pdf"
+Content-Type: application/pdf
+
+< ./cv_example.pdf
+------FormBoundary7MA4YWxkTrZu0gW--
+
+###

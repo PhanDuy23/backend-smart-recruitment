@@ -2,7 +2,7 @@ from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
 from sqlalchemy import DateTime, ForeignKey, String, Text
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from modules.cv.domain.entities import Certificate
 from modules.cv.infrastructure.persistence.models.orm import BaseModel
@@ -31,6 +31,13 @@ class CertificateModel(BaseModel):
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_by: Mapped[UUID | None] = mapped_column(nullable=True)
     updated_by: Mapped[UUID | None] = mapped_column(nullable=True)
+
+    # ── Relationships ──────────────────────────────────────────────────────────
+    cv: Mapped['CvModel'] = relationship(  # noqa: F821
+        'CvModel',
+        back_populates='certificates',
+        lazy='select',
+    )
 
     def to_entity(self) -> Certificate:
         return Certificate(

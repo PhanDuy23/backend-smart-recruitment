@@ -1,9 +1,7 @@
 from abc import abstractmethod
 from uuid import UUID
 
-from odata_v4_query import ODataQueryOptions
-
-from modules.cv.cv_profile.domain.entities.candidate import Candidate
+from modules.cv.domain.entities.candidate import Candidate
 from shared.domain.bases.repository import RepositoryABC
 
 

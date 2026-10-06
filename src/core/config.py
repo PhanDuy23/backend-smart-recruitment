@@ -62,6 +62,15 @@ class QueryConfig(BaseModel):
     max_records_per_page: int = 100
 
 
+class UploadConfig(BaseModel):
+    upload_dir: str = './uploads'
+    max_file_size_mb: int = 10
+
+    @property
+    def max_file_size_bytes(self) -> int:
+        return self.max_file_size_mb * 1024 * 1024
+
+
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
         env_file=find_dotenv(),
@@ -77,6 +86,7 @@ class Settings(BaseSettings):
     log: LogConfig = LogConfig()
     rate_limit: RateLimitConfig = RateLimitConfig()
     query: QueryConfig = QueryConfig()
+    upload: UploadConfig = UploadConfig()
 
     @property
     def swagger_url(self) -> str:

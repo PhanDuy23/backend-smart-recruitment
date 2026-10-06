@@ -3,7 +3,7 @@ from uuid import UUID, uuid4
 
 from sqlalchemy import DateTime, String, Text
 from sqlalchemy.dialects.postgresql import ENUM
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from modules.cv.domain.entities import Candidate
 from modules.cv.domain.enums import Gender
@@ -32,6 +32,14 @@ class CandidateModel(BaseModel):
     updated_by: Mapped[UUID | None] = mapped_column(nullable=True)
     deleted_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True, default=None
+    )
+
+    # ── Relationships ──────────────────────────────────────────────────────────
+    cvs: Mapped[list['CvModel']] = relationship(  # noqa: F821
+        'CvModel',
+        back_populates='candidate',
+        lazy='selectin',
+        cascade='all, delete-orphan',
     )
 
     def to_entity(self) -> Candidate:
