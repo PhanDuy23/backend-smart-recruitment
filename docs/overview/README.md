@@ -1,0 +1,13 @@
+# Tổng quan dự án
+
+Thư mục này tập hợp tài liệu ở **cấp toàn hệ thống** của đồ án tốt nghiệp Hệ thống tuyển dụng thông minh. Tài liệu chi tiết của từng module nằm ở các thư mục cùng cấp trong `docs/`.
+
+| Tài liệu | Nội dung |
+| --- | --- |
+| [Tổng quan đồ án Smart CV Search Engine](project-overview.md) | Bài toán, yêu cầu chức năng và phi chức năng, kiến trúc dự kiến, kế hoạch 8 tuần và nghiệm thu. |
+| [Tổng quan nghiệp vụ](business.md) | Bối cảnh, đối tượng sử dụng, phạm vi dữ liệu và các luồng nghiệp vụ dự kiến. |
+| [Thiết kế cơ sở dữ liệu](database-design.md) | Mô hình dữ liệu mục tiêu, 15 bảng, quan hệ và các điểm cần làm rõ. |
+
+Tài liệu chi tiết hiện có: [AI](../ai/business.md), [xác thực](../authen/business.md), [ứng viên](../candidate/architecture.md). Quy ước kỹ thuật dùng chung nằm trong [docs/shared](../shared/conventions.md).
+
+> Các tài liệu tổng quan mô tả định hướng và thiết kế mục tiêu. Trạng thái đã triển khai cần được đối chiếu với mã nguồn và được ghi rõ tại từng tài liệu.
