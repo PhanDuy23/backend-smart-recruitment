@@ -5,6 +5,8 @@ description = "Base project for FastAPI-based APIs implementing clean architectu
 readme = "README.md"
 requires-python = ">=3.13"
 dependencies = [
+    "python-docx",
+    "pymupdf",
     "aiosqlite==0.22.1",
     "asyncpg>=0.30.0",
     "asgi-correlation-id==4.3.4",
