@@ -5,8 +5,8 @@ from shared.presentation.dtos import EntityResponseDTO
 
 
 class WorkExperienceDTO(EntityResponseDTO):
-    company_name: str
-    position: str
+    company_name: str | None
+    position: str | None
     employment_type: str | None
     location: str | None
     start_date: float | None

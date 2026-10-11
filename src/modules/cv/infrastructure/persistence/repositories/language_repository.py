@@ -20,7 +20,7 @@ class SQLLanguageRepository(
     async def get_or_create(
         self, tenant_id: UUID, name: str, code: str | None
     ) -> Language:
-        existing = await LanguageModel.filter(tenant_id=tenant_id, name=name)
+        existing = await LanguageModel.filter(tenant_id=tenant_id, name=name).all()
         if existing:
             return existing[0].to_entity()
 

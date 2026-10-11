@@ -36,10 +36,10 @@ class SQLProjectRepository(
         model.updated_by = entity.updated_by
 
     async def all_by_cv(self, cv_id: UUID) -> list[Project]:
-        models = await ProjectModel.filter(cv_id=cv_id)
+        models = await ProjectModel.filter(cv_id=cv_id).all()
         return [m.to_entity() for m in models]
 
     async def delete_by_cv(self, cv_id: UUID) -> None:
-        models = await ProjectModel.filter(cv_id=cv_id)
+        models = await ProjectModel.filter(cv_id=cv_id).all()
         for m in models:
             await m.delete()

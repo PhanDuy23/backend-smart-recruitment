@@ -15,7 +15,7 @@ class _MockEducationModel(BaseModel):
     id: UUID
     tenant_id: UUID
     cv_id: UUID
-    institution: str
+    institution: str | None
     degree: str | None = None
     field_of_study: str | None = None
     start_date: float | None = None

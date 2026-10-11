@@ -22,7 +22,7 @@ class SQLSkillRepository(
     async def get_or_create(
         self, tenant_id: UUID, name: str, skill_type: int
     ) -> Skill:
-        existing = await SkillModel.filter(tenant_id=tenant_id, name=name)
+        existing = await SkillModel.filter(tenant_id=tenant_id, name=name).all()
         if existing:
             return existing[0].to_entity()
 

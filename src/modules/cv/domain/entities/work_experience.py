@@ -11,8 +11,8 @@ class WorkExperience(Entity):
     tenant_id: UUID
     cv_id: UUID
 
-    company_name: str = Field(min_length=1, max_length=255)
-    position: str = Field(min_length=1, max_length=255)
+    company_name: str | None = Field(default=None, min_length=1, max_length=255)
+    position: str | None = Field(default=None, min_length=1, max_length=255)
     employment_type: EmploymentType | None = None
     location: str | None = Field(default=None, max_length=255)
 
@@ -53,11 +53,11 @@ class WorkExperience(Entity):
             self._cv_id = cv_id
             return self
 
-        def with_company_name(self, company_name: str) -> Self:
+        def with_company_name(self, company_name: str | None) -> Self:
             self._company_name = company_name
             return self
 
-        def with_position(self, position: str) -> Self:
+        def with_position(self, position: str | None) -> Self:
             self._position = position
             return self
 

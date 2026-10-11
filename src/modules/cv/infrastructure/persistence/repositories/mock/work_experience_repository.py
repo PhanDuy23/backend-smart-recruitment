@@ -16,8 +16,8 @@ class _MockWorkExperienceModel(BaseModel):
     id: UUID
     tenant_id: UUID
     cv_id: UUID
-    company_name: str
-    position: str
+    company_name: str | None
+    position: str | None
     employment_type: str | None = None
     location: str | None = None
     start_date: float | None = None

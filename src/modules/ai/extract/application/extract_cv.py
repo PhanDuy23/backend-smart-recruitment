@@ -1,3 +1,4 @@
+import asyncio
 from pathlib import Path
 
 from pydantic import BaseModel
@@ -22,14 +23,20 @@ class ExtractCVHandler(CommandHandler[ExtractCVCommand, Result[CVProfile, Except
 
     async def handle(self, command: ExtractCVCommand) -> Result[CVProfile, Exception]:
         try:
-            file_path = command.file_path
-            text = self._parser.parse(file_path)
-            profile = self._extractor.extract(text)
-            profile.fileName = file_path.name
-            profile.filePath = str(file_path)
-            profile.fileType = file_path.suffix.lower()
-            profile.fileSize = file_path.stat().st_size
-            profile.extractedText = text
-            return Ok(profile)
+            return Ok(await asyncio.to_thread(self._extract_file, command.file_path))
         except Exception as error:
             return Err(error)
+
+    def _extract_file(self, file_path: Path) -> CVProfile:
+        """Run synchronous parsing and extraction outside the API event loop."""
+        text = self._parser.parse(file_path)
+        if not text.strip():
+            message = 'CV contains no readable text; OCR may be required.'
+            raise ValueError(message)
+        profile = self._extractor.extract(text)
+        profile.file_name = file_path.name
+        profile.file_path = str(file_path)
+        profile.file_type = file_path.suffix.lower()
+        profile.file_size = file_path.stat().st_size
+        profile.extracted_text = text
+        return profile

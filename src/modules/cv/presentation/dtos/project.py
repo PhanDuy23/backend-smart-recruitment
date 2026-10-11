@@ -5,7 +5,7 @@ from shared.presentation.dtos import EntityResponseDTO
 
 
 class ProjectDTO(EntityResponseDTO):
-    name: str
+    name: str | None
     description: str | None
     role: str | None
     start_date: float | None

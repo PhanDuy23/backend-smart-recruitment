@@ -35,6 +35,7 @@ from modules.cv.domain.enums import (
     EmploymentType,
     Gender,
     Proficiency,
+    SkillType,
 )
 from modules.cv.domain.interfaces.candidate_repository import CandidateRepositoryABC
 from modules.cv.domain.interfaces.certificate_repository import CertificateRepositoryABC
@@ -253,7 +254,7 @@ class UpsertCvDetailHandler:
             skill = await self._skill_repo.get_or_create(
                 tenant_id=tenant_id,
                 name=s.name,
-                skill_type=1,  # default TECHNICAL; SkillType carried in s.skill_type
+                skill_type=SkillType[s.skill_type].value,
             )
             cv_skill = (
                 CvSkill.Builder()

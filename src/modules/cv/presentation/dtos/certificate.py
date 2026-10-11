@@ -5,7 +5,7 @@ from shared.presentation.dtos import EntityResponseDTO
 
 
 class CertificateDTO(EntityResponseDTO):
-    name: str
+    name: str | None
     issuing_organization: str | None
     issue_date: float | None
     expiration_date: float | None
