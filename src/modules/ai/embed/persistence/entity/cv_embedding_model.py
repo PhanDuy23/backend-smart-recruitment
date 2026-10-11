@@ -7,8 +7,8 @@ from sqlalchemy import Enum, ForeignKey, Index, Integer, String, Text, UniqueCon
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
-from modules.ai.embed.model.entity.cv_embedding import CvEmbedding
-from modules.ai.embed.model.entity.enums import EmbeddingType
+from modules.ai.embed.persistence.entity.cv_embedding import CvEmbedding
+from modules.ai.embed.persistence.entity.enums import EmbeddingType
 from modules.cv.infrastructure.persistence.models.orm import BaseModel
 
 
@@ -43,10 +43,10 @@ class CvEmbeddingModel(BaseModel):
     content: Mapped[str] = mapped_column(Text, nullable=False)
     content_hash: Mapped[str] = mapped_column(String(64), nullable=False)
 
-    # Vector  (384 dims: all-MiniLM-L6-v2)
-    embedding: Mapped[list[float]] = mapped_column(Vector(384), nullable=False)
+    # Vector  (1024 dims: BAAI/bge-m3)
+    embedding: Mapped[list[float]] = mapped_column(Vector(1024), nullable=False)
     embedding_model: Mapped[str] = mapped_column(String(100), nullable=False)
-    embedding_dim: Mapped[int] = mapped_column(Integer, nullable=False, default=384)
+    embedding_dim: Mapped[int] = mapped_column(Integer, nullable=False, default=1024)
 
     # Extra  (column name 'metadata' -- 'metadata_' avoids clash with SQLAlchemy attr)
     metadata_: Mapped[dict[str, Any] | None] = mapped_column(
