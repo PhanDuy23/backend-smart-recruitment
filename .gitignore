@@ -4,6 +4,9 @@
 .temp/
 .ignore/
 
+# Uploaded CV files (runtime data, not source code)
+uploads/
+
 # SSL certificates (generated locally)
 certs/
 
