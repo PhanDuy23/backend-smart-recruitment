@@ -16,7 +16,7 @@ class CertificateModel(BaseModel):
     cv_id: Mapped[UUID] = mapped_column(
         ForeignKey('cvs.id', ondelete='CASCADE'), nullable=False, index=True
     )
-    name: Mapped[str] = mapped_column(String(255), nullable=False)
+    name: Mapped[str | None] = mapped_column(String(255), nullable=True)
     issuing_organization: Mapped[str | None] = mapped_column(
         String(255), nullable=True
     )

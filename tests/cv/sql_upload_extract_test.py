@@ -1,0 +1,87 @@
+from importlib import import_module
+from pathlib import Path
+from uuid import uuid4
+
+import pytest
+from dishka import Provider, Scope, make_async_container
+from sqlactive import DBConnection
+
+from modules.ai.extract.di import provider as extract_provider
+from modules.cv.application.use_cases.upload_and_extract_cv import (
+    UploadAndExtractCvHandler,
+)
+from modules.cv.application.use_cases.upload_cv_file import UploadCvFileCommand
+from modules.cv.di import cv_file_provider
+from modules.cv.infrastructure.persistence.models.orm import BaseModel
+from modules.cv.infrastructure.persistence.repositories.candidate_repository import (
+    SQLCandidateRepository,
+)
+from modules.cv.infrastructure.persistence.repositories.cv_file_repository import (
+    SQLCvFileRepository,
+)
+from modules.cv.infrastructure.persistence.repositories.cv_repository import (
+    SQLCvRepository,
+)
+from modules.cv.infrastructure.persistence.repositories.language_repository import (
+    SQLLanguageRepository,
+)
+from modules.cv.infrastructure.persistence.repositories.skill_repository import (
+    SQLSkillRepository,
+)
+
+
+@pytest.mark.asyncio
+async def test_real_sql_repositories_upload_extract_and_query(tmp_path) -> None:
+    conn = DBConnection('sqlite+aiosqlite:///:memory:')
+    await conn.init_db(BaseModel)
+    db_provider = Provider(scope=Scope.APP)
+    db_provider.provide(lambda: conn, provides=DBConnection)
+    container = make_async_container(db_provider, cv_file_provider, extract_provider)
+    try:
+        handler = await container.get(UploadAndExtractCvHandler)
+        sample = Path(__file__).parents[1] / 'fixtures' / 'cv' / 'Sample CV.docx'
+        tenant_id = uuid4()
+        result = await handler.handle(UploadCvFileCommand(
+            tenant_id=tenant_id, original_filename=sample.name,
+            file_content=sample.read_bytes(), upload_dir=str(tmp_path),
+        ))
+        assert result, str(result.unwrap_error()) if not result else ''
+        uploaded = result.unwrap_value()
+        assert uploaded.cv.processing_status.value == 'completed'
+        assert uploaded.cv_file.extracted_text
+        candidates = SQLCandidateRepository(conn)
+        email_match = await candidates.get_by_tenant_and_email(tenant_id, uploaded.candidate.email)
+        phone_match = await candidates.get_by_tenant_and_phone(tenant_id, uploaded.candidate.phone_number)
+        assert email_match.id == uploaded.candidate.id
+        assert phone_match.id == uploaded.candidate.id
+        assert await candidates.get_by_tenant_and_email(uuid4(), uploaded.candidate.email) is None
+        assert len(await SQLCvRepository(conn).all_by_candidate(uploaded.candidate.id)) == 1
+        assert len(await SQLCvFileRepository(conn).all_by_cv(uploaded.cv.id)) == 1
+        skill_repo = SQLSkillRepository(conn)
+        first_skill = await skill_repo.get_or_create(tenant_id, 'Regression skill', 1)
+        assert (await skill_repo.get_or_create(tenant_id, 'Regression skill', 1)).id == first_skill.id
+        language_repo = SQLLanguageRepository(conn)
+        first_language = await language_repo.get_or_create(tenant_id, 'Regression language', 'en')
+        assert (await language_repo.get_or_create(tenant_id, 'Regression language', 'en')).id == first_language.id
+        await _check_child_queries(conn, uploaded.cv.id)
+    finally:
+        await container.close()
+        await conn.close()
+
+
+async def _check_child_queries(conn, cv_id) -> None:
+    for module_name, class_name in (
+        ('work_experience', 'SQLWorkExperienceRepository'),
+        ('education', 'SQLEducationRepository'),
+        ('project', 'SQLProjectRepository'),
+        ('certificate', 'SQLCertificateRepository'),
+        ('cv_skill', 'SQLCvSkillRepository'),
+        ('cv_language', 'SQLCvLanguageRepository'),
+    ):
+        module = import_module(
+            f'modules.cv.infrastructure.persistence.repositories.{module_name}_repository',
+        )
+        repo = getattr(module, class_name)(conn)
+        assert isinstance(await repo.all_by_cv(cv_id), list)
+        await repo.delete_by_cv(cv_id)
+        assert await repo.all_by_cv(cv_id) == []

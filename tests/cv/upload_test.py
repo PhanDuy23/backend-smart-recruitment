@@ -15,6 +15,7 @@ import io
 import uuid
 from collections.abc import Generator
 from pathlib import Path
+from unittest.mock import Mock
 
 import pytest
 from dishka import AsyncContainer, Provider, Scope, make_async_container
@@ -22,6 +23,14 @@ from dishka.integrations.fastapi import FastapiProvider
 from fastapi.testclient import TestClient
 
 from core.app import create_app, register_middlewares
+from modules.ai.extract.application.extract_cv import ExtractCVHandler
+from modules.ai.extract.domain.cv_profile import CVProfile
+from modules.ai.extract.domain.interfaces import ProfileExtractorABC, TextParserABC
+from modules.cv.application.use_cases.upload_and_extract_cv import (
+    UploadAndExtractCvHandler,
+)
+from modules.cv.application.use_cases.upload_cv_file import UploadCvFileHandler
+from modules.cv.application.use_cases.upsert_cv_detail import UpsertCvDetailHandler
 from modules.cv.domain.constants import (
     ALLOWED_CV_EXTENSIONS,
     MAX_CV_FILE_SIZE_BYTES,
@@ -33,8 +42,16 @@ from modules.cv.domain.interfaces.cv_file_repository import CvFileRepositoryABC
 from modules.cv.domain.interfaces.cv_repository import CvRepositoryABC
 from modules.cv.infrastructure.persistence.repositories.mock import (
     MockCandidateRepository,
+    MockCertificateRepository,
     MockCvFileRepository,
+    MockCvLanguageRepository,
     MockCvRepository,
+    MockCvSkillRepository,
+    MockEducationRepository,
+    MockLanguageRepository,
+    MockProjectRepository,
+    MockSkillRepository,
+    MockWorkExperienceRepository,
 )
 from modules.cv.presentation.api import cv_upload_router
 from modules.cv.presentation.endpoints import CV_PREFIX, CV_UPLOAD
@@ -74,6 +91,24 @@ def container(
     provider.provide(lambda: mock_candidate_repo, provides=CandidateRepositoryABC)
     provider.provide(lambda: mock_cv_repo, provides=CvRepositoryABC)
     provider.provide(lambda: mock_cv_file_repo, provides=CvFileRepositoryABC)
+
+    # File-format-independent tests isolate HTTP validation from parser behavior.
+    parser = Mock(spec=TextParserABC)
+    parser.parse.return_value = 'Readable CV text'
+    extractor = Mock(spec=ProfileExtractorABC)
+    extractor.extract.side_effect = lambda _text: CVProfile()
+    extract_handler = ExtractCVHandler(parser, extractor)
+    detail_handler = UpsertCvDetailHandler(
+        mock_candidate_repo, mock_cv_repo, MockWorkExperienceRepository(),
+        MockEducationRepository(), MockProjectRepository(),
+        MockCertificateRepository(), MockSkillRepository(), MockCvSkillRepository(),
+        MockLanguageRepository(), MockCvLanguageRepository(),
+    )
+    upload_handler = UploadAndExtractCvHandler(
+        UploadCvFileHandler(mock_candidate_repo, mock_cv_repo, mock_cv_file_repo),
+        extract_handler, detail_handler, mock_cv_repo, mock_cv_file_repo,
+    )
+    provider.provide(lambda: upload_handler, provides=UploadAndExtractCvHandler)
 
     return make_async_container(provider, FastapiProvider())
 
@@ -149,7 +184,7 @@ def test_upload_cv_file_fields(client: TestClient) -> None:
     assert cv_file['file_name'] == 'nguyen_van_a.pdf'
     assert cv_file['file_type'] == 'pdf'
     assert cv_file['file_size'] == len(SMALL_PDF)
-    assert cv_file['processing_status'] == CvProcessingStatus.PENDING.value
+    assert cv_file['processing_status'] == CvProcessingStatus.COMPLETED.value
     assert cv_file['is_primary'] is True
 
 
@@ -164,15 +199,14 @@ def test_upload_docx_succeeds(client: TestClient) -> None:
     assert response.json()['data']['cv_file']['file_type'] == 'docx'
 
 
-def test_upload_doc_succeeds(client: TestClient) -> None:
+def test_upload_doc_is_not_supported(client: TestClient) -> None:
     response = _upload(
         client,
         filename='cv.doc',
         content=b'fake doc',
         content_type='application/msword',
     )
-    assert response.status_code == 201
-    assert response.json()['data']['cv_file']['file_type'] == 'doc'
+    assert response.status_code == 415
 
 
 # ── DB side-effect tests ───────────────────────────────────────────────────────
@@ -199,7 +233,7 @@ def test_upload_creates_cv_record(
     assert len(cvs) == 1
     assert cvs[0].title == 'my_resume'
     assert cvs[0].status == CvStatus.DRAFT.value
-    assert cvs[0].processing_status == CvProcessingStatus.PENDING.value
+    assert cvs[0].processing_status == CvProcessingStatus.COMPLETED.value
 
 
 def test_upload_creates_cv_file_record(

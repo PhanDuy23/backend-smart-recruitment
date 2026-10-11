@@ -17,7 +17,7 @@ class EducationModel(BaseModel):
     cv_id: Mapped[UUID] = mapped_column(
         ForeignKey('cvs.id', ondelete='CASCADE'), nullable=False, index=True
     )
-    institution: Mapped[str] = mapped_column(String(255), nullable=False)
+    institution: Mapped[str | None] = mapped_column(String(255), nullable=True)
     degree: Mapped[str | None] = mapped_column(String(255), nullable=True)
     field_of_study: Mapped[str | None] = mapped_column(String(255), nullable=True)
     start_date: Mapped[datetime | None] = mapped_column(

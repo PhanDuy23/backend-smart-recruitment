@@ -10,7 +10,7 @@ class Project(Entity):
     tenant_id: UUID
     cv_id: UUID
 
-    name: str = Field(min_length=1, max_length=255)
+    name: str | None = Field(default=None, min_length=1, max_length=255)
     description: str | None = None
     role: str | None = Field(default=None, max_length=255)
 
@@ -53,7 +53,7 @@ class Project(Entity):
             self._cv_id = cv_id
             return self
 
-        def with_name(self, name: str) -> Self:
+        def with_name(self, name: str | None) -> Self:
             self._name = name
             return self
 

@@ -11,7 +11,7 @@ class Education(Entity):
     tenant_id: UUID
     cv_id: UUID
 
-    institution: str = Field(min_length=1, max_length=255)
+    institution: str | None = Field(default=None, min_length=1, max_length=255)
     degree: str | None = Field(default=None, max_length=255)
     field_of_study: str | None = Field(default=None, max_length=255)
 
@@ -46,7 +46,7 @@ class Education(Entity):
             self._cv_id = cv_id
             return self
 
-        def with_institution(self, institution: str) -> Self:
+        def with_institution(self, institution: str | None) -> Self:
             self._institution = institution
             return self
 

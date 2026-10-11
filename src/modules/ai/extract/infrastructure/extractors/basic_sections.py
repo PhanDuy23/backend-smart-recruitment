@@ -7,9 +7,9 @@ MAX_NAME_WORDS = 5
 
 SECTION_NAMES = {
     'project': {'projects', 'project', 'personal projects', 'dự án', 'dự án cá nhân'},
-    'education': {'education', 'academic background', 'học vấn', 'đào tạo'},
+    'educations': {'education', 'educations', 'academic background', 'học vấn', 'đào tạo'},
     'certificate': {'certificates', 'certifications', 'certificate', 'chứng chỉ'},
-    'workExperience': {
+    'work_experiences': {
         'experience',
         'work experience',
         'professional experience',
@@ -76,9 +76,9 @@ def extract_basic_sections(text: str) -> dict[str, list[str]]:
     """Keep section text as evidence; do not guess schools, dates or credentials."""
     sections: dict[str, list[str]] = {
         'project': [],
-        'education': [],
+        'educations': [],
         'certificate': [],
-        'workExperience': [],
+        'work_experiences': [],
     }
     current: str | None = None
     buffer: list[str] = []

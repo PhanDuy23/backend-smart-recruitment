@@ -6,6 +6,7 @@ import modules.cv.infrastructure.persistence.models
 import modules.users.infrastructure.persistence.models  # noqa: F401
 from core.app import create_default_app
 from core.config import settings
+from modules.ai.extract.di import provider as extract_provider
 from modules.cv.di import cv_file_provider
 from modules.cv.presentation.api import cv_upload_router
 from modules.users.di import provider as users_provider
@@ -14,6 +15,7 @@ from modules.users.presentation.api import router as users_router
 
 app = create_default_app(
     providers=[
+        extract_provider,
         users_provider,
         cv_file_provider,
     ],

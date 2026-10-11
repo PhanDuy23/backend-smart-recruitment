@@ -40,18 +40,18 @@ async def main() -> None:
         profile = result.unwrap_value()
         if args.raw_text:
             print('=== RAW TEXT ===')
-            print(profile.extractedText)
+            print(profile.extracted_text)
             print('=== PROFILE ===')
         output = {
-            'fullName': profile.candidate.fullName,
+            'full_name': profile.candidate.full_name,
             'email': profile.candidate.email,
-            'phoneNumber': profile.candidate.phoneNumber,
-            'skill': [item.skill.name for item in profile.skills if item.skill],
-            'project': [item.description for item in profile.projects],
-            'education': [item.description for item in profile.education],
-            'certificate': [item.description for item in profile.certificates],
-            'workExperience': [
-                item.description for item in profile.workExperience
+            'phone_number': profile.candidate.phone_number,
+            'skills': [item.skill.name for item in profile.skills if item.skill],
+            'projects': [item.description for item in profile.projects],
+            'educations': [item.description for item in profile.educations],
+            'certificates': [item.description for item in profile.certificates],
+            'work_experiences': [
+                item.description for item in profile.work_experiences
             ],
         }
         print(json.dumps(output, ensure_ascii=False, indent=2, default=str))

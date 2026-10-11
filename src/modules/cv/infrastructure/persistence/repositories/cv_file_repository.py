@@ -25,5 +25,5 @@ class SQLCvFileRepository(
         model.is_primary = entity.is_primary
 
     async def all_by_cv(self, cv_id: UUID) -> list[CvFile]:
-        models = await CvFileModel.filter(cv_id=cv_id)
+        models = await CvFileModel.filter(cv_id=cv_id).all()
         return [m.to_entity() for m in models]

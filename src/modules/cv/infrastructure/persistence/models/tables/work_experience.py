@@ -17,8 +17,8 @@ class WorkExperienceModel(BaseModel):
     cv_id: Mapped[UUID] = mapped_column(
         ForeignKey('cvs.id', ondelete='CASCADE'), nullable=False, index=True
     )
-    company_name: Mapped[str] = mapped_column(String(255), nullable=False)
-    position: Mapped[str] = mapped_column(String(255), nullable=False)
+    company_name: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    position: Mapped[str | None] = mapped_column(String(255), nullable=True)
     employment_type: Mapped[EmploymentType | None] = mapped_column(
         Enum(EmploymentType), nullable=True
     )

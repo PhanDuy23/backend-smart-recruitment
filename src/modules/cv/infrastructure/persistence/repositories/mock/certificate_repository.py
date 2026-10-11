@@ -14,7 +14,7 @@ class _MockCertificateModel(BaseModel):
     id: UUID
     tenant_id: UUID
     cv_id: UUID
-    name: str
+    name: str | None
     issuing_organization: str | None = None
     issue_date: float | None = None
     expiration_date: float | None = None

@@ -1,3 +1,4 @@
+from datetime import UTC, datetime
 from uuid import UUID
 
 from odata_v4_query import ODataQueryOptions
@@ -23,6 +24,10 @@ class SQLCvRepository(
         model.total_years_of_experience = entity.total_years_of_experience
         model.expected_salary = entity.expected_salary
         model.currency = entity.currency
+        model.available_from = (
+            datetime.fromtimestamp(entity.available_from, tz=UTC)
+            if entity.available_from is not None else None
+        )
         model.processing_status = entity.processing_status
         model.status = entity.status
         model.updated_by = entity.updated_by
@@ -32,5 +37,5 @@ class SQLCvRepository(
         candidate_id: UUID,
         odata_options: ODataQueryOptions | None = None,  # noqa: ARG002
     ) -> list[Cv]:
-        models = await CvModel.filter(candidate_id=candidate_id)
+        models = await CvModel.filter(candidate_id=candidate_id).all()
         return [m.to_entity() for m in models]

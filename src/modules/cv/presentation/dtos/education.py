@@ -7,7 +7,7 @@ from shared.presentation.dtos import EntityResponseDTO
 
 
 class EducationDTO(EntityResponseDTO):
-    institution: str
+    institution: str | None
     degree: str | None
     field_of_study: str | None
     start_date: float | None

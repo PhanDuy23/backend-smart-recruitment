@@ -14,7 +14,7 @@ class _MockProjectModel(BaseModel):
     id: UUID
     tenant_id: UUID
     cv_id: UUID
-    name: str
+    name: str | None
     description: str | None = None
     role: str | None = None
     start_date: float | None = None
