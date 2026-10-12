@@ -20,6 +20,7 @@ _EXT_MAP: dict[str, CvFileType] = {
     for ext in ALLOWED_CV_EXTENSIONS
 }
 
+
 @dataclass
 class UploadCvFileCommand:
     tenant_id: uuid.UUID
@@ -33,6 +34,12 @@ class UploadCvFileCommand:
 
 @dataclass
 class UploadCvFileResult:
+    """Candidate ở đây là placeholder tạm thời (tên file làm full_name, không có email/phone).
+
+    Sau khi AI extract xong, UpsertCvDetailHandler sẽ lookup candidate thật
+    theo email / phone. Nếu tìm thấy candidate khác, placeholder sẽ bị xóa
+    và cv.candidate_id sẽ được reassign sang candidate thật.
+    """
     candidate: Candidate
     cv: Cv
     cv_file: CvFile
@@ -76,7 +83,9 @@ class UploadCvFileHandler:
                 )
             )
 
-        # ── 3. INSERT candidate (dùng tên file làm placeholder) ───────────────
+        # ── 3. INSERT candidate placeholder ───────────────────────────────────
+        # Dùng tên file làm full_name tạm. Email / phone chưa biết ở bước này —
+        # sẽ được điền sau khi AI extract, và merge nếu trùng candidate đã có.
         candidate = (
             Candidate.Builder()
             .with_tenant_id(command.tenant_id)
@@ -89,7 +98,7 @@ class UploadCvFileHandler:
         except Exception as exc:
             return Err(exc)
 
-        # ── 4. INSERT cv (title = tên file, status = DRAFT/PENDING) ───────────
+        # ── 4. INSERT cv (title = tên file, candidate_id = placeholder) ────────
         cv = (
             Cv.Builder()
             .with_tenant_id(command.tenant_id)
@@ -137,8 +146,4 @@ class UploadCvFileHandler:
             dest_path.unlink(missing_ok=True)
             return Err(exc)
 
-        return Ok(UploadCvFileResult(
-            candidate=candidate,
-            cv=cv,
-            cv_file=cv_file,
-        ))
+        return Ok(UploadCvFileResult(candidate=candidate, cv=cv, cv_file=cv_file))

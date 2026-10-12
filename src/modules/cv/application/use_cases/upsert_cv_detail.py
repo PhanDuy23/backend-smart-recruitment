@@ -152,12 +152,42 @@ class UpsertCvDetailHandler:
     async def _upsert_candidate(
         self, dto: CvDetailDTO, updated_by: uuid.UUID | None
     ) -> Candidate:
+        """Resolve candidate theo thứ tự ưu tiên:
+
+        1. Lookup theo email trong cùng tenant (nếu có).
+        2. Lookup theo phone_number trong cùng tenant (nếu có).
+        3. Nếu không tìm thấy → candidate trong DTO (placeholder đã tạo lúc upload)
+           được update trực tiếp thành candidate thật.
+
+        Khi tìm thấy candidate thật khác placeholder (khác id):
+        - Update candidate thật với thông tin từ AI extract.
+        - Xóa placeholder để tránh rác trong DB.
+        - cv.candidate_id sẽ được reassign sang candidate thật ở _upsert_cv().
+        """
         c = dto.candidate
-        existing = await self._candidate_repo.get_by_id(uuid.UUID(c.id))
+        tenant_id = uuid.UUID(dto.tenant_id)
+        placeholder_id = uuid.UUID(c.id)
+
+        # ── 1. Lookup theo email ───────────────────────────────────────────────
+        existing: Candidate | None = None
+        if c.email:
+            existing = await self._candidate_repo.get_by_tenant_and_email(
+                tenant_id, c.email
+            )
+
+        # ── 2. Lookup theo phone ───────────────────────────────────────────────
+        if existing is None and c.phone_number:
+            existing = await self._candidate_repo.get_by_tenant_and_phone(
+                tenant_id, c.phone_number
+            )
+
+        # ── 3. Resolve id: dùng candidate thật nếu tìm thấy, không thì giữ placeholder
+        resolved_id = existing.id if existing else placeholder_id
+
         entity = (
             Candidate.Builder()
-            .with_id(uuid.UUID(c.id))
-            .with_tenant_id(uuid.UUID(dto.tenant_id))
+            .with_id(resolved_id)
+            .with_tenant_id(tenant_id)
             .with_full_name(c.full_name)
             .with_email(c.email)
             .with_phone_number(c.phone_number)
@@ -170,9 +200,18 @@ class UpsertCvDetailHandler:
             .with_updated_by(updated_by)
             .build()
         )
+
         if existing:
-            return await self._candidate_repo.update(entity) or existing
-        return await self._candidate_repo.create(entity)
+            # Candidate thật đã tồn tại → update thông tin, xóa placeholder nếu khác id
+            result = await self._candidate_repo.update(entity) or existing
+            if existing.id != placeholder_id:
+                # placeholder không còn cần thiết — cv.candidate_id sẽ được
+                # reassign sang existing.id trong _upsert_cv()
+                await self._candidate_repo.delete(placeholder_id)
+            return result
+
+        # Không tìm thấy → update placeholder thành candidate thật
+        return await self._candidate_repo.update(entity) or entity
 
     # ── Cv ─────────────────────────────────────────────────────────────────────
 

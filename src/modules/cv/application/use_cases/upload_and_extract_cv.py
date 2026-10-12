@@ -3,8 +3,10 @@
 from pathlib import Path
 
 from simple_result import Err, Ok, Result
+from sqlactive import DBConnection
 
 from core.logger import get_app_logger
+from modules.ai.embed.embeding_main import build_embed_input, embedding_cv
 from modules.ai.extract.application.extract_cv import ExtractCVCommand, ExtractCVHandler
 from modules.cv.application.extracted_profile_mapper import map_extracted_profile
 from modules.cv.application.use_cases.upload_cv_file import (
@@ -46,12 +48,14 @@ class UploadAndExtractCvHandler:
         detail_handler: UpsertCvDetailHandler,
         cv_repo: CvRepositoryABC,
         cv_file_repo: CvFileRepositoryABC,
+        db_conn: DBConnection,
     ) -> None:
         self._upload = upload_handler
         self._extract = extract_handler
         self._detail = detail_handler
         self._cv_repo = cv_repo
         self._file_repo = cv_file_repo
+        self._db_conn = db_conn
 
     async def handle(
         self, command: UploadCvFileCommand,
@@ -79,7 +83,12 @@ class UploadAndExtractCvHandler:
             step = 'save_extracted_text'
             await self._update_file(result)
             step = 'map_extracted_profile'
-            dto = map_extracted_profile(profile, candidate=result.candidate, cv=result.cv)
+            # Truyền candidate placeholder (đã lưu DB lúc upload) vào mapper.
+            # UpsertCvDetailHandler sẽ lookup email/phone để resolve candidate thật,
+            # và xóa placeholder nếu tìm thấy candidate đã tồn tại.
+            dto = map_extracted_profile(
+                profile, candidate=result.candidate, cv=result.cv,
+            )
             step = 'save_cv_detail'
             saved = await self._detail.handle(UpsertCvDetailCommand(
                 cv_detail=dto, updated_by=command.created_by,
@@ -87,6 +96,17 @@ class UploadAndExtractCvHandler:
             detail = _unwrap(saved, CvPersistenceError)
             result.candidate = detail.candidate
             result.cv = detail.cv
+            step = 'embed'
+            try:
+                embed_input = build_embed_input(dto)
+                await embedding_cv(embed_input, self._db_conn)
+            except Exception:
+                # Embedding là tính năng tìm kiếm, không phải core data.
+                # Lỗi embed không nên làm fail toàn bộ flow upload.
+                logger.warning(
+                    'CV embedding failed, search index may be stale',
+                    cv_id=str(result.cv.id),
+                )
             step = 'set_completed_status'
             await self._set_status(result, CvProcessingStatus.COMPLETED)
         except Exception as error:
