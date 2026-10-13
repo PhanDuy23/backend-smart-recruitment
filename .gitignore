@@ -58,3 +58,7 @@ Thumbs.db
 *~
 .*.sw?
 .cache
+
+# Uploads
+uploads/
+upload/
