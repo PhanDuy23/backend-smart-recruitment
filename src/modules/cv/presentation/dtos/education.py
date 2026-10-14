@@ -1,8 +1,10 @@
 from __future__ import annotations
 
+from datetime import datetime
 from decimal import Decimal
 
 from modules.cv.domain.entities.education import Education
+from shared.presentation.datetime_fields import to_api_datetime
 from shared.presentation.dtos import EntityResponseDTO
 
 
@@ -10,8 +12,8 @@ class EducationDTO(EntityResponseDTO):
     institution: str | None
     degree: str | None
     field_of_study: str | None
-    start_date: float | None
-    end_date: float | None
+    start_date: datetime | None
+    end_date: datetime | None
     gpa: Decimal | None
     description: str | None
 
@@ -22,10 +24,10 @@ class EducationDTO(EntityResponseDTO):
             institution=e.institution,
             degree=e.degree,
             field_of_study=e.field_of_study,
-            start_date=e.start_date,
-            end_date=e.end_date,
+            start_date=to_api_datetime(e.start_date),
+            end_date=to_api_datetime(e.end_date),
             gpa=e.gpa,
             description=e.description,
-            created_at=e.created_at,
-            updated_at=e.updated_at,
+            created_at=to_api_datetime(e.created_at),
+            updated_at=to_api_datetime(e.updated_at),
         )

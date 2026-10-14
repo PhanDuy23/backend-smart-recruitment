@@ -1,5 +1,6 @@
 from dishka import Provider, Scope
 
+from modules.cv.application.use_cases.list_cvs import ListCvsHandler
 from modules.cv.application.use_cases.upload_and_extract_cv import (
     UploadAndExtractCvHandler,
 )
@@ -30,6 +31,9 @@ from modules.cv.infrastructure.persistence.repositories.cv_file_repository impor
 from modules.cv.infrastructure.persistence.repositories.cv_language_repository import (
     SQLCvLanguageRepository,
 )
+from modules.cv.infrastructure.persistence.repositories.cv_list_repository import (
+    SQLCvListRepository,
+)
 from modules.cv.infrastructure.persistence.repositories.cv_repository import (
     SQLCvRepository,
 )
@@ -56,6 +60,8 @@ cv_file_provider = Provider(scope=Scope.APP)
 cv_file_provider.provide(UploadCvFileHandler)
 cv_file_provider.provide(UpsertCvDetailHandler)
 cv_file_provider.provide(UploadAndExtractCvHandler)
+cv_file_provider.provide(ListCvsHandler)
+cv_file_provider.provide(SQLCvListRepository)
 
 # ── Aggregate roots ────────────────────────────────────────────────────────────
 cv_file_provider.provide(SQLCandidateRepository, provides=CandidateRepositoryABC)

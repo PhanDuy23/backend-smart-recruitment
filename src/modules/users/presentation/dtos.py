@@ -2,6 +2,7 @@ from pydantic import EmailStr, Field
 
 from modules.users.domain.entities import User
 from modules.users.domain.enums import Gender, Role
+from shared.presentation.datetime_fields import to_api_datetime
 from shared.presentation.dtos import EntityResponseDTO, RequestDTO
 from shared.utils.validation_types import HashedSecretStr
 
@@ -71,6 +72,6 @@ class UserDTO(EntityResponseDTO):
             is_verified=user.is_verified,
             avatar_url=user.avatar_url,
             phone_number=user.phone_number,
-            created_at=user.created_at,
-            updated_at=user.updated_at,
+            created_at=to_api_datetime(user.created_at),
+            updated_at=to_api_datetime(user.updated_at),
         )

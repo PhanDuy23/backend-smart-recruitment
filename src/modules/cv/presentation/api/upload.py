@@ -27,7 +27,7 @@ router = APIRouter(
 )
 
 # TODO: replace with actual tenant_id extracted from JWT token
-_DEFAULT_TENANT_ID = uuid.UUID('00000000-0000-0000-0000-000000000001')
+_DEFAULT_TENANT_ID = uuid.UUID('9d8c7b6a-5f4e-3d2c-1b0a-987654321000')
 
 
 @router.post(

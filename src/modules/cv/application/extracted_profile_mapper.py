@@ -16,27 +16,28 @@ from modules.cv.presentation.dtos.language import LanguageDetailDTO
 from modules.cv.presentation.dtos.project import ProjectDTO
 from modules.cv.presentation.dtos.skill import SkillDetailDTO
 from modules.cv.presentation.dtos.work_experience import WorkExperienceDTO
+from shared.presentation.datetime_fields import to_api_datetime
 from shared.presentation.dtos import EntityResponseDTO
 
 
-def _timestamp(value: date | datetime | None) -> float | None:
+def _to_api_datetime(value: date | datetime | None) -> datetime | None:
     if value is None:
         return None
     if isinstance(value, datetime):
-        return value.replace(tzinfo=value.tzinfo or UTC).timestamp()
-    return datetime(value.year, value.month, value.day, tzinfo=UTC).timestamp()
+        return value if value.tzinfo else value.replace(tzinfo=UTC)
+    return datetime(value.year, value.month, value.day, tzinfo=UTC)
 
 
 def _section_data(item: object, dto_type: type[EntityResponseDTO]) -> dict:
     values = asdict(item)
     data = {key: values.get(key) for key in dto_type.model_fields}
     data['id'] = str(uuid4())
-    now = datetime.now(UTC).timestamp()
+    now = datetime.now(UTC)
     data['created_at'] = now
     data['updated_at'] = now
-    for key, value in data.items():
-        if isinstance(value, date):
-            data[key] = _timestamp(value)
+    for key, value in list(data.items()):
+        converted = _to_api_datetime(value) if isinstance(value, (date, datetime)) else value
+        data[key] = converted
     if 'is_current' in data and data['is_current'] is None:
         data['is_current'] = False
     return data
@@ -56,10 +57,10 @@ def map_extracted_profile(
     """
     candidate_data = _section_data(profile.candidate, CandidateDTO)
     candidate_data.update(
-        id=str(candidate.id),          # dùng id placeholder đã tồn tại trong DB
+        id=str(candidate.id),
         full_name=profile.candidate.full_name or candidate.full_name,
-        created_at=candidate.created_at,
-        updated_at=candidate.updated_at,
+        created_at=to_api_datetime(candidate.created_at),
+        updated_at=to_api_datetime(candidate.updated_at),
     )
     skills = [
         SkillDetailDTO(
@@ -81,11 +82,12 @@ def map_extracted_profile(
     ]
     return CvDetailDTO(
         id=str(cv.id), tenant_id=str(cv.tenant_id),
-        created_at=cv.created_at, updated_at=cv.updated_at,
+        created_at=to_api_datetime(cv.created_at),
+        updated_at=to_api_datetime(cv.updated_at),
         title=profile.title or cv.title, summary=profile.summary,
         total_years_of_experience=profile.total_years_of_experience,
         expected_salary=profile.expected_salary, currency=profile.currency,
-        available_from=_timestamp(profile.available_from),
+        available_from=_to_api_datetime(profile.available_from),
         processing_status=cv.processing_status.value, status=cv.status.value,
         candidate=CandidateDTO(**candidate_data), cv_level=None, files=[],
         work_experiences=[

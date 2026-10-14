@@ -12,6 +12,7 @@ Coverage:
 from __future__ import annotations
 
 import uuid
+from datetime import UTC, datetime
 from decimal import Decimal
 
 import pytest
@@ -52,6 +53,7 @@ EDU_ID = uuid.uuid4()
 PROJ_ID = uuid.uuid4()
 CERT_ID = uuid.uuid4()
 TS = 1728000000.0
+TS_DT = datetime.fromtimestamp(TS, tz=UTC)
 
 
 # ── Fixtures ───────────────────────────────────────────────────────────────────
@@ -150,8 +152,8 @@ def _make_candidate_dto(
         linked_in_url=None,
         github_url=None,
         portfolio_url=None,
-        created_at=TS,
-        updated_at=TS,
+        created_at=TS_DT,
+        updated_at=TS_DT,
     )
 
 
@@ -188,8 +190,8 @@ def _make_cv_detail(
         certificates=certificates or [],
         skills=skills or [],
         languages=languages or [],
-        created_at=TS,
-        updated_at=TS,
+        created_at=TS_DT,
+        updated_at=TS_DT,
     )
 
 
@@ -200,14 +202,14 @@ def _make_we_dto(we_id: uuid.UUID = WE_ID) -> WorkExperienceDTO:
         position='Senior Engineer',
         employment_type='full_time',
         location='HCM',
-        start_date=TS,
+        start_date=TS_DT,
         end_date=None,
         is_current=True,
         description=None,
         responsibilities=None,
         achievements=None,
-        created_at=TS,
-        updated_at=TS,
+        created_at=TS_DT,
+        updated_at=TS_DT,
     )
 
 
@@ -217,12 +219,12 @@ def _make_edu_dto(edu_id: uuid.UUID = EDU_ID) -> EducationDTO:
         institution='HCMUT',
         degree='Bachelor',
         field_of_study='CS',
-        start_date=TS,
-        end_date=TS,
+        start_date=TS_DT,
+        end_date=TS_DT,
         gpa=Decimal('3.80'),
         description=None,
-        created_at=TS,
-        updated_at=TS,
+        created_at=TS_DT,
+        updated_at=TS_DT,
     )
 
 
@@ -232,15 +234,15 @@ def _make_proj_dto(proj_id: uuid.UUID = PROJ_ID) -> ProjectDTO:
         name='Smart Recruitment',
         description='AI-powered CV matching.',
         role='Backend Lead',
-        start_date=TS,
+        start_date=TS_DT,
         end_date=None,
         team_size=5,
         responsibilities=None,
         achievements=None,
         project_url=None,
         github_url='https://github.com/example',
-        created_at=TS,
-        updated_at=TS,
+        created_at=TS_DT,
+        updated_at=TS_DT,
     )
 
 
@@ -249,13 +251,13 @@ def _make_cert_dto(cert_id: uuid.UUID = CERT_ID) -> CertificateDTO:
         id=str(cert_id),
         name='AWS Certified Developer',
         issuing_organization='Amazon',
-        issue_date=TS,
+        issue_date=TS_DT,
         expiration_date=None,
         credential_id='AWS-12345',
         credential_url=None,
         description=None,
-        created_at=TS,
-        updated_at=TS,
+        created_at=TS_DT,
+        updated_at=TS_DT,
     )
 
 

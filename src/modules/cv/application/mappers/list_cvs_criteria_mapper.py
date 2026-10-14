@@ -1,0 +1,104 @@
+from modules.cv.application.queries.list_cvs_criteria import (
+    CandidateFilterCriteria,
+    CertificateFilterCriteria,
+    CvFilterCriteria,
+    CvListExpand,
+    CvListSortCriteria,
+    CvListSortField,
+    EducationFilterCriteria,
+    LanguageFilterCriteria,
+    ListCvsCriteria,
+    ProjectFilterCriteria,
+    SkillFilterItemCriteria,
+    SkillsFilterCriteria,
+    SortOrder,
+    WorkExperienceFilterCriteria,
+)
+from modules.cv.presentation.dtos.list_cv_filter import ListCvsFilterRequestDTO
+
+
+def _non_empty_strings(values: list[str]) -> tuple[str, ...]:
+    return tuple(s.strip() for s in values if s and s.strip())
+
+
+def to_list_cvs_criteria(dto: ListCvsFilterRequestDTO) -> ListCvsCriteria:  # noqa: C901, PLR0912
+    cv = None
+    if dto.cv is not None:
+        c = dto.cv
+        cv = CvFilterCriteria(
+            title=c.title,
+            status=c.status.value if c.status else None,
+            processing_status=c.processing_status.value if c.processing_status else None,
+            cv_level_name=c.cv_level_name,
+            min_total_years=c.min_total_years,
+            max_total_years=c.max_total_years,
+            created_from=c.created_from,
+            created_to=c.created_to,
+            updated_from=c.updated_from,
+            updated_to=c.updated_to,
+        )
+
+    candidate = None
+    if dto.candidate is not None:
+        candidate = CandidateFilterCriteria(
+            address=dto.candidate.address,
+            gender=dto.candidate.gender.value if dto.candidate.gender else None,
+        )
+
+    skills = None
+    if dto.skills is not None and dto.skills.items:
+        skills = SkillsFilterCriteria(
+            items=tuple(
+                SkillFilterItemCriteria(name=i.name, min_years=i.min_years)
+                for i in dto.skills.items
+            )
+        )
+
+    work_experience = None
+    if dto.work_experience is not None:
+        companies = _non_empty_strings(dto.work_experience.companies)
+        if companies:
+            work_experience = WorkExperienceFilterCriteria(companies=companies)
+
+    education = None
+    if dto.education is not None:
+        institutions = _non_empty_strings(dto.education.institutions)
+        if institutions:
+            education = EducationFilterCriteria(institutions=institutions)
+
+    project = None
+    if dto.project is not None:
+        names = _non_empty_strings(dto.project.names)
+        if names:
+            project = ProjectFilterCriteria(names=names)
+
+    certificate = None
+    if dto.certificate is not None:
+        names = _non_empty_strings(dto.certificate.names)
+        if names:
+            certificate = CertificateFilterCriteria(names=names)
+
+    language = None
+    if dto.language is not None:
+        langs = _non_empty_strings(dto.language.language)
+        if langs:
+            language = LanguageFilterCriteria(languages=langs)
+
+    return ListCvsCriteria(
+        page=dto.page,
+        page_size=dto.page_size,
+        expand=CvListExpand(dto.expand),
+        sort=CvListSortCriteria(
+            field=CvListSortField(dto.sort.field),
+            order=SortOrder(dto.sort.order),
+        ),
+        search=dto.search,
+        cv=cv,
+        candidate=candidate,
+        skills=skills,
+        work_experience=work_experience,
+        education=education,
+        project=project,
+        certificate=certificate,
+        language=language,
+    )
