@@ -1,6 +1,9 @@
 from __future__ import annotations
 
+from datetime import datetime
+
 from modules.cv.domain.entities.candidate import Candidate
+from shared.presentation.datetime_fields import to_api_datetime
 from shared.presentation.dtos import EntityResponseDTO
 
 
@@ -9,7 +12,7 @@ class CandidateDTO(EntityResponseDTO):
     email: str | None
     phone_number: str | None
     address: str | None
-    date_of_birth: float | None
+    date_of_birth: datetime | None
     gender: str | None
     linked_in_url: str | None
     github_url: str | None
@@ -23,11 +26,11 @@ class CandidateDTO(EntityResponseDTO):
             email=e.email,
             phone_number=e.phone_number,
             address=e.address,
-            date_of_birth=e.date_of_birth,
+            date_of_birth=to_api_datetime(e.date_of_birth),
             gender=e.gender.value if e.gender else None,
             linked_in_url=e.linked_in_url,
             github_url=e.github_url,
             portfolio_url=e.portfolio_url,
-            created_at=e.created_at,
-            updated_at=e.updated_at,
+            created_at=to_api_datetime(e.created_at),
+            updated_at=to_api_datetime(e.updated_at),
         )
