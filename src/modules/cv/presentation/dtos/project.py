@@ -1,6 +1,9 @@
 from __future__ import annotations
 
+from datetime import datetime
+
 from modules.cv.domain.entities.project import Project
+from shared.presentation.datetime_fields import to_api_datetime
 from shared.presentation.dtos import EntityResponseDTO
 
 
@@ -8,8 +11,8 @@ class ProjectDTO(EntityResponseDTO):
     name: str | None
     description: str | None
     role: str | None
-    start_date: float | None
-    end_date: float | None
+    start_date: datetime | None
+    end_date: datetime | None
     team_size: int | None
     responsibilities: str | None
     achievements: str | None
@@ -23,13 +26,13 @@ class ProjectDTO(EntityResponseDTO):
             name=e.name,
             description=e.description,
             role=e.role,
-            start_date=e.start_date,
-            end_date=e.end_date,
+            start_date=to_api_datetime(e.start_date),
+            end_date=to_api_datetime(e.end_date),
             team_size=e.team_size,
             responsibilities=e.responsibilities,
             achievements=e.achievements,
             project_url=e.project_url,
             github_url=e.github_url,
-            created_at=e.created_at,
-            updated_at=e.updated_at,
+            created_at=to_api_datetime(e.created_at),
+            updated_at=to_api_datetime(e.updated_at),
         )

@@ -54,6 +54,7 @@ from modules.cv.presentation.dtos.cv_detail import CvDetailDTO
 from modules.cv.presentation.dtos.education import EducationDTO
 from modules.cv.presentation.dtos.project import ProjectDTO
 from modules.cv.presentation.dtos.work_experience import WorkExperienceDTO
+from shared.presentation.datetime_fields import to_domain_timestamp
 
 # ── Command ────────────────────────────────────────────────────────────────────
 
@@ -152,17 +153,47 @@ class UpsertCvDetailHandler:
     async def _upsert_candidate(
         self, dto: CvDetailDTO, updated_by: uuid.UUID | None
     ) -> Candidate:
+        """Resolve candidate theo thứ tự ưu tiên:
+
+        1. Lookup theo email trong cùng tenant (nếu có).
+        2. Lookup theo phone_number trong cùng tenant (nếu có).
+        3. Nếu không tìm thấy → candidate trong DTO (placeholder đã tạo lúc upload)
+           được update trực tiếp thành candidate thật.
+
+        Khi tìm thấy candidate thật khác placeholder (khác id):
+        - Update candidate thật với thông tin từ AI extract.
+        - Xóa placeholder để tránh rác trong DB.
+        - cv.candidate_id sẽ được reassign sang candidate thật ở _upsert_cv().
+        """
         c = dto.candidate
-        existing = await self._candidate_repo.get_by_id(uuid.UUID(c.id))
+        tenant_id = uuid.UUID(dto.tenant_id)
+        placeholder_id = uuid.UUID(c.id)
+
+        # ── 1. Lookup theo email ───────────────────────────────────────────────
+        existing: Candidate | None = None
+        if c.email:
+            existing = await self._candidate_repo.get_by_tenant_and_email(
+                tenant_id, c.email
+            )
+
+        # ── 2. Lookup theo phone ───────────────────────────────────────────────
+        if existing is None and c.phone_number:
+            existing = await self._candidate_repo.get_by_tenant_and_phone(
+                tenant_id, c.phone_number
+            )
+
+        # ── 3. Resolve id: dùng candidate thật nếu tìm thấy, không thì giữ placeholder
+        resolved_id = existing.id if existing else placeholder_id
+
         entity = (
             Candidate.Builder()
-            .with_id(uuid.UUID(c.id))
-            .with_tenant_id(uuid.UUID(dto.tenant_id))
+            .with_id(resolved_id)
+            .with_tenant_id(tenant_id)
             .with_full_name(c.full_name)
             .with_email(c.email)
             .with_phone_number(c.phone_number)
             .with_address(c.address)
-            .with_date_of_birth(c.date_of_birth)
+            .with_date_of_birth(to_domain_timestamp(c.date_of_birth))
             .with_gender(Gender(c.gender) if c.gender else None)
             .with_linked_in_url(c.linked_in_url)
             .with_github_url(c.github_url)
@@ -170,8 +201,20 @@ class UpsertCvDetailHandler:
             .with_updated_by(updated_by)
             .build()
         )
+
         if existing:
-            return await self._candidate_repo.update(entity) or existing
+            # Candidate thật đã tồn tại → update thông tin, xóa placeholder nếu khác id
+            result = await self._candidate_repo.update(entity) or existing
+            if existing.id != placeholder_id:
+                # placeholder không còn cần thiết — cv.candidate_id sẽ được
+                # reassign sang existing.id trong _upsert_cv()
+                await self._candidate_repo.delete(placeholder_id)
+            return result
+
+        # Không tìm thấy → update placeholder nếu đã có trong DB, không thì create
+        updated = await self._candidate_repo.update(entity)
+        if updated:
+            return updated
         return await self._candidate_repo.create(entity)
 
     # ── Cv ─────────────────────────────────────────────────────────────────────
@@ -195,7 +238,7 @@ class UpsertCvDetailHandler:
             .with_total_years_of_experience(dto.total_years_of_experience)
             .with_expected_salary(dto.expected_salary)
             .with_currency(dto.currency)
-            .with_available_from(dto.available_from)
+            .with_available_from(to_domain_timestamp(dto.available_from))
             .with_processing_status(CvProcessingStatus(dto.processing_status))
             .with_status(CvStatus(dto.status))
             .with_updated_by(updated_by)
@@ -325,8 +368,8 @@ class UpsertCvDetailHandler:
                 EmploymentType(dto.employment_type) if dto.employment_type else None
             )
             .with_location(dto.location)
-            .with_start_date(dto.start_date)
-            .with_end_date(dto.end_date)
+            .with_start_date(to_domain_timestamp(dto.start_date))
+            .with_end_date(to_domain_timestamp(dto.end_date))
             .with_is_current(dto.is_current)
             .with_description(dto.description)
             .with_responsibilities(dto.responsibilities)
@@ -350,8 +393,8 @@ class UpsertCvDetailHandler:
             .with_institution(dto.institution)
             .with_degree(dto.degree)
             .with_field_of_study(dto.field_of_study)
-            .with_start_date(dto.start_date)
-            .with_end_date(dto.end_date)
+            .with_start_date(to_domain_timestamp(dto.start_date))
+            .with_end_date(to_domain_timestamp(dto.end_date))
             .with_gpa(dto.gpa)
             .with_description(dto.description)
             .with_updated_by(updated_by)
@@ -373,8 +416,8 @@ class UpsertCvDetailHandler:
             .with_name(dto.name)
             .with_description(dto.description)
             .with_role(dto.role)
-            .with_start_date(dto.start_date)
-            .with_end_date(dto.end_date)
+            .with_start_date(to_domain_timestamp(dto.start_date))
+            .with_end_date(to_domain_timestamp(dto.end_date))
             .with_team_size(dto.team_size)
             .with_responsibilities(dto.responsibilities)
             .with_achievements(dto.achievements)
@@ -398,8 +441,8 @@ class UpsertCvDetailHandler:
             .with_cv_id(cv_id)
             .with_name(dto.name)
             .with_issuing_organization(dto.issuing_organization)
-            .with_issue_date(dto.issue_date)
-            .with_expiration_date(dto.expiration_date)
+            .with_issue_date(to_domain_timestamp(dto.issue_date))
+            .with_expiration_date(to_domain_timestamp(dto.expiration_date))
             .with_credential_id(dto.credential_id)
             .with_credential_url(dto.credential_url)
             .with_description(dto.description)

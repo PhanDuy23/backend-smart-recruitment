@@ -6,6 +6,7 @@ representing the full state of a CV.
 
 from __future__ import annotations
 
+from datetime import datetime
 from decimal import Decimal
 
 from modules.cv.presentation.dtos.candidate import CandidateDTO
@@ -29,7 +30,7 @@ class CvDetailDTO(EntityResponseDTO):
     total_years_of_experience: Decimal | None
     expected_salary: Decimal | None
     currency: str | None
-    available_from: float | None
+    available_from: datetime | None
     processing_status: str
     status: str
 

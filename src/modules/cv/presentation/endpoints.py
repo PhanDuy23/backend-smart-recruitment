@@ -7,3 +7,4 @@ Import from here in routers and tests to avoid hardcoded strings.
 # ── CV router ──────────────────────────────────────────────────────────────────
 CV_PREFIX: str = '/cvs'
 CV_UPLOAD: str = '/upload'
+CV_FILTER: str = '/filter'

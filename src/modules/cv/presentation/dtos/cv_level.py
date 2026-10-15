@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from modules.cv.domain.entities.cv_level import CvLevel
+from shared.presentation.datetime_fields import to_api_datetime
 from shared.presentation.dtos import EntityResponseDTO
 
 
@@ -16,6 +17,6 @@ class CvLevelDTO(EntityResponseDTO):
             name=e.name,
             description=e.description,
             order=e.order,
-            created_at=e.created_at,
-            updated_at=e.updated_at,
+            created_at=to_api_datetime(e.created_at),
+            updated_at=to_api_datetime(e.updated_at),
         )

@@ -30,6 +30,9 @@ from modules.cv.infrastructure.persistence.repositories.cv_file_repository impor
 from modules.cv.infrastructure.persistence.repositories.cv_language_repository import (
     SQLCvLanguageRepository,
 )
+from modules.cv.infrastructure.persistence.repositories.cv_list_repository import (
+    SQLCvListRepository,
+)
 from modules.cv.infrastructure.persistence.repositories.cv_repository import (
     SQLCvRepository,
 )

@@ -1,4 +1,5 @@
 from abc import ABC
+from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -22,11 +23,11 @@ class ResponseDTO(DTO, ABC):
 
 class EntityResponseDTO(ResponseDTO, ABC):
     id: str = Field(..., description='Unique identifier of the entity')
-    created_at: float = Field(
-        ..., description='Unix timestamp of when the entity was created'
+    created_at: datetime = Field(
+        ..., description='Creation time (ISO 8601 in JSON, same semantics as DB)'
     )
-    updated_at: float = Field(
-        ..., description='Unix timestamp of when the entity was last updated'
+    updated_at: datetime = Field(
+        ..., description='Last update time (ISO 8601 in JSON, same semantics as DB)'
     )
 
 

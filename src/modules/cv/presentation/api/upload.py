@@ -33,6 +33,9 @@ router = APIRouter(
     route_class=DishkaRoute,
 )
 
+# TODO: replace with actual tenant_id extracted from JWT token
+_DEFAULT_TENANT_ID = uuid.UUID('9d8c7b6a-5f4e-3d2c-1b0a-987654321000')
+
 
 @router.post(
     CV_UPLOAD,
@@ -46,6 +49,9 @@ async def upload_cv_file(
 ) -> DataResponse[UploadCvFileResponseDTO]:
     # Presentation chỉ đọc bytes và build command — không validate gì
     content = await file.read()
+
+    # TODO: extract tenant_id from JWT token (e.g. request.state.user.tenant_id)
+    tenant_id = _DEFAULT_TENANT_ID
 
     command = UploadCvFileCommand(
         tenant_id=tenant_id,

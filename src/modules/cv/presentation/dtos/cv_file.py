@@ -1,4 +1,5 @@
 from modules.cv.domain.entities.cv_file import CvFile
+from shared.presentation.datetime_fields import to_api_datetime
 from shared.presentation.dtos import EntityResponseDTO
 
 
@@ -24,6 +25,6 @@ class CvFileDTO(EntityResponseDTO):
             file_size=entity.file_size,
             processing_status=entity.processing_status.value,
             is_primary=entity.is_primary,
-            created_at=entity.created_at,
-            updated_at=entity.updated_at,
+            created_at=to_api_datetime(entity.created_at),
+            updated_at=to_api_datetime(entity.updated_at),
         )
