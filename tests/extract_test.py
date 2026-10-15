@@ -9,6 +9,14 @@ from modules.ai.extract.di import provider
 from modules.ai.extract.domain.interfaces import ProfileExtractorABC, TextParserABC
 
 
+@pytest.fixture(autouse=True)
+def use_mock_extractor(monkeypatch, mock_profile_extractor):
+    monkeypatch.setattr(
+        'modules.ai.extract.di.GeminiProfileExtractor',
+        lambda _config: mock_profile_extractor,
+    )
+
+
 @pytest.mark.asyncio
 @pytest.mark.parametrize('filename', ['Sample CV.docx', 'Sample CV_pdf.pdf'])
 async def test_extract_sample_file(filename: str) -> None:

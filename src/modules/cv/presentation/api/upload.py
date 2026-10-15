@@ -5,6 +5,13 @@ from dishka.integrations.fastapi import DishkaRoute
 from fastapi import APIRouter, HTTPException, UploadFile, status
 
 from core.config import settings
+from modules.ai.extract.domain.exceptions import (
+    ExtractionConfigError,
+    ExtractionInputError,
+    ExtractionOutputError,
+    ExtractionTimeoutError,
+    ExtractionUnavailableError,
+)
 from modules.cv.application.use_cases.upload_and_extract_cv import (
     CvExtractionError,
     CvPersistenceError,
@@ -53,6 +60,14 @@ async def upload_cv_file(
     if not result:
         exc = result.unwrap_error()
         msg = str(exc)
+        if isinstance(exc, ExtractionTimeoutError):
+            raise HTTPException(status.HTTP_504_GATEWAY_TIMEOUT, detail=msg)
+        if isinstance(exc, (ExtractionConfigError, ExtractionUnavailableError)):
+            raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, detail=msg)
+        if isinstance(exc, ExtractionOutputError):
+            raise HTTPException(status.HTTP_502_BAD_GATEWAY, detail=msg)
+        if isinstance(exc, ExtractionInputError):
+            raise HTTPException(status.HTTP_413_CONTENT_TOO_LARGE, detail=msg)
         if isinstance(exc, CvExtractionError):
             raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, detail=msg)
         if isinstance(exc, CvPersistenceError):

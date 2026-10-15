@@ -5,7 +5,8 @@ from pathlib import Path
 from simple_result import Err, Ok, Result
 
 from core.logger import get_app_logger
-from modules.ai.extract.application.extract_cv import ExtractCVCommand, ExtractCVHandler
+from modules.ai.extract.application.extract_cv import ExtractCVHandler
+from modules.ai.extract.domain.exceptions import ExtractionError
 from modules.cv.application.extracted_profile_mapper import map_extracted_profile
 from modules.cv.application.use_cases.upload_cv_file import (
     UploadCvFileCommand,
@@ -34,6 +35,8 @@ class CvPersistenceError(Exception):
 def _unwrap[T](result: Result[T, Exception], error_type: type[Exception]) -> T:
     if not result:
         error = result.unwrap_error()
+        if isinstance(error, ExtractionError):
+            raise error
         raise error_type(str(error)) from error
     return result.unwrap_value()
 
@@ -69,15 +72,16 @@ class UploadAndExtractCvHandler:
         step = 'set_processing_status'
         try:
             await self._set_status(result, CvProcessingStatus.PROCESSING)
-            step = 'extract'
-            extracted = await self._extract.handle(
-                ExtractCVCommand(file_path=Path(result.cv_file.file_path)),
-            )
-            profile = _unwrap(extracted, CvExtractionError)
-            result.cv_file.extracted_text = profile.extracted_text
-            # Save raw text even if later persistence of structured sections fails.
+            step = 'parse'
+            parsed = await self._extract.parse(Path(result.cv_file.file_path))
+            text = _unwrap(parsed, CvExtractionError)
+            result.cv_file.extracted_text = text
+            # Preserve parsed text even when Gemini or detail persistence fails.
             step = 'save_extracted_text'
             await self._update_file(result)
+            step = 'extract'
+            extracted = await self._extract.extract_text(text)
+            profile = _unwrap(extracted, CvExtractionError)
             step = 'map_extracted_profile'
             dto = map_extracted_profile(profile, candidate=result.candidate, cv=result.cv)
             step = 'save_cv_detail'
@@ -104,7 +108,7 @@ class UploadAndExtractCvHandler:
                 )
                 message = 'CV processing failed and its failure status could not be saved.'
                 return Err(CvPersistenceError(message, error, status_error))
-            if isinstance(error, (CvExtractionError, CvPersistenceError)):
+            if isinstance(error, (CvExtractionError, CvPersistenceError, ExtractionError)):
                 return Err(error)
             return Err(CvPersistenceError(str(error)))
         return Ok(result)

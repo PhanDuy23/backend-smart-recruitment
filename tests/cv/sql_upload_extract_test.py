@@ -31,7 +31,13 @@ from modules.cv.infrastructure.persistence.repositories.skill_repository import 
 
 
 @pytest.mark.asyncio
-async def test_real_sql_repositories_upload_extract_and_query(tmp_path) -> None:
+async def test_real_sql_repositories_upload_extract_and_query(
+    tmp_path, monkeypatch, mock_profile_extractor,
+) -> None:
+    monkeypatch.setattr(
+        'modules.ai.extract.di.GeminiProfileExtractor',
+        lambda _config: mock_profile_extractor,
+    )
     conn = DBConnection('sqlite+aiosqlite:///:memory:')
     await conn.init_db(BaseModel)
     db_provider = Provider(scope=Scope.APP)

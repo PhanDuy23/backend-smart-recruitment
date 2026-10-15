@@ -27,6 +27,25 @@ from shared.application.instrumentation import (
 )
 
 
+@pytest.fixture
+def mock_profile_extractor():
+    """Deterministic extraction output; never call an external API in unit tests."""
+    from unittest.mock import Mock
+
+    from modules.ai.extract.domain.cv_profile import Candidate, CVProfile, Education
+    from modules.ai.extract.domain.interfaces import ProfileExtractorABC
+
+    extractor = Mock(spec=ProfileExtractorABC)
+    extractor.extract.side_effect = lambda _text: CVProfile(
+        candidate=Candidate(
+            full_name='Test Candidate', email='test@example.com',
+            phone_number='0901234567',
+        ),
+        educations=[Education(institution='Test University', description='Test education')],
+    )
+    return extractor
+
+
 def get_use_case_instrumentation() -> UseCaseInstrumentation:
     return UseCaseInstrumentation()
 

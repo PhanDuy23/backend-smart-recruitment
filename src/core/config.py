@@ -2,7 +2,7 @@ from functools import lru_cache
 from typing import Literal
 
 from dotenv import find_dotenv
-from pydantic import BaseModel, Secret
+from pydantic import BaseModel, Field, Secret
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -71,6 +71,18 @@ class UploadConfig(BaseModel):
         return self.max_file_size_mb * 1024 * 1024
 
 
+class ExtractionConfig(BaseModel):
+    api_key: Secret[str] = Secret('')
+    model: str = Field(default='gemini-2.5-flash', pattern=r'^[a-zA-Z0-9._-]+$')
+    # Zero disables the corresponding timeout for manual extraction runs.
+    timeout_seconds: float = Field(default=0, ge=0)
+    total_timeout_seconds: float = Field(default=0, ge=0)
+    max_attempts: int = Field(default=3, ge=1, le=3)
+    max_concurrent_requests: int = Field(default=2, ge=1, le=20)
+    max_text_chars: int = Field(default=100_000, gt=0)
+    max_output_tokens: int = Field(default=8192, ge=256, le=65_536)
+
+
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
         env_file=find_dotenv(),
@@ -87,6 +99,7 @@ class Settings(BaseSettings):
     rate_limit: RateLimitConfig = RateLimitConfig()
     query: QueryConfig = QueryConfig()
     upload: UploadConfig = UploadConfig()
+    extraction: ExtractionConfig = ExtractionConfig()
 
     @property
     def swagger_url(self) -> str:

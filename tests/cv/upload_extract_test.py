@@ -11,8 +11,11 @@ from simple_result import Err
 from core.app import create_app
 from core.config import settings
 from modules.ai.extract.application.extract_cv import ExtractCVHandler
-from modules.ai.extract.infrastructure.extractors.profile_extractor import (
-    RuleBasedProfileExtractor,
+from modules.ai.extract.domain.exceptions import (
+    ExtractionConfigError,
+    ExtractionOutputError,
+    ExtractionTimeoutError,
+    ExtractionUnavailableError,
 )
 from modules.ai.extract.infrastructure.parsers.file_parser import CVFileParser
 from modules.cv.application.use_cases.upload_and_extract_cv import (
@@ -37,7 +40,7 @@ from modules.cv.presentation.api import cv_upload_router
 
 
 @pytest.fixture
-def pipeline(tmp_path, monkeypatch):
+def pipeline(tmp_path, monkeypatch, mock_profile_extractor):
     monkeypatch.setattr(settings.upload, 'upload_dir', str(tmp_path))
     candidates = MockCandidateRepository()
     cvs = MockCvRepository()
@@ -51,7 +54,7 @@ def pipeline(tmp_path, monkeypatch):
     )
     handler = UploadAndExtractCvHandler(
         UploadCvFileHandler(candidates, cvs, files),
-        ExtractCVHandler(CVFileParser(), RuleBasedProfileExtractor()),
+        ExtractCVHandler(CVFileParser(), mock_profile_extractor),
         details, cvs, files,
     )
     provider = Provider(scope=Scope.APP)
@@ -83,13 +86,8 @@ def test_upload_extracts_real_cv_before_returning(pipeline, filename):
     assert stored_file.extracted_text
     assert stored_file.file_name == filename
     assert Path(stored_file.file_path).read_bytes() == sample.read_bytes()
-    if filename.endswith('.docx'):
-        assert educations.all_raw()
-        assert educations.all_raw()[0].institution is None
-        assert educations.all_raw()[0].description
-    else:
-        # The current rule-based extractor finds no education in this PDF.
-        assert educations.all_raw() == []
+    assert educations.all_raw()[0].institution == 'Test University'
+    assert educations.all_raw()[0].description
 
 
 def test_corrupt_file_marks_cv_and_file_failed(pipeline):
@@ -120,3 +118,33 @@ def test_save_failure_does_not_return_success(pipeline, monkeypatch, caplog):
     assert 'DB failed' in caplog.text
     assert 'RuntimeError' in caplog.text
     assert str(cvs.all_raw()[0].id) in caplog.text
+
+
+@pytest.mark.parametrize(('error_type', 'expected_status'), [
+    (ExtractionConfigError, 503),
+    (ExtractionUnavailableError, 503),
+    (ExtractionTimeoutError, 504),
+    (ExtractionOutputError, 502),
+])
+def test_provider_failure_keeps_text_and_marks_failed(
+    pipeline, mock_profile_extractor, error_type, expected_status,
+):
+    client, _, cvs, files, educations, _ = pipeline
+
+    def fail_extract(text) -> None:
+        # Text is committed to the file repository before the provider is called.
+        assert files.all_raw()[0].extracted_text == text
+        message = 'Safe provider error'
+        raise error_type(message)
+
+    mock_profile_extractor.extract.side_effect = fail_extract
+    sample = Path(__file__).parents[1] / 'fixtures' / 'cv' / 'Sample CV.docx'
+    response = client.post(
+        f'/api/v1/cvs/upload?tenant_id={uuid4()}',
+        files={'file': ('cv.docx', sample.read_bytes())},
+    )
+    assert response.status_code == expected_status
+    assert files.all_raw()[0].extracted_text
+    assert files.all_raw()[0].processing_status == 'failed'
+    assert cvs.all_raw()[0].processing_status == 'failed'
+    assert educations.all_raw() == []

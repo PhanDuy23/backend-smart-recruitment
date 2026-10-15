@@ -1,4 +1,4 @@
-"""Run the Phase 1 extraction pipeline without starting the API server."""
+"""Preview parsed CV text and extraction results without starting the API."""
 
 # CLI output is intentional.
 # ruff: noqa: T201
@@ -7,6 +7,7 @@ import argparse
 import asyncio
 import json
 import sys
+from dataclasses import asdict
 from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
@@ -14,14 +15,13 @@ sys.path.insert(0, str(PROJECT_ROOT / 'src'))
 
 from dishka import make_async_container
 
-from modules.ai.extract.application.extract_cv import (
-    ExtractCVCommand,
-    ExtractCVHandler,
-)
+from core.config import settings
+from modules.ai.extract.application.extract_cv import ExtractCVHandler
 from modules.ai.extract.di import provider
+from modules.ai.extract.domain.exceptions import ExtractionError
 
 
-async def main() -> None:
+async def main() -> int:
     parser = argparse.ArgumentParser(description='Trích xuất thông tin CV PDF/DOCX.')
     parser.add_argument(
         'file_path',
@@ -30,34 +30,46 @@ async def main() -> None:
         default=PROJECT_ROOT / 'tests/fixtures/cv/Sample CV.docx',
     )
     parser.add_argument('--raw-text', action='store_true')
+    parser.add_argument(
+        '--parse-only', action='store_true', help='Print text without calling Gemini.'
+    )
     args = parser.parse_args()
     container = make_async_container(provider)
     try:
         handler = await container.get(ExtractCVHandler)
-        result = await handler.handle(ExtractCVCommand(file_path=args.file_path))
+        parsed = await handler.parse(args.file_path)
+        if not parsed:
+            print(f'Parse failed: {parsed.unwrap_error()}', file=sys.stderr)
+            return 1
+        text = parsed.unwrap_value()
+        if args.raw_text or args.parse_only:
+            print('=== RAW TEXT ===', flush=True)
+            print(text, flush=True)
+        if args.parse_only:
+            return 0
+        print(
+            f'Extracting with Gemini ({settings.extraction.model})...',
+            flush=True,
+        )
+        result = await handler.extract_text(text)
         if not result:
-            raise result.unwrap_error()
+            error = result.unwrap_error()
+            message = (
+                str(error)
+                if isinstance(error, ExtractionError)
+                else 'Extraction failed.'
+            )
+            print(f'{type(error).__name__}: {message}', file=sys.stderr)
+            return 1
         profile = result.unwrap_value()
-        if args.raw_text:
-            print('=== RAW TEXT ===')
-            print(profile.extracted_text)
-            print('=== PROFILE ===')
-        output = {
-            'full_name': profile.candidate.full_name,
-            'email': profile.candidate.email,
-            'phone_number': profile.candidate.phone_number,
-            'skills': [item.skill.name for item in profile.skills if item.skill],
-            'projects': [item.description for item in profile.projects],
-            'educations': [item.description for item in profile.educations],
-            'certificates': [item.description for item in profile.certificates],
-            'work_experiences': [
-                item.description for item in profile.work_experiences
-            ],
-        }
+        output = asdict(profile)
+        output.pop('extracted_text', None)
+        print('=== PROFILE ===')
         print(json.dumps(output, ensure_ascii=False, indent=2, default=str))
+        return 0
     finally:
         await container.close()
 
 
 if __name__ == '__main__':
-    asyncio.run(main())
+    raise SystemExit(asyncio.run(main()))
