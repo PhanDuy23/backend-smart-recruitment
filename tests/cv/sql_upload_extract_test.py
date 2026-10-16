@@ -84,6 +84,19 @@ async def test_real_sql_repositories_upload_extract_and_query(
         assert len(await SQLCvRepository(conn).all_by_candidate(uploaded.candidate.id)) == 1
         assert len(await SQLCvFileRepository(conn).all_by_cv(uploaded.cv.id)) == 2
         assert await candidates.count() == 1
+        # Legacy duplicate CVs must not prevent subsequent uploads.
+        legacy = uploaded.cv.model_copy(update={
+            'id': uuid4(), 'processing_status': uploaded.cv.processing_status.FAILED,
+        })
+        await SQLCvRepository(conn).create(legacy)
+        repeated = await handler.handle(UploadCvFileCommand(
+            tenant_id=tenant_id, original_filename=sample.name,
+            file_content=sample.read_bytes(), upload_dir=str(tmp_path),
+        ))
+        assert repeated, str(repeated.unwrap_error()) if not repeated else ''
+        assert repeated.unwrap_value().cv.id == uploaded.cv.id
+        assert len(await SQLCvRepository(conn).all_by_candidate(uploaded.candidate.id)) == 2
+        assert await SQLCvRepository(conn).get_by_id(legacy.id) is not None
         await _check_child_queries(conn, uploaded.cv.id)
     finally:
         await container.close()

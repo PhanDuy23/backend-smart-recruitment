@@ -122,10 +122,16 @@ class UpsertCvDetailHandler:
                     if item.id != cv_id and item.tenant_id == tenant_id
                     and item.deleted_at is None
                 ]
-                if len(matches) > 1:
-                    raise ValueError('Candidate has multiple CVs; select one before replacing.')
                 if matches:
-                    cv_id = matches[0].id
+                    # Older data may already contain multiple CVs. Prefer a
+                    # completed CV, then the latest update, with a stable tie-break.
+                    cv_id = max(
+                        matches,
+                        key=lambda item: (
+                            item.processing_status == CvProcessingStatus.COMPLETED,
+                            item.updated_at, str(item.id),
+                        ),
+                    ).id
             cv = await self._upsert_cv(dto, cv_id, tenant_id, candidate.id, updated_by)
             work_experiences = await self._upsert_list(
                 cv_id, tenant_id, dto.work_experiences,
