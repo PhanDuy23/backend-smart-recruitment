@@ -69,6 +69,21 @@ async def test_real_sql_repositories_upload_extract_and_query(
         language_repo = SQLLanguageRepository(conn)
         first_language = await language_repo.get_or_create(tenant_id, 'Regression language', 'en')
         assert (await language_repo.get_or_create(tenant_id, 'Regression language', 'en')).id == first_language.id
+        # Re-uploading the same candidate replaces details under the original CV ID.
+        repeated = await handler.handle(UploadCvFileCommand(
+            tenant_id=tenant_id, original_filename=sample.name,
+            file_content=sample.read_bytes(), upload_dir=str(tmp_path),
+        ))
+        assert repeated, str(repeated.unwrap_error()) if not repeated else ''
+        replacement = repeated.unwrap_value()
+        assert replacement.cv.id == uploaded.cv.id
+        assert replacement.candidate.id == uploaded.candidate.id
+        assert replacement.cv_file.cv_id == uploaded.cv.id
+        assert replacement.cv_file.processing_status.value == 'completed'
+        assert replacement.cv_file.id != uploaded.cv_file.id
+        assert len(await SQLCvRepository(conn).all_by_candidate(uploaded.candidate.id)) == 1
+        assert len(await SQLCvFileRepository(conn).all_by_cv(uploaded.cv.id)) == 2
+        assert await candidates.count() == 1
         await _check_child_queries(conn, uploaded.cv.id)
     finally:
         await container.close()

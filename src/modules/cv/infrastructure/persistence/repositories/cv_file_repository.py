@@ -16,6 +16,7 @@ class SQLCvFileRepository(
         return CvFileModel
 
     def _apply_update(self, model: CvFileModel, entity: CvFile) -> None:  # type: ignore[override]
+        model.cv_id = entity.cv_id
         model.file_name = entity.file_name
         model.file_path = entity.file_path
         model.file_type = entity.file_type

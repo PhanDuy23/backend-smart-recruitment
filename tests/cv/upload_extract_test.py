@@ -55,7 +55,7 @@ def pipeline(tmp_path, monkeypatch, mock_profile_extractor):
     handler = UploadAndExtractCvHandler(
         UploadCvFileHandler(candidates, cvs, files),
         ExtractCVHandler(CVFileParser(), mock_profile_extractor),
-        details, cvs, files,
+        details, cvs, files, candidates,
     )
     provider = Provider(scope=Scope.APP)
     provider.provide(lambda: handler, provides=UploadAndExtractCvHandler)

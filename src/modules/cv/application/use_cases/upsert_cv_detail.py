@@ -62,6 +62,7 @@ from shared.presentation.datetime_fields import to_domain_timestamp
 class UpsertCvDetailCommand:
     cv_detail: CvDetailDTO
     updated_by: uuid.UUID | None = None
+    reuse_candidate_cv: bool = False
 
 
 # ── Result ─────────────────────────────────────────────────────────────────────
@@ -115,6 +116,16 @@ class UpsertCvDetailHandler:
 
         try:
             candidate = await self._upsert_candidate(dto, updated_by)
+            if command.reuse_candidate_cv:
+                matches = [
+                    item for item in await self._cv_repo.all_by_candidate(candidate.id)
+                    if item.id != cv_id and item.tenant_id == tenant_id
+                    and item.deleted_at is None
+                ]
+                if len(matches) > 1:
+                    raise ValueError('Candidate has multiple CVs; select one before replacing.')
+                if matches:
+                    cv_id = matches[0].id
             cv = await self._upsert_cv(dto, cv_id, tenant_id, candidate.id, updated_by)
             work_experiences = await self._upsert_list(
                 cv_id, tenant_id, dto.work_experiences,
@@ -153,18 +164,7 @@ class UpsertCvDetailHandler:
     async def _upsert_candidate(
         self, dto: CvDetailDTO, updated_by: uuid.UUID | None
     ) -> Candidate:
-        """Resolve candidate theo thứ tự ưu tiên:
-
-        1. Lookup theo email trong cùng tenant (nếu có).
-        2. Lookup theo phone_number trong cùng tenant (nếu có).
-        3. Nếu không tìm thấy → candidate trong DTO (placeholder đã tạo lúc upload)
-           được update trực tiếp thành candidate thật.
-
-        Khi tìm thấy candidate thật khác placeholder (khác id):
-        - Update candidate thật với thông tin từ AI extract.
-        - Xóa placeholder để tránh rác trong DB.
-        - cv.candidate_id sẽ được reassign sang candidate thật ở _upsert_cv().
-        """
+        """Resolve contact matches without deleting candidates owning uploads."""
         c = dto.candidate
         tenant_id = uuid.UUID(dto.tenant_id)
         placeholder_id = uuid.UUID(c.id)
@@ -203,15 +203,8 @@ class UpsertCvDetailHandler:
         )
 
         if existing:
-            # Candidate thật đã tồn tại → update thông tin, xóa placeholder nếu khác id
-            result = await self._candidate_repo.update(entity) or existing
-            if existing.id != placeholder_id:
-                # placeholder không còn cần thiết — cv.candidate_id sẽ được
-                # reassign sang existing.id trong _upsert_cv()
-                await self._candidate_repo.delete(placeholder_id)
-            return result
+            return await self._candidate_repo.update(entity) or existing
 
-        # Không tìm thấy → update placeholder nếu đã có trong DB, không thì create
         updated = await self._candidate_repo.update(entity)
         if updated:
             return updated

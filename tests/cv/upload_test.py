@@ -107,6 +107,7 @@ def container(
     upload_handler = UploadAndExtractCvHandler(
         UploadCvFileHandler(mock_candidate_repo, mock_cv_repo, mock_cv_file_repo),
         extract_handler, detail_handler, mock_cv_repo, mock_cv_file_repo,
+        mock_candidate_repo,
     )
     provider.provide(lambda: upload_handler, provides=UploadAndExtractCvHandler)
 

@@ -18,6 +18,7 @@ from modules.cv.application.use_cases.upsert_cv_detail import (
     UpsertCvDetailHandler,
 )
 from modules.cv.domain.enums import CvProcessingStatus
+from modules.cv.domain.interfaces.candidate_repository import CandidateRepositoryABC
 from modules.cv.domain.interfaces.cv_file_repository import CvFileRepositoryABC
 from modules.cv.domain.interfaces.cv_repository import CvRepositoryABC
 
@@ -49,12 +50,14 @@ class UploadAndExtractCvHandler:
         detail_handler: UpsertCvDetailHandler,
         cv_repo: CvRepositoryABC,
         cv_file_repo: CvFileRepositoryABC,
+        candidate_repo: CandidateRepositoryABC,
     ) -> None:
         self._upload = upload_handler
         self._extract = extract_handler
         self._detail = detail_handler
         self._cv_repo = cv_repo
         self._file_repo = cv_file_repo
+        self._candidate_repo = candidate_repo
 
     async def handle(
         self, command: UploadCvFileCommand,
@@ -86,13 +89,23 @@ class UploadAndExtractCvHandler:
             dto = map_extracted_profile(profile, candidate=result.candidate, cv=result.cv)
             step = 'save_cv_detail'
             saved = await self._detail.handle(UpsertCvDetailCommand(
-                cv_detail=dto, updated_by=command.created_by,
+                cv_detail=dto, updated_by=command.created_by, reuse_candidate_cv=True,
             ))
             detail = _unwrap(saved, CvPersistenceError)
+            temporary_cv_id = result.cv.id
+            temporary_candidate_id = result.candidate.id
+            if detail.cv.id != temporary_cv_id:
+                result.cv_file.cv_id = detail.cv.id
+                await self._update_file(result)
             result.candidate = detail.candidate
             result.cv = detail.cv
             step = 'set_completed_status'
             await self._set_status(result, CvProcessingStatus.COMPLETED)
+            if detail.cv.id != temporary_cv_id:
+                await self._cv_repo.delete(temporary_cv_id)
+            if temporary_candidate_id != detail.candidate.id:
+                if not await self._cv_repo.all_by_candidate(temporary_candidate_id):
+                    await self._candidate_repo.delete(temporary_candidate_id)
         except Exception as error:
             logger.exception(
                 'CV processing failed', step=step,

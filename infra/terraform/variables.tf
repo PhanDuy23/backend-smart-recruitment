@@ -10,6 +10,12 @@ variable "project_name" {
   default     = "smart-recruitment"
 }
 
+variable "s3_bucket_name" {
+  description = "Optional globally unique S3 bucket name. When null, Terraform generates a name using the project prefix."
+  type        = string
+  default     = null
+}
+
 variable "db_name" {
   description = "PostgreSQL database name"
   type        = string
