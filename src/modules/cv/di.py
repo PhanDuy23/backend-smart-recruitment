@@ -1,5 +1,6 @@
 from dishka import Provider, Scope
 
+from modules.cv.application.use_cases.list_cvs import ListCvsHandler
 from modules.cv.application.use_cases.upload_and_extract_cv import (
     UploadAndExtractCvHandler,
 )
@@ -59,6 +60,8 @@ cv_file_provider = Provider(scope=Scope.APP)
 cv_file_provider.provide(UploadCvFileHandler)
 cv_file_provider.provide(UpsertCvDetailHandler)
 cv_file_provider.provide(UploadAndExtractCvHandler)
+cv_file_provider.provide(SQLCvListRepository)
+cv_file_provider.provide(ListCvsHandler)
 
 # ── Aggregate roots ────────────────────────────────────────────────────────────
 cv_file_provider.provide(SQLCandidateRepository, provides=CandidateRepositoryABC)

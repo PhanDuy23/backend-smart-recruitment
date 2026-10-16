@@ -40,7 +40,7 @@ class ServerConfig(BaseModel):
 class CORSConfig(BaseModel):
     allow_origins: str = '*'
     allow_methods: str = '*'
-    allow_headers: str = 'X-Requested-With,X-Request-ID'
+    allow_headers: str = '*'
     expose_headers: str = 'X-Request-ID'
 
 
