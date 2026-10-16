@@ -192,14 +192,14 @@ def _pick_current_work(cv: CvModel) -> WorkExperienceDTO | None:
 def _skills_preview(cv: CvModel, limit: int = 5) -> list[SkillPreviewDTO]:
     skills = _skills_detail(cv)
     skills.sort(
-        key=lambda s: Decimal(s.years_of_experience or 0),
+        key=lambda s: Decimal(s.months_of_experience or 0),
         reverse=True,
     )
     return [
         SkillPreviewDTO(
             name=s.name,
             skill_type=s.skill_type,
-            years_of_experience=s.years_of_experience,
+            months_of_experience=s.months_of_experience,
         )
         for s in skills[:limit]
     ]
@@ -223,7 +223,7 @@ def to_cv_detail_dto(cv: CvModel, levels: dict[UUID, CvLevelModel | None]) -> Cv
         tenant_id=str(cv.tenant_id),
         title=cv.title,
         summary=cv.summary,
-        total_years_of_experience=cv.total_years_of_experience,
+        total_months_of_experience=cv.total_months_of_experience,
         expected_salary=cv.expected_salary,
         currency=cv.currency,
         available_from=cv.available_from,
@@ -252,7 +252,7 @@ def to_cv_list_summary_dto(
         tenant_id=detail.tenant_id,
         title=detail.title,
         summary=detail.summary,
-        total_years_of_experience=detail.total_years_of_experience,
+        total_months_of_experience=detail.total_months_of_experience,
         expected_salary=detail.expected_salary,
         currency=detail.currency,
         available_from=detail.available_from,

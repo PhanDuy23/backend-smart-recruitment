@@ -80,10 +80,10 @@ def build_cv_list_id_query(tenant_id: UUID, criteria: ListCvsCriteria) -> Select
             stmt = stmt.where(
                 CvModel.processing_status == CvProcessingStatus(cv.processing_status)
             )
-        if cv.min_total_years is not None:
-            stmt = stmt.where(CvModel.total_years_of_experience >= cv.min_total_years)
-        if cv.max_total_years is not None:
-            stmt = stmt.where(CvModel.total_years_of_experience <= cv.max_total_years)
+        if cv.min_total_months is not None:
+            stmt = stmt.where(CvModel.total_months_of_experience >= cv.min_total_months)
+        if cv.max_total_months is not None:
+            stmt = stmt.where(CvModel.total_months_of_experience <= cv.max_total_months)
         if cv.created_from is not None:
             stmt = stmt.where(CvModel.created_at >= _ts_from_unix(cv.created_from))
         if cv.created_to is not None:
@@ -112,11 +112,11 @@ def build_cv_list_id_query(tenant_id: UUID, criteria: ListCvsCriteria) -> Select
             if name_cond is None:
                 continue
             skill_conditions = [CvSkillModel.cv_id == CvModel.id, name_cond]
-            if item.min_years is not None:
+            if item.min_months is not None:
                 skill_conditions.extend(
                     [
-                        CvSkillModel.years_of_experience.is_not(None),
-                        CvSkillModel.years_of_experience >= item.min_years,
+                        CvSkillModel.months_of_experience.is_not(None),
+                        CvSkillModel.months_of_experience >= item.min_months,
                     ]
                 )
             stmt = stmt.where(
@@ -231,8 +231,8 @@ def apply_sort(stmt: Select, criteria: ListCvsCriteria) -> Select:
         col = CandidateModel.full_name
     elif field == CvListSortField.UPDATED_AT:
         col = CvModel.updated_at
-    elif field == CvListSortField.TOTAL_YEARS_OF_EXPERIENCE:
-        col = CvModel.total_years_of_experience
+    elif field == CvListSortField.TOTAL_MONTHS_OF_EXPERIENCE:
+        col = CvModel.total_months_of_experience
     else:
         col = CvModel.created_at
 

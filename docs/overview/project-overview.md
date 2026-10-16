@@ -50,7 +50,7 @@ Hồ sơ trích xuất mục tiêu:
 | `full_name` | string | Họ tên ứng viên. |
 | `email` | string | Email. |
 | `phone` | string | Số điện thoại. |
-| `years_of_experience` | number | Tổng số năm kinh nghiệm. |
+| `months_of_experience` | number | Tổng số năm kinh nghiệm. |
 | `skills` | string[] | Các kỹ năng. |
 | `job_titles` | string[] | Các vị trí từng đảm nhiệm/ứng tuyển. |
 | `education` | string | Thông tin học vấn tổng hợp. |

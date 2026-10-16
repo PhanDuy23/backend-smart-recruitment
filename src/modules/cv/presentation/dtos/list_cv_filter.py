@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from decimal import Decimal
 from typing import Literal
 
 from pydantic import Field, field_validator
@@ -15,7 +14,7 @@ class SortRequestDTO(RequestDTO):
     field: Literal[
         'created_at',
         'updated_at',
-        'total_years_of_experience',
+        'total_months_of_experience',
         'candidate_full_name',
     ] = 'created_at'
     order: Literal['asc', 'desc'] = 'desc'
@@ -26,8 +25,8 @@ class CvFilterRequestDTO(RequestDTO):
     status: CvStatus | None = None
     processing_status: CvProcessingStatus | None = None
     cv_level_name: str | None = None
-    min_total_years: Decimal | None = None
-    max_total_years: Decimal | None = None
+    min_total_months: int | None = None
+    max_total_months: int | None = None
     created_from: float | None = None
     created_to: float | None = None
     updated_from: float | None = None
@@ -41,7 +40,7 @@ class CandidateFilterRequestDTO(RequestDTO):
 
 class SkillFilterItemRequestDTO(RequestDTO):
     name: str = Field(..., min_length=1)
-    min_years: Decimal | None = None
+    min_months: int | None = None
 
 
 class SkillsFilterRequestDTO(RequestDTO):

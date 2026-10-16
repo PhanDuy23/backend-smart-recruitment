@@ -1,4 +1,3 @@
-from decimal import Decimal
 from typing import Self
 from uuid import UUID
 
@@ -9,7 +8,7 @@ class CvSkill(Entity):
     tenant_id: UUID
     cv_id: UUID
     skill_id: UUID
-    years_of_experience: Decimal | None = None
+    months_of_experience: int | None = None
 
     created_by: UUID | None = None
     updated_by: UUID | None = None
@@ -20,7 +19,7 @@ class CvSkill(Entity):
             self._tenant_id = None
             self._cv_id = None
             self._skill_id = None
-            self._years_of_experience = None
+            self._months_of_experience = None
             self._created_by = None
             self._updated_by = None
 
@@ -36,10 +35,10 @@ class CvSkill(Entity):
             self._skill_id = skill_id
             return self
 
-        def with_years_of_experience(
-            self, years_of_experience: Decimal | None
+        def with_months_of_experience(
+            self, months_of_experience: int | None
         ) -> Self:
-            self._years_of_experience = years_of_experience
+            self._months_of_experience = months_of_experience
             return self
 
         def with_created_by(self, created_by: UUID | None) -> Self:
@@ -57,7 +56,7 @@ class CvSkill(Entity):
                     'tenant_id': self._tenant_id,
                     'cv_id': self._cv_id,
                     'skill_id': self._skill_id,
-                    'years_of_experience': self._years_of_experience,
+                    'months_of_experience': self._months_of_experience,
                     'created_by': self._created_by,
                     'updated_by': self._updated_by,
                 }

@@ -63,7 +63,7 @@ def map_extracted_profile(
             name=item.skill.name,
             skill_type=SkillType(item.skill.skill_type or SkillType.TECHNICAL).name,
             description=item.skill.description,
-            years_of_experience=item.years_of_experience,
+            months_of_experience=item.months_of_experience,
         )
         for item in profile.skills if item.skill and item.skill.name
     ]
@@ -79,7 +79,7 @@ def map_extracted_profile(
         id=str(cv.id), tenant_id=str(cv.tenant_id),
         created_at=cv.created_at, updated_at=cv.updated_at,
         title=profile.title or cv.title, summary=profile.summary,
-        total_years_of_experience=profile.total_years_of_experience,
+        total_months_of_experience=profile.total_months_of_experience,
         expected_salary=profile.expected_salary, currency=profile.currency,
         available_from=_timestamp(profile.available_from),
         processing_status=cv.processing_status.value, status=cv.status.value,

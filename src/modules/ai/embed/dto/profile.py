@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from decimal import Decimal
 
 from pydantic import BaseModel
 
@@ -15,5 +14,5 @@ class ProfileEmbedInputDTO(BaseModel):
     tìm kiếm.
     """
     
-    total_years_of_experience: Decimal | None = None
+    total_months_of_experience: int | None = None
     summary: str | None = None

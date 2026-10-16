@@ -175,7 +175,7 @@ def _make_cv_detail(
         tenant_id=str(TENANT_ID),
         title=title,
         summary='A summary.',
-        total_years_of_experience=Decimal('5.00'),
+        total_months_of_experience=Decimal('5.00'),
         expected_salary=None,
         currency=None,
         available_from=None,
@@ -268,7 +268,7 @@ def _make_skill_dto(name: str = 'Python') -> SkillDetailDTO:
         skill_type='TECHNICAL',
         name=name,
         description=None,
-        years_of_experience=Decimal('3.00'),
+        months_of_experience=Decimal('3.00'),
     )
 
 
@@ -519,16 +519,16 @@ async def test_skills_delete_then_recreate(
 
 
 @pytest.mark.asyncio
-async def test_cv_skill_years_of_experience(
+async def test_cv_skill_months_of_experience(
     handler: UpsertCvDetailHandler,
     cv_skill_repo: MockCvSkillRepository,
 ) -> None:
     skill = _make_skill_dto('Python')
-    skill.years_of_experience = Decimal('4.50')
+    skill.months_of_experience = 54
     await handler.handle(UpsertCvDetailCommand(
         cv_detail=_make_cv_detail(skills=[skill])
     ))
-    assert cv_skill_repo.all_raw()[0].years_of_experience == Decimal('4.50')
+    assert cv_skill_repo.all_raw()[0].months_of_experience == 54
 
 
 # ── Tests: Languages ───────────────────────────────────────────────────────────

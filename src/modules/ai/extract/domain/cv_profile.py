@@ -62,7 +62,7 @@ class CVSkill:
     id: UUID | None = None
     cv_id: UUID | None = None
     skill_id: UUID | None = None
-    years_of_experience: Decimal | None = None
+    months_of_experience: int | None = None
     created_at: datetime | None = None
     updated_at: datetime | None = None
     created_by: UUID | None = None
@@ -193,7 +193,7 @@ class CVProfile:
     cv_level_id: UUID | None = None
     title: str | None = None
     summary: str | None = None
-    total_years_of_experience: Decimal | None = None
+    total_months_of_experience: int | None = None
     expected_salary: Decimal | None = None
     currency: str | None = None
     available_from: date | None = None

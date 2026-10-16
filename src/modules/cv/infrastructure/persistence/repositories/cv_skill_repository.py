@@ -14,7 +14,7 @@ class SQLCvSkillRepository(
         return CvSkillModel
 
     def _apply_update(self, model: CvSkillModel, entity: CvSkill) -> None:  # type: ignore[override]
-        model.years_of_experience = entity.years_of_experience
+        model.months_of_experience = entity.months_of_experience
         model.updated_by = entity.updated_by
 
     async def all_by_cv(self, cv_id: UUID) -> list[CvSkill]:

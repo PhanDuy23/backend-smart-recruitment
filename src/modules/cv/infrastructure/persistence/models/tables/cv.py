@@ -2,7 +2,7 @@ from datetime import UTC, datetime
 from decimal import Decimal
 from uuid import UUID, uuid4
 
-from sqlalchemy import DateTime, Enum, ForeignKey, Numeric, String, Text
+from sqlalchemy import Integer, DateTime, Enum, ForeignKey, Numeric, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from modules.cv.domain.entities import Cv
@@ -23,8 +23,8 @@ class CvModel(BaseModel):
     )
     title: Mapped[str] = mapped_column(String(255), nullable=False)
     summary: Mapped[str | None] = mapped_column(Text, nullable=True)
-    total_years_of_experience: Mapped[Decimal | None] = mapped_column(
-        Numeric(5, 2), nullable=True
+    total_months_of_experience: Mapped[int | None] = mapped_column(
+        Integer, nullable=True
     )
     expected_salary: Mapped[Decimal | None] = mapped_column(
         Numeric(12, 2), nullable=True
@@ -104,7 +104,7 @@ class CvModel(BaseModel):
             cv_level_id=self.cv_level_id,
             title=self.title,
             summary=self.summary,
-            total_years_of_experience=self.total_years_of_experience,
+            total_months_of_experience=self.total_months_of_experience,
             expected_salary=self.expected_salary,
             currency=self.currency,
             available_from=(
@@ -128,7 +128,7 @@ class CvModel(BaseModel):
             cv_level_id=entity.cv_level_id,
             title=entity.title,
             summary=entity.summary,
-            total_years_of_experience=entity.total_years_of_experience,
+            total_months_of_experience=entity.total_months_of_experience,
             expected_salary=entity.expected_salary,
             currency=entity.currency,
             available_from=(

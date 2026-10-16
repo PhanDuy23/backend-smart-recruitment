@@ -11,6 +11,7 @@ from modules.ai.extract.domain.cv_profile import CVProfile
 Name = Annotated[str, Field(min_length=1, max_length=255)]
 URL = Annotated[str, Field(max_length=500, pattern=r'^https?://')]
 Amount = Annotated[Decimal, Field(ge=0)]
+Months = Annotated[int, Field(ge=0, le=2147483647, strict=True)]
 
 
 class Section(BaseModel):
@@ -120,7 +121,7 @@ class SkillSchema(Section):
 
 class CVSkillSchema(Section):
     skill: SkillSchema
-    years_of_experience: Amount | None = None
+    months_of_experience: Months | None = None
 
 
 class LanguageSchema(Section):
@@ -147,7 +148,7 @@ class CVLanguageSchema(Section):
 class GeminiCVSchema(Section):
     title: Name | None = None
     summary: str | None = None
-    total_years_of_experience: Amount | None = None
+    total_months_of_experience: Months | None = None
     expected_salary: Amount | None = None
     currency: Annotated[str, Field(max_length=10)] | None = None
     available_from: date | None = None
@@ -200,6 +201,9 @@ def response_schema() -> dict[str, Any]:
             return [clean(item) for item in value]
         if not isinstance(value, dict):
             return value
+        if 'anyOf' in value and any(v.get('type') == 'number' for v in value['anyOf']):
+            value = dict(value)
+            value['anyOf'] = [v for v in value['anyOf'] if v.get('type') != 'string']
         result = {}
         for key, item in value.items():
             if key not in supported:

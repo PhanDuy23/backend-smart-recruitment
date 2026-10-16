@@ -13,7 +13,7 @@ from shared.presentation.dtos import EntityResponseDTO, ResponseDTO
 class SkillPreviewDTO(ResponseDTO):
     name: str
     skill_type: str
-    years_of_experience: Decimal | None
+    months_of_experience: int | None
 
 
 class CvListCountsDTO(ResponseDTO):
@@ -30,7 +30,7 @@ class CvListSummaryDTO(EntityResponseDTO):
     tenant_id: str
     title: str
     summary: str | None
-    total_years_of_experience: Decimal | None
+    total_months_of_experience: int | None
     expected_salary: Decimal | None
     currency: str | None
     available_from: datetime | None

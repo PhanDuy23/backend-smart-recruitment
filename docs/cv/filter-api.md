@@ -60,8 +60,8 @@ Ví dụ: `"search": "0901"` khớp SĐT chứa `0901`; `"search": "nguyen@gmail
 | `status` | string | Khớp chính xác. Giá trị: `draft`, `active`, `archived`. |
 | `processing_status` | string | Khớp chính xác. Giá trị: `pending`, `processing`, `completed`, `failed`. |
 | `cv_level_name` | string | Contains trên `cv_level.name`. |
-| `min_total_years` | number | `total_years_of_experience >= min_total_years`. |
-| `max_total_years` | number | `total_years_of_experience <= max_total_years`. |
+| `min_total_months` | number | `total_months_of_experience >= min_total_months`. |
+| `max_total_months` | number | `total_months_of_experience <= max_total_months`. |
 | `created_from` | number | Unix timestamp: `created_at >= giá trị`. |
 | `created_to` | number | Unix timestamp: `created_at <= giá trị`. |
 | `updated_from` | number | Unix timestamp: `updated_at >= giá trị`. |
@@ -85,7 +85,7 @@ Ví dụ: `"search": "0901"` khớp SĐT chứa `0901`; `"search": "nguyen@gmail
 | Field | Kiểu | Bắt buộc | Mô tả |
 | --- | --- | --- | --- |
 | `name` | string | Có | Tên kỹ năng; contains trên `skills[].name`, không phân biệt hoa thường. |
-| `min_years` | number | Không | Nếu có: `skills[].years_of_experience >= min_years`. Thiếu năm KN trên skill coi là không thỏa. |
+| `min_months` | number | Không | Nếu có: `skills[].months_of_experience >= min_months`. Thiếu năm KN trên skill coi là không thỏa. |
 
 #### `work_experience` — kinh nghiệm làm việc
 
@@ -132,7 +132,7 @@ Match nếu **ít nhất một** bản ghi `languages` thỏa **tất cả** fie
 | --- | --- |
 | `created_at` | Thời điểm tạo CV. |
 | `updated_at` | Cập nhật gần nhất. |
-| `total_years_of_experience` | Tổng số năm KN. |
+| `total_months_of_experience` | Tổng số năm KN. |
 | `candidate_full_name` | Họ tên ứng viên. |
 
 ### Quy tắc kết hợp filter
@@ -159,8 +159,8 @@ Match nếu **ít nhất một** bản ghi `languages` thỏa **tất cả** fie
     "status": "active",
     "processing_status": "completed",
     "cv_level_name": "Senior",
-    "min_total_years": 3,
-    "max_total_years": 15
+    "min_total_months": 3,
+    "max_total_months": 15
   },
   "candidate": {
     "address": "Ho Chi Minh",
@@ -168,8 +168,8 @@ Match nếu **ít nhất một** bản ghi `languages` thỏa **tất cả** fie
   },
   "skills": {
     "items": [
-      { "name": "Python", "min_years": 3 },
-      { "name": "PostgreSQL", "min_years": 2 }
+      { "name": "Python", "min_months": 3 },
+      { "name": "PostgreSQL", "min_months": 2 }
     ]
   },
   "work_experience": {
@@ -219,7 +219,7 @@ HTTP `200 OK`. Wrapper thống nhất với các list API khác (`PaginatedRespo
       "tenant_id": "660e8400-e29b-41d4-a716-446655440001",
       "title": "Senior Backend Engineer",
       "summary": "8+ years building scalable APIs...",
-      "total_years_of_experience": "8.50",
+      "total_months_of_experience": "8.50",
       "expected_salary": "35000000",
       "currency": "VND",
       "available_from": "2025-01-01T00:00:00+00:00",
@@ -281,12 +281,12 @@ HTTP `200 OK`. Wrapper thống nhất với các list API khác (`PaginatedRespo
         {
           "name": "Python",
           "skill_type": "TECHNICAL",
-          "years_of_experience": "5.00"
+          "months_of_experience": "5.00"
         },
         {
           "name": "PostgreSQL",
           "skill_type": "TECHNICAL",
-          "years_of_experience": "4.00"
+          "months_of_experience": "4.00"
         }
       ],
       "counts": {
@@ -316,7 +316,7 @@ HTTP `200 OK`. Wrapper thống nhất với các list API khác (`PaginatedRespo
 | Các trường scalar CV + `candidate` + `cv_level` | Giống `CvDetailDTO`. |
 | `primary_file` | File `is_primary = true`, hoặc `null` nếu không có. |
 | `current_work` | Dòng `work_experiences` có `is_current = true`; nếu nhiều dòng, ưu tiên `start_date` mới nhất; không có thì `null`. |
-| `skills_preview` | Tối đa **5** skill, ưu tiên `years_of_experience` giảm dần (phục vụ card list). |
+| `skills_preview` | Tối đa **5** skill, ưu tiên `months_of_experience` giảm dần (phục vụ card list). |
 | `counts` | Số phần tử từng collection (không trả full list). |
 
 ### `expand=full`
@@ -332,7 +332,7 @@ Mỗi phần tử trong `data[]` là **`CvDetailDTO`** — cùng schema với [U
       "tenant_id": "660e8400-e29b-41d4-a716-446655440001",
       "title": "Senior Backend Engineer",
       "summary": "8+ years building scalable APIs...",
-      "total_years_of_experience": "8.50",
+      "total_months_of_experience": "8.50",
       "expected_salary": "35000000",
       "currency": "VND",
       "available_from": "2025-01-01T00:00:00+00:00",
@@ -393,8 +393,8 @@ Content-Type: application/json
   },
   "skills": {
     "items": [
-      { "name": "Python", "min_years": 3 },
-      { "name": "PostgreSQL", "min_years": 2 }
+      { "name": "Python", "min_months": 3 },
+      { "name": "PostgreSQL", "min_months": 2 }
     ]
   }
 }
@@ -412,7 +412,7 @@ Content-Type: application/json
   "sort": { "field": "updated_at", "order": "desc" },
   "cv": {
     "title": "backend",
-    "min_total_years": 5
+    "min_total_months": 5
   },
   "work_experience": {
     "companies": ["fpt", "vng"]

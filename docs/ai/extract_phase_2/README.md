@@ -21,6 +21,17 @@ Timeout, số lần thử, concurrency, text/output limit nằm trong `.env.exam
 
 ## Workflow
 
+Kinh nghiệm được lưu và trả API bằng **số tháng nguyên**:
+`skills[].months_of_experience` và `total_months_of_experience`.
+Ví dụ: 1 năm → 12; 1 năm 6 tháng → 18; 10 tháng → 10; không rõ → null.
+FE tự quy đổi tháng sang năm khi hiển thị. Không cộng thời gian các kỹ năng
+để suy ra tổng kinh nghiệm. GPA vẫn là số thập phân (3.38), thang điểm
+4.0 được giữ trong mô tả học vấn.
+
+Migration `c42e9b17a803` đổi tên cột cũ và chuyển năm sang tháng bằng
+`ROUND(years * 12)`. API filter dùng `min_total_months`, `max_total_months`
+và `skills.items[].min_months`; sort dùng `total_months_of_experience`.
+
 ```text
 Upload PDF/DOCX → Parse text → Lưu extracted_text
     → Gửi text + prompt + schema cho Gemini
@@ -52,10 +63,22 @@ uv sync
 uv run python scripts/extract_cv.py "tests/fixtures/cv/Sample CV.docx" --parse-only
 ```
 
+Với file `Cv-03.pdf`:
+
+```powershell
+uv run python scripts/extract_cv.py "tests/fixtures/cv/Cv-03.pdf" --parse-only
+```
+
 **Extract bằng Gemini qua terminal**, chưa cần chạy BE và không ghi DB:
 
 ```powershell
 uv run python scripts/extract_cv.py "tests/fixtures/cv/Sample CV.docx" --raw-text
+```
+
+Với file `Cv-03.pdf` (in text đã parse, sau đó gọi Gemini và in profile hoặc lỗi):
+
+```powershell
+uv run python scripts/extract_cv.py "tests/fixtures/cv/Cv-03.pdf" --raw-text
 ```
 
 Thay đường dẫn bằng CV của bạn hoặc `tests/fixtures/cv/Sample CV_pdf.pdf` để thử PDF. Script in `RAW TEXT` trước, rồi chờ Gemini; thành công in `PROFILE` dạng JSON với các section và field. ID/file metadata có thể null vì đây là preview, không phải upload vào DB. CLI in CV ra terminal theo yêu cầu; không chia sẻ output chứa thông tin cá nhân.

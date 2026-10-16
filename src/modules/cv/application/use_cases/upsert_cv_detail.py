@@ -16,7 +16,6 @@ from __future__ import annotations
 import uuid
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from decimal import Decimal
 from typing import Any
 
 from simple_result import Err, Ok, Result
@@ -234,7 +233,7 @@ class UpsertCvDetailHandler:
             .with_candidate_id(candidate_id)
             .with_title(dto.title)
             .with_summary(dto.summary)
-            .with_total_years_of_experience(dto.total_years_of_experience)
+            .with_total_months_of_experience(dto.total_months_of_experience)
             .with_expected_salary(dto.expected_salary)
             .with_currency(dto.currency)
             .with_available_from(to_domain_timestamp(dto.available_from))
@@ -303,9 +302,9 @@ class UpsertCvDetailHandler:
                 .with_tenant_id(tenant_id)
                 .with_cv_id(cv_id)
                 .with_skill_id(skill.id)
-                .with_years_of_experience(
-                    Decimal(str(s.years_of_experience))
-                    if s.years_of_experience is not None
+                .with_months_of_experience(
+                    s.months_of_experience
+                    if s.months_of_experience is not None
                     else None
                 )
                 .with_updated_by(updated_by)

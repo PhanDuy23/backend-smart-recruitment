@@ -42,7 +42,7 @@ async def test_list_cvs_filter_by_skill_and_search() -> None:
             title='Backend Developer',
             processing_status=CvProcessingStatus.COMPLETED,
             status=CvStatus.ACTIVE,
-            total_years_of_experience=5,
+            total_months_of_experience=5,
         )
         await cv.save()
 
@@ -56,7 +56,7 @@ async def test_list_cvs_filter_by_skill_and_search() -> None:
             tenant_id=_TENANT,
             cv_id=cv.id,
             skill_id=skill.id,
-            years_of_experience=4,
+            months_of_experience=4,
         )
         await cv_skill.save()
 
@@ -77,7 +77,7 @@ async def test_list_cvs_filter_by_skill_and_search() -> None:
                     search='nguyen',
                     cv=CvFilterRequestDTO(status=CvStatus.ACTIVE),
                     skills=SkillsFilterRequestDTO(
-                        items=[SkillFilterItemRequestDTO(name='Python', min_years=3)]
+                        items=[SkillFilterItemRequestDTO(name='Python', min_months=3)]
                     ),
                 ),
             )

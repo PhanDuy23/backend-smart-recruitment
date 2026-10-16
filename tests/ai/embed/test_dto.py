@@ -85,12 +85,12 @@ class TestProfileEmbedInputDTO:
     def test_all_optional(self) -> None:
         dto = ProfileEmbedInputDTO()
         assert dto.summary is None
-        assert dto.total_years_of_experience is None
+        assert dto.total_months_of_experience is None
 
     def test_with_values(self) -> None:
-        dto = ProfileEmbedInputDTO(summary='Senior Dev', total_years_of_experience=Decimal('5.5'))
+        dto = ProfileEmbedInputDTO(summary='Senior Dev', total_months_of_experience=66)
         assert dto.summary == 'Senior Dev'
-        assert dto.total_years_of_experience == Decimal('5.5')
+        assert dto.total_months_of_experience == 66
 
 
 # ── SkillEmbedInputDTO ─────────────────────────────────────────────────────────
@@ -103,12 +103,12 @@ class TestSkillEmbedInputDTO:
     def test_valid_minimal(self) -> None:
         dto = SkillEmbedInputDTO(name='Python')
         assert dto.name == 'Python'
-        assert dto.years_of_experience is None
+        assert dto.months_of_experience is None
         assert dto.description is None
 
     def test_valid_full(self) -> None:
-        dto = SkillEmbedInputDTO(name='Python', years_of_experience=Decimal('3'), description='Backend')
-        assert dto.years_of_experience == Decimal('3')
+        dto = SkillEmbedInputDTO(name='Python', months_of_experience=Decimal('3'), description='Backend')
+        assert dto.months_of_experience == Decimal('3')
 
 
 # ── WorkExperienceEmbedInputDTO ────────────────────────────────────────────────

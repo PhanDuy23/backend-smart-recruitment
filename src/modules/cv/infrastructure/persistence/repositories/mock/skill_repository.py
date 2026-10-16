@@ -1,6 +1,5 @@
 """Mock in-memory repositories cho Skill và CvSkill — dùng trong test."""
 
-from decimal import Decimal
 from typing import Any
 from uuid import UUID
 
@@ -70,7 +69,7 @@ class _MockCvSkillModel(BaseModel):
     tenant_id: UUID
     cv_id: UUID
     skill_id: UUID
-    years_of_experience: Decimal | None = None
+    months_of_experience: int | None = None
     created_by: UUID | None = None
     updated_by: UUID | None = None
     created_at: float = 0.0
@@ -79,7 +78,7 @@ class _MockCvSkillModel(BaseModel):
     def to_entity(self) -> CvSkill:
         return CvSkill(
             id=self.id, tenant_id=self.tenant_id, cv_id=self.cv_id,
-            skill_id=self.skill_id, years_of_experience=self.years_of_experience,
+            skill_id=self.skill_id, months_of_experience=self.months_of_experience,
             created_by=self.created_by, updated_by=self.updated_by,
             created_at=self.created_at, updated_at=self.updated_at,
         )
@@ -88,7 +87,7 @@ class _MockCvSkillModel(BaseModel):
     def from_entity(cls, e: CvSkill) -> '_MockCvSkillModel':
         return cls(
             id=e.id, tenant_id=e.tenant_id, cv_id=e.cv_id,
-            skill_id=e.skill_id, years_of_experience=e.years_of_experience,
+            skill_id=e.skill_id, months_of_experience=e.months_of_experience,
             created_by=e.created_by, updated_by=e.updated_by,
             created_at=e.created_at, updated_at=e.updated_at,
         )

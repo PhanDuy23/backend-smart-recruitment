@@ -30,8 +30,8 @@ def to_list_cvs_criteria(dto: ListCvsFilterRequestDTO) -> ListCvsCriteria:  # no
             status=c.status.value if c.status else None,
             processing_status=c.processing_status.value if c.processing_status else None,
             cv_level_name=c.cv_level_name,
-            min_total_years=c.min_total_years,
-            max_total_years=c.max_total_years,
+            min_total_months=c.min_total_months,
+            max_total_months=c.max_total_months,
             created_from=c.created_from,
             created_to=c.created_to,
             updated_from=c.updated_from,
@@ -49,7 +49,7 @@ def to_list_cvs_criteria(dto: ListCvsFilterRequestDTO) -> ListCvsCriteria:  # no
     if dto.skills is not None and dto.skills.items:
         skills = SkillsFilterCriteria(
             items=tuple(
-                SkillFilterItemCriteria(name=i.name, min_years=i.min_years)
+                SkillFilterItemCriteria(name=i.name, min_months=i.min_months)
                 for i in dto.skills.items
             )
         )

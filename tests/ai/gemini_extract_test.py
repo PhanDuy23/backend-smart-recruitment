@@ -4,7 +4,7 @@ from decimal import Decimal
 
 import httpx
 import pytest
-from pydantic import Secret
+from pydantic import Secret, ValidationError
 
 from core.config import ExtractionConfig
 from modules.ai.extract.domain.exceptions import (
@@ -17,7 +17,31 @@ from modules.ai.extract.domain.exceptions import (
 from modules.ai.extract.infrastructure.extractors.gemini_extractor import (
     GeminiProfileExtractor,
 )
-from modules.ai.extract.infrastructure.extractors.gemini_schema import GeminiCVSchema
+from modules.ai.extract.infrastructure.extractors.gemini_schema import (
+    GeminiCVSchema, response_schema,
+)
+
+
+def test_experience_is_integer_months_and_decimal_schema_is_numeric():
+    data = cv_json()
+    data['skills'][0]['months_of_experience'] = 18
+    data['total_months_of_experience'] = 24
+    profile = GeminiCVSchema.model_validate(data).to_profile()
+    assert profile.skills[0].months_of_experience == 18
+    assert profile.total_months_of_experience == 24
+    schema = response_schema()
+    duration = schema['$defs']['CVSkillSchema']['properties']['months_of_experience']
+    assert {v['type'] for v in duration['anyOf']} == {'integer', 'null'}
+    gpa = schema['$defs']['EducationSchema']['properties']['gpa']
+    assert {v['type'] for v in gpa['anyOf']} == {'number', 'null'}
+
+
+@pytest.mark.parametrize('value', ['18 months', '1 year 6 months', 1.5, -1, True])
+def test_experience_rejects_text_fractional_and_negative_months(value):
+    data = cv_json()
+    data['skills'][0]['months_of_experience'] = value
+    with pytest.raises(ValidationError):
+        GeminiCVSchema.model_validate(data)
 
 
 def cv_json():
@@ -120,7 +144,7 @@ def test_incomplete_results_are_not_accepted(finish):
         {'tenant_id': 'model-owned-id'},
         {'candidate': {'gender': 'invalid', 'full_name': 'PRIVATE NAME'}},
         {'projects': [{'start_date': '2025-01-01', 'end_date': '2024-01-01'}]},
-        {'total_years_of_experience': -1},
+        {'total_months_of_experience': -1},
     ],
 )
 def test_invalid_output_is_rejected_without_exposing_values(change):

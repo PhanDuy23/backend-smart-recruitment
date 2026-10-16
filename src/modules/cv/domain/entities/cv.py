@@ -16,7 +16,7 @@ class Cv(Entity):
     title: str = Field(min_length=1, max_length=255)
     summary: str | None = None
 
-    total_years_of_experience: Decimal | None = None
+    total_months_of_experience: int | None = None
     expected_salary: Decimal | None = None
     currency: str | None = Field(default=None, max_length=10)
     available_from: float | None = None  # Unix timestamp (date precision)
@@ -44,7 +44,7 @@ class Cv(Entity):
             self._cv_level_id = None
             self._title = None
             self._summary = None
-            self._total_years_of_experience = None
+            self._total_months_of_experience = None
             self._expected_salary = None
             self._currency = None
             self._available_from = None
@@ -74,10 +74,10 @@ class Cv(Entity):
             self._summary = summary
             return self
 
-        def with_total_years_of_experience(
-            self, total_years_of_experience: Decimal | None
+        def with_total_months_of_experience(
+            self, total_months_of_experience: int | None
         ) -> Self:
-            self._total_years_of_experience = total_years_of_experience
+            self._total_months_of_experience = total_months_of_experience
             return self
 
         def with_expected_salary(self, expected_salary: Decimal | None) -> Self:
@@ -123,7 +123,7 @@ class Cv(Entity):
                     'cv_level_id': self._cv_level_id,
                     'title': self._title,
                     'summary': self._summary,
-                    'total_years_of_experience': self._total_years_of_experience,
+                    'total_months_of_experience': self._total_months_of_experience,
                     'expected_salary': self._expected_salary,
                     'currency': self._currency,
                     'available_from': self._available_from,

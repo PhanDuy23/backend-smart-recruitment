@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from decimal import Decimal
 from enum import StrEnum
 
 
@@ -15,7 +14,7 @@ class CvListExpand(StrEnum):
 class CvListSortField(StrEnum):
     CREATED_AT = 'created_at'
     UPDATED_AT = 'updated_at'
-    TOTAL_YEARS_OF_EXPERIENCE = 'total_years_of_experience'
+    TOTAL_MONTHS_OF_EXPERIENCE = 'total_months_of_experience'
     CANDIDATE_FULL_NAME = 'candidate_full_name'
 
 
@@ -36,8 +35,8 @@ class CvFilterCriteria:
     status: str | None = None
     processing_status: str | None = None
     cv_level_name: str | None = None
-    min_total_years: Decimal | None = None
-    max_total_years: Decimal | None = None
+    min_total_months: int | None = None
+    max_total_months: int | None = None
     created_from: float | None = None
     created_to: float | None = None
     updated_from: float | None = None
@@ -53,7 +52,7 @@ class CandidateFilterCriteria:
 @dataclass(frozen=True)
 class SkillFilterItemCriteria:
     name: str
-    min_years: Decimal | None = None
+    min_months: int | None = None
 
 
 @dataclass(frozen=True)

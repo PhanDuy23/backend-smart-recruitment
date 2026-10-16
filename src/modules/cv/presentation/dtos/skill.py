@@ -6,7 +6,6 @@ frontend does not need to perform an extra join.
 
 from __future__ import annotations
 
-from decimal import Decimal
 
 from modules.cv.domain.entities.cv_skill import CvSkill
 from modules.cv.domain.entities.skill import Skill
@@ -21,7 +20,7 @@ class SkillDetailDTO(ResponseDTO):
     skill_type: str        # 'TECHNICAL' | 'SOFT'
     name: str
     description: str | None
-    years_of_experience: Decimal | None
+    months_of_experience: int | None
 
     @classmethod
     def from_entities(cls, cv_skill: CvSkill, skill: Skill) -> SkillDetailDTO:
@@ -31,5 +30,5 @@ class SkillDetailDTO(ResponseDTO):
             skill_type=skill.skill_type.name,
             name=skill.name,
             description=skill.description,
-            years_of_experience=cv_skill.years_of_experience,
+            months_of_experience=cv_skill.months_of_experience,
         )

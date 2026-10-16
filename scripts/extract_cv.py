@@ -31,6 +31,9 @@ async def main() -> int:
     )
     parser.add_argument('--raw-text', action='store_true')
     parser.add_argument(
+        '--debug', action='store_true', help='Show output validation diagnostics.'
+    )
+    parser.add_argument(
         '--parse-only', action='store_true', help='Print text without calling Gemini.'
     )
     args = parser.parse_args()
@@ -60,6 +63,14 @@ async def main() -> int:
                 else 'Extraction failed.'
             )
             print(f'{type(error).__name__}: {message}', file=sys.stderr)
+            if args.debug:
+                diagnostics = getattr(error, 'diagnostics', None)
+                if diagnostics:
+                    print('=== VALIDATION ERRORS ===', file=sys.stderr)
+                    print(
+                        json.dumps(diagnostics, ensure_ascii=False, indent=2),
+                        file=sys.stderr,
+                    )
             return 1
         profile = result.unwrap_value()
         output = asdict(profile)

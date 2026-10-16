@@ -1,10 +1,9 @@
-from decimal import Decimal
 from uuid import UUID, uuid4
 
 from sqlalchemy import (
+    Integer,
     Enum,
     ForeignKey,
-    Numeric,
     String,
     Text,
     UniqueConstraint,
@@ -71,8 +70,8 @@ class CvSkillModel(BaseModel):
     skill_id: Mapped[UUID] = mapped_column(
         ForeignKey('skills.id', ondelete='RESTRICT'), nullable=False
     )
-    years_of_experience: Mapped[Decimal | None] = mapped_column(
-        Numeric(5, 2), nullable=True
+    months_of_experience: Mapped[int | None] = mapped_column(
+        Integer, nullable=True
     )
     created_by: Mapped[UUID | None] = mapped_column(nullable=True)
     updated_by: Mapped[UUID | None] = mapped_column(nullable=True)
@@ -95,7 +94,7 @@ class CvSkillModel(BaseModel):
             tenant_id=self.tenant_id,
             cv_id=self.cv_id,
             skill_id=self.skill_id,
-            years_of_experience=self.years_of_experience,
+            months_of_experience=self.months_of_experience,
             created_by=self.created_by,
             updated_by=self.updated_by,
             created_at=self.created_at.timestamp(),
@@ -109,7 +108,7 @@ class CvSkillModel(BaseModel):
             tenant_id=entity.tenant_id,
             cv_id=entity.cv_id,
             skill_id=entity.skill_id,
-            years_of_experience=entity.years_of_experience,
+            months_of_experience=entity.months_of_experience,
             created_by=entity.created_by,
             updated_by=entity.updated_by,
         )

@@ -22,7 +22,7 @@ class SQLCvRepository(
         model.candidate_id = entity.candidate_id
         model.title = entity.title
         model.summary = entity.summary
-        model.total_years_of_experience = entity.total_years_of_experience
+        model.total_months_of_experience = entity.total_months_of_experience
         model.expected_salary = entity.expected_salary
         model.currency = entity.currency
         model.available_from = (

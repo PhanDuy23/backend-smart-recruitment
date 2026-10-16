@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from decimal import Decimal
 
 from pydantic import BaseModel
 
@@ -15,5 +14,5 @@ class SkillEmbedInputDTO(BaseModel):
     """
 
     name: str
-    years_of_experience: Decimal | None = None
+    months_of_experience: int | None = None
     description: str | None = None

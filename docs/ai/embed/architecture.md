@@ -95,8 +95,8 @@ Mỗi `EmbeddingType` có một DTO input riêng, chỉ chứa các trường **
 
 | DTO | Trường giữ lại | Trường bỏ đi |
 |---|---|---|
-| `ProfileEmbedInputDTO` | `summary`, `total_years_of_experience` | email, phone, gender, address, URL |
-| `SkillEmbedInputDTO` | `name`, `years_of_experience`, `description` | `skill_type` |
+| `ProfileEmbedInputDTO` | `summary`, `total_months_of_experience` | email, phone, gender, address, URL |
+| `SkillEmbedInputDTO` | `name`, `months_of_experience`, `description` | `skill_type` |
 | `WorkExperienceEmbedInputDTO` | `company_name`, `position`, `description`, `responsibilities`, `achievements` | start/end date, location, employment_type |
 | `EducationEmbedInputDTO` | `institution`, `degree`, `field_of_study`, `description` | start/end date, GPA |
 | `ProjectEmbedInputDTO` | `name`, `role`, `description`, `responsibilities`, `achievements` | team_size, start/end date |

@@ -36,13 +36,13 @@ def build_embed_input(dto: CvDetailDTO) -> CvEmbedInputDTO:
         tenant_id=UUID(dto.tenant_id),
         summary=dto.summary,
         profile=ProfileEmbedInputDTO(
-            total_years_of_experience=dto.total_years_of_experience,
+            total_months_of_experience=dto.total_months_of_experience,
             summary=dto.summary,
         ),
         skills=[
             SkillEmbedInputDTO(
                 name=s.name,
-                years_of_experience=s.years_of_experience,
+                months_of_experience=s.months_of_experience,
                 description=s.description,
             )
             for s in dto.skills if s.name

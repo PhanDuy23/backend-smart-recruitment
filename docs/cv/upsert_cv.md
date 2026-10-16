@@ -30,7 +30,7 @@ class UpsertCvDetailCommand:
   "tenant_id": "<tenant_id>",
   "title": "Senior Python Developer",
   "summary": "8+ years experience in backend development...",
-  "total_years_of_experience": "8.50",
+  "total_months_of_experience": "8.50",
   "expected_salary": "3000.00",
   "currency": "USD",
   "available_from": 1735689600.0,
@@ -92,7 +92,7 @@ class UpsertCvDetailCommand:
       "skill_type": "TECHNICAL",
       "name": "Python",
       "description": null,
-      "years_of_experience": "5.00"
+      "months_of_experience": "5.00"
     }
   ],
   "languages": [
@@ -171,7 +171,7 @@ for skill_dto in dto.skills:
     skill = skill_repo.get_or_create(   # tạo Skill nếu chưa có (lookup table)
         tenant_id, name, skill_type
     )
-    cv_skill_repo.create(CvSkill(cv_id, skill.id, years_of_experience))
+    cv_skill_repo.create(CvSkill(cv_id, skill.id, months_of_experience))
 ```
 
 Dùng delete-then-recreate thay vì track từng pair `(cv_id, skill_id)` vì:

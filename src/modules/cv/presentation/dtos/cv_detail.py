@@ -27,7 +27,7 @@ class CvDetailDTO(EntityResponseDTO):
     tenant_id: str
     title: str
     summary: str | None
-    total_years_of_experience: Decimal | None
+    total_months_of_experience: int | None
     expected_salary: Decimal | None
     currency: str | None
     available_from: datetime | None
