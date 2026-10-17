@@ -80,7 +80,7 @@ def to_list_cvs_criteria(dto: ListCvsFilterRequestDTO) -> ListCvsCriteria:  # no
 
     language = None
     if dto.language is not None:
-        langs = _non_empty_strings(dto.language.language)
+        langs = _non_empty_strings(dto.language.language or dto.language.languages)
         if langs:
             language = LanguageFilterCriteria(languages=langs)
 
