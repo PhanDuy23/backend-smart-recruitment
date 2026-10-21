@@ -1,7 +1,7 @@
 """Tests cho DTO layer của ai/embed module.
 
 Coverage:
-  - BaseCvEmbedDTO: cv_id và tenant_id bắt buộc
+  - BaseCvEmbedDTO: cv_id bắt buộc
   - SummaryEmbedInputDTO: kế thừa base, summary bắt buộc
   - EmbedResultDTO: vector, model, dim
   - CvEmbedInputDTO: root aggregator, các list mặc định rỗng
@@ -27,33 +27,30 @@ from modules.ai.embed.dto.summary import SummaryEmbedInputDTO
 from modules.ai.embed.dto.work_experience import WorkExperienceEmbedInputDTO
 
 CV_ID = uuid.uuid4()
-TENANT_ID = uuid.uuid4()
 
 
 # ── BaseCvEmbedDTO ─────────────────────────────────────────────────────────────
 
+
 class TestBaseCvEmbedDTO:
     def test_valid(self) -> None:
-        dto = BaseCvEmbedDTO(cv_id=CV_ID, tenant_id=TENANT_ID)
+        dto = BaseCvEmbedDTO(
+            cv_id=CV_ID,
+        )
         assert dto.cv_id == CV_ID
-        assert dto.tenant_id == TENANT_ID
 
     def test_missing_cv_id_raises(self) -> None:
         with pytest.raises(Exception):
-            BaseCvEmbedDTO(tenant_id=TENANT_ID)  # type: ignore[call-arg]
-
-    def test_missing_tenant_id_raises(self) -> None:
-        with pytest.raises(Exception):
-            BaseCvEmbedDTO(cv_id=CV_ID)  # type: ignore[call-arg]
+            BaseCvEmbedDTO()  # type: ignore[call-arg]
 
 
 # ── SummaryEmbedInputDTO ───────────────────────────────────────────────────────
 
+
 class TestSummaryEmbedInputDTO:
     def test_valid(self) -> None:
-        dto = SummaryEmbedInputDTO(cv_id=CV_ID, tenant_id=TENANT_ID, summary='Dev 5 years')
+        dto = SummaryEmbedInputDTO(cv_id=CV_ID, summary='Dev 5 years')
         assert dto.cv_id == CV_ID
-        assert dto.tenant_id == TENANT_ID
         assert dto.summary == 'Dev 5 years'
 
     def test_inherits_base(self) -> None:
@@ -61,10 +58,13 @@ class TestSummaryEmbedInputDTO:
 
     def test_missing_summary_raises(self) -> None:
         with pytest.raises(Exception):
-            SummaryEmbedInputDTO(cv_id=CV_ID, tenant_id=TENANT_ID)  # type: ignore[call-arg]
+            SummaryEmbedInputDTO(
+                cv_id=CV_ID,
+            )  # type: ignore[call-arg]
 
 
 # ── EmbedResultDTO ─────────────────────────────────────────────────────────────
+
 
 class TestEmbedResultDTO:
     def test_valid(self) -> None:
@@ -81,6 +81,7 @@ class TestEmbedResultDTO:
 
 # ── ProfileEmbedInputDTO ───────────────────────────────────────────────────────
 
+
 class TestProfileEmbedInputDTO:
     def test_all_optional(self) -> None:
         dto = ProfileEmbedInputDTO()
@@ -95,6 +96,7 @@ class TestProfileEmbedInputDTO:
 
 # ── SkillEmbedInputDTO ─────────────────────────────────────────────────────────
 
+
 class TestSkillEmbedInputDTO:
     def test_name_required(self) -> None:
         with pytest.raises(Exception):
@@ -107,11 +109,14 @@ class TestSkillEmbedInputDTO:
         assert dto.description is None
 
     def test_valid_full(self) -> None:
-        dto = SkillEmbedInputDTO(name='Python', months_of_experience=Decimal('3'), description='Backend')
+        dto = SkillEmbedInputDTO(
+            name='Python', months_of_experience=Decimal('3'), description='Backend'
+        )
         assert dto.months_of_experience == Decimal('3')
 
 
 # ── WorkExperienceEmbedInputDTO ────────────────────────────────────────────────
+
 
 class TestWorkExperienceEmbedInputDTO:
     def test_required_fields(self) -> None:
@@ -139,6 +144,7 @@ class TestWorkExperienceEmbedInputDTO:
 
 # ── EducationEmbedInputDTO ─────────────────────────────────────────────────────
 
+
 class TestEducationEmbedInputDTO:
     def test_institution_required(self) -> None:
         with pytest.raises(Exception):
@@ -162,6 +168,7 @@ class TestEducationEmbedInputDTO:
 
 
 # ── ProjectEmbedInputDTO ───────────────────────────────────────────────────────
+
 
 class TestProjectEmbedInputDTO:
     def test_name_required(self) -> None:
@@ -187,6 +194,7 @@ class TestProjectEmbedInputDTO:
 
 # ── CertificateEmbedInputDTO ───────────────────────────────────────────────────
 
+
 class TestCertificateEmbedInputDTO:
     def test_name_required(self) -> None:
         with pytest.raises(Exception):
@@ -205,17 +213,17 @@ class TestCertificateEmbedInputDTO:
 
 # ── CvEmbedInputDTO ────────────────────────────────────────────────────────────
 
+
 class TestCvEmbedInputDTO:
     def _make_profile(self) -> ProfileEmbedInputDTO:
         return ProfileEmbedInputDTO(summary='Senior Dev')
 
     def test_required_fields(self) -> None:
-        dto = CvEmbedInputDTO(cv_id=CV_ID, tenant_id=TENANT_ID, profile=self._make_profile())
+        dto = CvEmbedInputDTO(cv_id=CV_ID, profile=self._make_profile())
         assert dto.cv_id == CV_ID
-        assert dto.tenant_id == TENANT_ID
 
     def test_lists_default_empty(self) -> None:
-        dto = CvEmbedInputDTO(cv_id=CV_ID, tenant_id=TENANT_ID, profile=self._make_profile())
+        dto = CvEmbedInputDTO(cv_id=CV_ID, profile=self._make_profile())
         assert dto.skills == []
         assert dto.work_experiences == []
         assert dto.educations == []
@@ -223,12 +231,12 @@ class TestCvEmbedInputDTO:
         assert dto.certificates == []
 
     def test_summary_optional(self) -> None:
-        dto = CvEmbedInputDTO(cv_id=CV_ID, tenant_id=TENANT_ID, profile=self._make_profile())
+        dto = CvEmbedInputDTO(cv_id=CV_ID, profile=self._make_profile())
         assert dto.summary is None
 
     def test_summary_set(self) -> None:
         dto = CvEmbedInputDTO(
-            cv_id=CV_ID, tenant_id=TENANT_ID,
+            cv_id=CV_ID,
             profile=self._make_profile(),
             summary='Experienced backend engineer',
         )
@@ -236,15 +244,18 @@ class TestCvEmbedInputDTO:
 
     def test_missing_profile_raises(self) -> None:
         with pytest.raises(Exception):
-            CvEmbedInputDTO(cv_id=CV_ID, tenant_id=TENANT_ID)  # type: ignore[call-arg]
+            CvEmbedInputDTO(
+                cv_id=CV_ID,
+            )  # type: ignore[call-arg]
 
     def test_with_sections(self) -> None:
         dto = CvEmbedInputDTO(
             cv_id=CV_ID,
-            tenant_id=TENANT_ID,
             profile=self._make_profile(),
             skills=[SkillEmbedInputDTO(name='Python')],
-            work_experiences=[WorkExperienceEmbedInputDTO(company_name='FPT', position='Dev')],
+            work_experiences=[
+                WorkExperienceEmbedInputDTO(company_name='FPT', position='Dev')
+            ],
         )
         assert len(dto.skills) == 1
         assert len(dto.work_experiences) == 1

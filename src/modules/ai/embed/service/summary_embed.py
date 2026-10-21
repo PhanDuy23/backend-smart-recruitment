@@ -1,4 +1,4 @@
-﻿"""Service xu ly embedding cho summary cua CV.
+"""Service xu ly embedding cho summary cua CV.
 
 Luong:
     validate input -> encode text -> tao entity -> luu DB
@@ -45,7 +45,7 @@ async def embed_summary(input: SummaryEmbedInputDTO, session: AsyncSession) -> N
     xoa va thay bang record moi.
 
     Args:
-        input:   CvEmbedInputDTO chua cv_id, tenant_id va summary.
+        input:   CvEmbedInputDTO chua cv_id va summary.
         session: SQLAlchemy async session de ghi vao DB.
     """
     summary = _validate(input)
@@ -76,7 +76,6 @@ async def embed_summary(input: SummaryEmbedInputDTO, session: AsyncSession) -> N
     record = CvEmbeddingModel(
         id=uuid4(),
         cv_id=input.cv_id,
-        tenant_id=input.tenant_id,
         embedding_type=EmbeddingType.SUMMARY,
         chunk_index=0,
         chunk_count=1,

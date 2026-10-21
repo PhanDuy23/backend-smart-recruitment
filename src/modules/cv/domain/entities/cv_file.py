@@ -15,7 +15,6 @@ class CvFile(Entity):
     """
 
     cv_id: UUID
-    tenant_id: UUID
 
     file_name: str = Field(min_length=1, max_length=500)
     file_path: str = Field(min_length=1, max_length=1000)
@@ -33,7 +32,7 @@ class CvFile(Entity):
         def __init__(self) -> None:
             super().__init__()
             self._cv_id = None
-            self._tenant_id = None
+
             self._file_name = None
             self._file_path = None
             self._file_type = None
@@ -45,10 +44,6 @@ class CvFile(Entity):
 
         def with_cv_id(self, cv_id: UUID) -> Self:
             self._cv_id = cv_id
-            return self
-
-        def with_tenant_id(self, tenant_id: UUID) -> Self:
-            self._tenant_id = tenant_id
             return self
 
         def with_file_name(self, file_name: str) -> Self:
@@ -90,7 +85,6 @@ class CvFile(Entity):
                 {
                     'id': self._id,
                     'cv_id': self._cv_id,
-                    'tenant_id': self._tenant_id,
                     'file_name': self._file_name,
                     'file_path': self._file_path,
                     'file_type': self._file_type,

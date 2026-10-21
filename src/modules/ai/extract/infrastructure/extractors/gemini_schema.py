@@ -163,7 +163,7 @@ class GeminiCVSchema(Section):
     def to_profile(self) -> CVProfile:
         """Validate nested dataclasses and dates without accepting model-owned IDs."""
         profile = TypeAdapter(CVProfile).validate_python(self.model_dump())
-        # Lookup tables are unique by tenant/name; repeated mentions must not
+        # Lookup names are shared globally; repeated mentions must not
         # produce duplicate join rows. Preserve the first entry's details.
         skills = {}
         for item in profile.skills:

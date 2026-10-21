@@ -5,7 +5,7 @@ Coverage:
   - WorkExperience, Education, Project, Certificate: upsert list + delete removed
   - Skills: delete_by_cv → get_or_create Skill → create CvSkill
   - Languages: delete_by_cv → get_or_create Language → create CvLanguage
-  - Skill/Language get_or_create không tạo duplicate trong cùng tenant
+  - Skill/Language get_or_create không tạo duplicate trong hệ thống
   - Idempotent: gọi lại với cùng data không tạo thêm bản ghi
 """
 
@@ -45,7 +45,6 @@ from modules.cv.presentation.dtos.work_experience import WorkExperienceDTO
 
 # ── Shared test data ───────────────────────────────────────────────────────────
 
-TENANT_ID = uuid.uuid4()
 CV_ID = uuid.uuid4()
 CANDIDATE_ID = uuid.uuid4()
 WE_ID = uuid.uuid4()
@@ -57,6 +56,7 @@ TS_DT = datetime.fromtimestamp(TS, tz=UTC)
 
 
 # ── Fixtures ───────────────────────────────────────────────────────────────────
+
 
 @pytest.fixture
 def candidate_repo() -> MockCandidateRepository:
@@ -137,6 +137,7 @@ def handler(
 
 # ── Builders ───────────────────────────────────────────────────────────────────
 
+
 def _make_candidate_dto(
     candidate_id: uuid.UUID = CANDIDATE_ID,
     full_name: str = 'Nguyen Van A',
@@ -172,7 +173,6 @@ def _make_cv_detail(
 ) -> CvDetailDTO:
     return CvDetailDTO(
         id=str(cv_id),
-        tenant_id=str(TENANT_ID),
         title=title,
         summary='A summary.',
         total_months_of_experience=Decimal('5.00'),
@@ -285,6 +285,7 @@ def _make_lang_dto(name: str = 'English', code: str = 'en') -> LanguageDetailDTO
 
 # ── Tests: Candidate & Cv ──────────────────────────────────────────────────────
 
+
 @pytest.mark.asyncio
 async def test_creates_candidate_when_not_exists(
     handler: UpsertCvDetailHandler,
@@ -321,7 +322,9 @@ async def test_creates_cv_when_not_exists(
     handler: UpsertCvDetailHandler,
     cv_repo: MockCvRepository,
 ) -> None:
-    await handler.handle(UpsertCvDetailCommand(cv_detail=_make_cv_detail(title='My CV')))
+    await handler.handle(
+        UpsertCvDetailCommand(cv_detail=_make_cv_detail(title='My CV'))
+    )
 
     assert len(cv_repo.all_raw()) == 1
     assert cv_repo.all_raw()[0].title == 'My CV'
@@ -332,12 +335,18 @@ async def test_updates_cv_fields_when_exists(
     handler: UpsertCvDetailHandler,
     cv_repo: MockCvRepository,
 ) -> None:
-    await handler.handle(UpsertCvDetailCommand(cv_detail=_make_cv_detail(title='Old Title')))
-    await handler.handle(UpsertCvDetailCommand(cv_detail=_make_cv_detail(
-        title='New Title',
-        status=CvStatus.ACTIVE.value,
-        processing_status=CvProcessingStatus.COMPLETED.value,
-    )))
+    await handler.handle(
+        UpsertCvDetailCommand(cv_detail=_make_cv_detail(title='Old Title'))
+    )
+    await handler.handle(
+        UpsertCvDetailCommand(
+            cv_detail=_make_cv_detail(
+                title='New Title',
+                status=CvStatus.ACTIVE.value,
+                processing_status=CvProcessingStatus.COMPLETED.value,
+            )
+        )
+    )
 
     assert len(cv_repo.all_raw()) == 1
     cv = cv_repo.all_raw()[0]
@@ -347,6 +356,7 @@ async def test_updates_cv_fields_when_exists(
 
 
 # ── Tests: WorkExperience ──────────────────────────────────────────────────────
+
 
 @pytest.mark.asyncio
 async def test_creates_work_experience(
@@ -366,15 +376,17 @@ async def test_updates_work_experience_when_id_exists(
     we_repo: MockWorkExperienceRepository,
 ) -> None:
     we_id = uuid.uuid4()
-    await handler.handle(UpsertCvDetailCommand(
-        cv_detail=_make_cv_detail(work_experiences=[_make_we_dto(we_id)])
-    ))
+    await handler.handle(
+        UpsertCvDetailCommand(
+            cv_detail=_make_cv_detail(work_experiences=[_make_we_dto(we_id)])
+        )
+    )
 
     updated = _make_we_dto(we_id)
     updated.company_name = 'New Corp'
-    await handler.handle(UpsertCvDetailCommand(
-        cv_detail=_make_cv_detail(work_experiences=[updated])
-    ))
+    await handler.handle(
+        UpsertCvDetailCommand(cv_detail=_make_cv_detail(work_experiences=[updated]))
+    )
 
     assert len(we_repo.all_raw()) == 1
     assert we_repo.all_raw()[0].company_name == 'New Corp'
@@ -389,29 +401,36 @@ async def test_deletes_removed_work_experience(
     we2_id = uuid.uuid4()
 
     # Upload with 2 items
-    await handler.handle(UpsertCvDetailCommand(cv_detail=_make_cv_detail(
-        work_experiences=[_make_we_dto(we1_id), _make_we_dto(we2_id)]
-    )))
+    await handler.handle(
+        UpsertCvDetailCommand(
+            cv_detail=_make_cv_detail(
+                work_experiences=[_make_we_dto(we1_id), _make_we_dto(we2_id)]
+            )
+        )
+    )
     assert len(we_repo.all_raw()) == 2
 
     # Second call with only 1 item — we2 should be deleted
-    await handler.handle(UpsertCvDetailCommand(cv_detail=_make_cv_detail(
-        work_experiences=[_make_we_dto(we1_id)]
-    )))
+    await handler.handle(
+        UpsertCvDetailCommand(
+            cv_detail=_make_cv_detail(work_experiences=[_make_we_dto(we1_id)])
+        )
+    )
     assert len(we_repo.all_raw()) == 1
     assert we_repo.all_raw()[0].id == we1_id
 
 
 # ── Tests: Education ───────────────────────────────────────────────────────────
 
+
 @pytest.mark.asyncio
 async def test_creates_education(
     handler: UpsertCvDetailHandler,
     edu_repo: MockEducationRepository,
 ) -> None:
-    await handler.handle(UpsertCvDetailCommand(
-        cv_detail=_make_cv_detail(educations=[_make_edu_dto()])
-    ))
+    await handler.handle(
+        UpsertCvDetailCommand(cv_detail=_make_cv_detail(educations=[_make_edu_dto()]))
+    )
     assert len(edu_repo.all_raw()) == 1
     assert edu_repo.all_raw()[0].institution == 'HCMUT'
 
@@ -422,28 +441,35 @@ async def test_deletes_removed_education(
     edu_repo: MockEducationRepository,
 ) -> None:
     edu1_id, edu2_id = uuid.uuid4(), uuid.uuid4()
-    await handler.handle(UpsertCvDetailCommand(cv_detail=_make_cv_detail(
-        educations=[_make_edu_dto(edu1_id), _make_edu_dto(edu2_id)]
-    )))
+    await handler.handle(
+        UpsertCvDetailCommand(
+            cv_detail=_make_cv_detail(
+                educations=[_make_edu_dto(edu1_id), _make_edu_dto(edu2_id)]
+            )
+        )
+    )
     assert len(edu_repo.all_raw()) == 2
 
-    await handler.handle(UpsertCvDetailCommand(cv_detail=_make_cv_detail(
-        educations=[_make_edu_dto(edu2_id)]
-    )))
+    await handler.handle(
+        UpsertCvDetailCommand(
+            cv_detail=_make_cv_detail(educations=[_make_edu_dto(edu2_id)])
+        )
+    )
     assert len(edu_repo.all_raw()) == 1
     assert edu_repo.all_raw()[0].id == edu2_id
 
 
 # ── Tests: Project ─────────────────────────────────────────────────────────────
 
+
 @pytest.mark.asyncio
 async def test_creates_project(
     handler: UpsertCvDetailHandler,
     proj_repo: MockProjectRepository,
 ) -> None:
-    await handler.handle(UpsertCvDetailCommand(
-        cv_detail=_make_cv_detail(projects=[_make_proj_dto()])
-    ))
+    await handler.handle(
+        UpsertCvDetailCommand(cv_detail=_make_cv_detail(projects=[_make_proj_dto()]))
+    )
     assert len(proj_repo.all_raw()) == 1
     assert proj_repo.all_raw()[0].name == 'Smart Recruitment'
     assert proj_repo.all_raw()[0].team_size == 5
@@ -451,14 +477,17 @@ async def test_creates_project(
 
 # ── Tests: Certificate ─────────────────────────────────────────────────────────
 
+
 @pytest.mark.asyncio
 async def test_creates_certificate(
     handler: UpsertCvDetailHandler,
     cert_repo: MockCertificateRepository,
 ) -> None:
-    await handler.handle(UpsertCvDetailCommand(
-        cv_detail=_make_cv_detail(certificates=[_make_cert_dto()])
-    ))
+    await handler.handle(
+        UpsertCvDetailCommand(
+            cv_detail=_make_cv_detail(certificates=[_make_cert_dto()])
+        )
+    )
     assert len(cert_repo.all_raw()) == 1
     assert cert_repo.all_raw()[0].name == 'AWS Certified Developer'
     assert cert_repo.all_raw()[0].credential_id == 'AWS-12345'
@@ -466,15 +495,20 @@ async def test_creates_certificate(
 
 # ── Tests: Skills ──────────────────────────────────────────────────────────────
 
+
 @pytest.mark.asyncio
 async def test_creates_cv_skills(
     handler: UpsertCvDetailHandler,
     skill_repo: MockSkillRepository,
     cv_skill_repo: MockCvSkillRepository,
 ) -> None:
-    await handler.handle(UpsertCvDetailCommand(cv_detail=_make_cv_detail(
-        skills=[_make_skill_dto('Python'), _make_skill_dto('FastAPI')]
-    )))
+    await handler.handle(
+        UpsertCvDetailCommand(
+            cv_detail=_make_cv_detail(
+                skills=[_make_skill_dto('Python'), _make_skill_dto('FastAPI')]
+            )
+        )
+    )
 
     assert len(skill_repo.all_raw()) == 2
     assert len(cv_skill_repo.all_raw()) == 2
@@ -489,12 +523,16 @@ async def test_skill_get_or_create_no_duplicate(
     cv_skill_repo: MockCvSkillRepository,
 ) -> None:
     """Gọi 2 lần với cùng skill — Skill chỉ được tạo 1 lần."""
-    await handler.handle(UpsertCvDetailCommand(cv_detail=_make_cv_detail(
-        skills=[_make_skill_dto('Python')]
-    )))
-    await handler.handle(UpsertCvDetailCommand(cv_detail=_make_cv_detail(
-        skills=[_make_skill_dto('Python')]
-    )))
+    await handler.handle(
+        UpsertCvDetailCommand(
+            cv_detail=_make_cv_detail(skills=[_make_skill_dto('Python')])
+        )
+    )
+    await handler.handle(
+        UpsertCvDetailCommand(
+            cv_detail=_make_cv_detail(skills=[_make_skill_dto('Python')])
+        )
+    )
 
     assert len(skill_repo.all_raw()) == 1  # skill không bị duplicate
     assert len(cv_skill_repo.all_raw()) == 1  # cv_skill được recreate, vẫn là 1
@@ -506,12 +544,14 @@ async def test_skills_delete_then_recreate(
     cv_skill_repo: MockCvSkillRepository,
 ) -> None:
     """Gọi lần 1 với Python, lần 2 với Go — cv_skills phản ánh lần 2."""
-    await handler.handle(UpsertCvDetailCommand(cv_detail=_make_cv_detail(
-        skills=[_make_skill_dto('Python')]
-    )))
-    await handler.handle(UpsertCvDetailCommand(cv_detail=_make_cv_detail(
-        skills=[_make_skill_dto('Go')]
-    )))
+    await handler.handle(
+        UpsertCvDetailCommand(
+            cv_detail=_make_cv_detail(skills=[_make_skill_dto('Python')])
+        )
+    )
+    await handler.handle(
+        UpsertCvDetailCommand(cv_detail=_make_cv_detail(skills=[_make_skill_dto('Go')]))
+    )
 
     raw = cv_skill_repo.all_raw()
     assert len(raw) == 1
@@ -525,13 +565,14 @@ async def test_cv_skill_months_of_experience(
 ) -> None:
     skill = _make_skill_dto('Python')
     skill.months_of_experience = 54
-    await handler.handle(UpsertCvDetailCommand(
-        cv_detail=_make_cv_detail(skills=[skill])
-    ))
+    await handler.handle(
+        UpsertCvDetailCommand(cv_detail=_make_cv_detail(skills=[skill]))
+    )
     assert cv_skill_repo.all_raw()[0].months_of_experience == 54
 
 
 # ── Tests: Languages ───────────────────────────────────────────────────────────
+
 
 @pytest.mark.asyncio
 async def test_creates_cv_languages(
@@ -539,9 +580,16 @@ async def test_creates_cv_languages(
     lang_repo: MockLanguageRepository,
     cv_lang_repo: MockCvLanguageRepository,
 ) -> None:
-    await handler.handle(UpsertCvDetailCommand(cv_detail=_make_cv_detail(
-        languages=[_make_lang_dto('English', 'en'), _make_lang_dto('Japanese', 'ja')]
-    )))
+    await handler.handle(
+        UpsertCvDetailCommand(
+            cv_detail=_make_cv_detail(
+                languages=[
+                    _make_lang_dto('English', 'en'),
+                    _make_lang_dto('Japanese', 'ja'),
+                ]
+            )
+        )
+    )
 
     assert len(lang_repo.all_raw()) == 2
     assert len(cv_lang_repo.all_raw()) == 2
@@ -552,12 +600,16 @@ async def test_language_get_or_create_no_duplicate(
     handler: UpsertCvDetailHandler,
     lang_repo: MockLanguageRepository,
 ) -> None:
-    await handler.handle(UpsertCvDetailCommand(cv_detail=_make_cv_detail(
-        languages=[_make_lang_dto('English', 'en')]
-    )))
-    await handler.handle(UpsertCvDetailCommand(cv_detail=_make_cv_detail(
-        languages=[_make_lang_dto('English', 'en')]
-    )))
+    await handler.handle(
+        UpsertCvDetailCommand(
+            cv_detail=_make_cv_detail(languages=[_make_lang_dto('English', 'en')])
+        )
+    )
+    await handler.handle(
+        UpsertCvDetailCommand(
+            cv_detail=_make_cv_detail(languages=[_make_lang_dto('English', 'en')])
+        )
+    )
 
     assert len(lang_repo.all_raw()) == 1
 
@@ -570,9 +622,9 @@ async def test_cv_language_proficiency(
     lang = _make_lang_dto('French', 'fr')
     lang.proficiency = 'fluent'
     lang.certificate = 'DELF B2'
-    await handler.handle(UpsertCvDetailCommand(
-        cv_detail=_make_cv_detail(languages=[lang])
-    ))
+    await handler.handle(
+        UpsertCvDetailCommand(cv_detail=_make_cv_detail(languages=[lang]))
+    )
 
     raw = cv_lang_repo.all_raw()
     assert raw[0].proficiency == 'fluent'
@@ -580,6 +632,7 @@ async def test_cv_language_proficiency(
 
 
 # ── Tests: Idempotency & edge cases ───────────────────────────────────────────
+
 
 @pytest.mark.asyncio
 async def test_empty_sections_produce_no_child_records(

@@ -28,9 +28,7 @@ POST /api/v1/cvs/upload
 
 ### Query parameters
 
-| Tên | Kiểu | Bắt buộc | Mô tả |
-|---|---|---|---|
-| `tenant_id` | `UUID` | ✅ | ID của tenant hiện tại |
+Không có query parameter bắt buộc; dữ liệu tuyển dụng dùng chung trong hệ thống.
 
 ### Body — multipart/form-data
 
@@ -61,7 +59,6 @@ POST /api/v1/cvs/upload
     "cv_file": {
       "id": "1a2b3c4d-5e6f-7890-abcd-ef1234567890",
       "cv_id": "7b9e8f12-3c41-4d8a-a1b2-9f0e3c5d7e8a",
-      "tenant_id": "9d8c7b6a-5f4e-3d2c-1b0a-987654321000",
       "file_name": "nguyen_van_a.pdf",
       "file_path": "uploads/7b9e8f12-3c41-4d8a-a1b2-9f0e3c5d7e8a/1a2b3c4d-5e6f-7890-abcd-ef1234567890.pdf",
       "file_type": "pdf",
@@ -217,7 +214,7 @@ tiến trình extract và update thông tin sau này.
 
 ```http
 ### Upload CV
-POST http://localhost:8000/api/v1/cvs/upload?tenant_id=9d8c7b6a-5f4e-3d2c-1b0a-987654321000
+POST http://localhost:8000/api/v1/cvs/upload
 Content-Type: multipart/form-data; boundary=----FormBoundary
 
 ------FormBoundary

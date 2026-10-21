@@ -10,8 +10,7 @@ from pydantic import BaseModel
 class BaseCvEmbedDTO(BaseModel):
     """Base class cho mọi embed input DTO.
 
-    Mọi DTO embed đều cần biết CV nào và tenant nào để lưu đúng record.
+    Mọi DTO embed đều cần biết CV nào để lưu đúng record.
     """
 
     cv_id: UUID
-    tenant_id: UUID

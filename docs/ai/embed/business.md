@@ -17,7 +17,7 @@ Sau khi CV được upload và AI extract xong thông tin có cấu trúc, hệ 
 
 ### Luồng chính
 
-1. System nhận `CvEmbedInputDTO` chứa `cv_id`, `tenant_id` và toàn bộ nội dung CV đã extract.
+1. System nhận `CvEmbedInputDTO` chứa `cv_id`, toàn bộ nội dung CV đã extract.
 2. Với mỗi section có dữ liệu, system tạo DTO tương ứng và gọi service embed.
 3. Mỗi service: validate nội dung → encode thành vector → lưu vào `cv_embeddings`.
 4. Toàn bộ pipeline commit một lần — nếu bất kỳ bước nào lỗi, rollback toàn bộ.

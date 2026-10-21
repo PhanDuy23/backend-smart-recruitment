@@ -33,7 +33,6 @@ def build_embed_input(dto: CvDetailDTO) -> CvEmbedInputDTO:
     """
     return CvEmbedInputDTO(
         cv_id=UUID(dto.id),
-        tenant_id=UUID(dto.tenant_id),
         summary=dto.summary,
         profile=ProfileEmbedInputDTO(
             total_months_of_experience=dto.total_months_of_experience,
@@ -45,7 +44,8 @@ def build_embed_input(dto: CvDetailDTO) -> CvEmbedInputDTO:
                 months_of_experience=s.months_of_experience,
                 description=s.description,
             )
-            for s in dto.skills if s.name
+            for s in dto.skills
+            if s.name
         ],
         work_experiences=[
             WorkExperienceEmbedInputDTO(
@@ -55,7 +55,8 @@ def build_embed_input(dto: CvDetailDTO) -> CvEmbedInputDTO:
                 responsibilities=we.responsibilities,
                 achievements=we.achievements,
             )
-            for we in dto.work_experiences if we.company_name and we.position
+            for we in dto.work_experiences
+            if we.company_name and we.position
         ],
         educations=[
             EducationEmbedInputDTO(
@@ -64,7 +65,8 @@ def build_embed_input(dto: CvDetailDTO) -> CvEmbedInputDTO:
                 field_of_study=edu.field_of_study,
                 description=edu.description,
             )
-            for edu in dto.educations if edu.institution
+            for edu in dto.educations
+            if edu.institution
         ],
         projects=[
             ProjectEmbedInputDTO(
@@ -74,7 +76,8 @@ def build_embed_input(dto: CvDetailDTO) -> CvEmbedInputDTO:
                 responsibilities=proj.responsibilities,
                 achievements=proj.achievements,
             )
-            for proj in dto.projects if proj.name
+            for proj in dto.projects
+            if proj.name
         ],
         certificates=[
             CertificateEmbedInputDTO(
@@ -82,7 +85,8 @@ def build_embed_input(dto: CvDetailDTO) -> CvEmbedInputDTO:
                 issuing_organization=cert.issuing_organization,
                 description=cert.description,
             )
-            for cert in dto.certificates if cert.name
+            for cert in dto.certificates
+            if cert.name
         ],
     )
 
@@ -105,7 +109,6 @@ async def embedding_cv(input: CvEmbedInputDTO, conn: DBConnection) -> None:
             await embed_summary(
                 SummaryEmbedInputDTO(
                     cv_id=input.cv_id,
-                    tenant_id=input.tenant_id,
                     summary=input.summary,
                 ),
                 session,

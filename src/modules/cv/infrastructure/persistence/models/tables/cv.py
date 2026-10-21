@@ -14,7 +14,7 @@ class CvModel(BaseModel):
     __tablename__ = 'cvs'
 
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
-    tenant_id: Mapped[UUID] = mapped_column(nullable=False, index=True)
+
     candidate_id: Mapped[UUID] = mapped_column(
         ForeignKey('candidates.id', ondelete='CASCADE'), nullable=False
     )
@@ -99,7 +99,6 @@ class CvModel(BaseModel):
     def to_entity(self) -> Cv:
         return Cv(
             id=self.id,
-            tenant_id=self.tenant_id,
             candidate_id=self.candidate_id,
             cv_level_id=self.cv_level_id,
             title=self.title,
@@ -123,7 +122,6 @@ class CvModel(BaseModel):
     def from_entity(cls, entity: Cv) -> 'CvModel':
         return cls(
             id=entity.id,
-            tenant_id=entity.tenant_id,
             candidate_id=entity.candidate_id,
             cv_level_id=entity.cv_level_id,
             title=entity.title,

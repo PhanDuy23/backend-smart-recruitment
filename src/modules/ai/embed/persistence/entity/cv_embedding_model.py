@@ -1,4 +1,4 @@
-﻿import hashlib
+import hashlib
 from typing import Any
 from uuid import UUID, uuid4
 
@@ -21,7 +21,7 @@ class CvEmbeddingModel(BaseModel):
             'chunk_index',
             name='uq_cv_embeddings_cv_id_type_chunk',
         ),
-        Index('ix_cv_embeddings_tenant_id_type', 'tenant_id', 'embedding_type'),
+        Index('ix_cv_embeddings_embedding_type', 'embedding_type'),
     )
 
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
@@ -30,7 +30,6 @@ class CvEmbeddingModel(BaseModel):
     cv_id: Mapped[UUID] = mapped_column(
         ForeignKey('cvs.id', ondelete='CASCADE'), nullable=False, index=True
     )
-    tenant_id: Mapped[UUID] = mapped_column(nullable=False)
 
     # Embedding metadata
     embedding_type: Mapped[EmbeddingType] = mapped_column(
@@ -63,7 +62,6 @@ class CvEmbeddingModel(BaseModel):
         return CvEmbedding(
             id=self.id,
             cv_id=self.cv_id,
-            tenant_id=self.tenant_id,
             embedding_type=self.embedding_type,
             chunk_index=self.chunk_index,
             chunk_count=self.chunk_count,
@@ -82,7 +80,6 @@ class CvEmbeddingModel(BaseModel):
         return cls(
             id=entity.id,
             cv_id=entity.cv_id,
-            tenant_id=entity.tenant_id,
             embedding_type=entity.embedding_type,
             chunk_index=entity.chunk_index,
             chunk_count=entity.chunk_count,

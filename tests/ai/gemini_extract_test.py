@@ -18,7 +18,8 @@ from modules.ai.extract.infrastructure.extractors.gemini_extractor import (
     GeminiProfileExtractor,
 )
 from modules.ai.extract.infrastructure.extractors.gemini_schema import (
-    GeminiCVSchema, response_schema,
+    GeminiCVSchema,
+    response_schema,
 )
 
 
@@ -88,7 +89,7 @@ def test_gemini_sends_text_and_schema_and_maps_all_sections():
         assert body['generationConfig']['responseMimeType'] == 'application/json'
         schema = body['generationConfig']['responseJsonSchema']
         assert 'candidate' in schema['properties']
-        assert 'tenant_id' not in json.dumps(schema)
+        assert 'organization_id' not in json.dumps(schema)
         return result_response()
 
     profile = extractor(respond).extract(source)
@@ -141,7 +142,7 @@ def test_incomplete_results_are_not_accepted(finish):
 @pytest.mark.parametrize(
     'change',
     [
-        {'tenant_id': 'model-owned-id'},
+        {'organization_id': 'model-owned-id'},
         {'candidate': {'gender': 'invalid', 'full_name': 'PRIVATE NAME'}},
         {'projects': [{'start_date': '2025-01-01', 'end_date': '2024-01-01'}]},
         {'total_months_of_experience': -1},

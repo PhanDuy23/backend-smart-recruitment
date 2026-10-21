@@ -12,7 +12,7 @@ Module `ai/embed` chịu trách nhiệm encode nội dung CV thành vector để
 src/modules/ai/embed/
 ├── embeding_main.py          # Orchestrator — điều phối toàn bộ pipeline
 ├── dto/                      # Input/Output DTOs
-│   ├── base.py               # BaseCvEmbedDTO(cv_id, tenant_id) — base class
+│   ├── base.py               # BaseCvEmbedDTO(cv_id) — base class
 │   ├── cv_embed_input.py     # CvEmbedInputDTO — root aggregator toàn bộ CV
 │   ├── embed_result.py       # EmbedResultDTO — output từ encoder
 │   ├── summary.py            # SummaryEmbedInputDTO
@@ -42,7 +42,7 @@ src/modules/ai/embed/
 CvDetailDTO (presentation layer)
       │
       ▼
-CvEmbedInputDTO          ← root aggregator: cv_id, tenant_id, summary, skills, ...
+CvEmbedInputDTO          ← root aggregator: cv_id, summary, skills, ...
       │
       ▼
 embedding_cv()           ← orchestrator (embeding_main.py)
@@ -127,7 +127,6 @@ Mỗi record lưu `content_hash` (SHA-256 hex 64 ký tự) của text gốc. Dù
 |---|---|---|
 | `id` | UUID PK | |
 | `cv_id` | UUID FK → cvs.id CASCADE | CV gốc |
-| `tenant_id` | UUID | Scope theo tenant |
 | `embedding_type` | ENUM | Loại nội dung |
 | `chunk_index` | INT default 0 | Thứ tự chunk (nếu nội dung dài) |
 | `chunk_count` | INT default 1 | Tổng số chunk |
@@ -142,7 +141,7 @@ Mỗi record lưu `content_hash` (SHA-256 hex 64 ký tự) của text gốc. Dù
 
 **Unique constraint:** `(cv_id, embedding_type, chunk_index)`
 
-**Index:** `(tenant_id, embedding_type)` — filter trước khi ANN search
+**Index:** `embedding_type` — filter trước khi ANN search
 
 ---
 

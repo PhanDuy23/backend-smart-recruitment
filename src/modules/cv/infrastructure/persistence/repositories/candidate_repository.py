@@ -1,5 +1,4 @@
 from datetime import UTC, datetime
-from uuid import UUID
 
 from modules.cv.domain.entities.candidate import Candidate
 from modules.cv.domain.interfaces.candidate_repository import CandidateRepositoryABC
@@ -25,27 +24,22 @@ class SQLCandidateRepository(
         model.address = entity.address
         model.date_of_birth = (
             datetime.fromtimestamp(entity.date_of_birth, tz=UTC)
-            if entity.date_of_birth is not None else None
+            if entity.date_of_birth is not None
+            else None
         )
         model.gender = entity.gender
         model.linked_in_url = entity.linked_in_url
         model.github_url = entity.github_url
         model.portfolio_url = entity.portfolio_url
 
-    async def get_by_tenant_and_email(
-        self, tenant_id: UUID, email: str
-    ) -> Candidate | None:
-        model = await CandidateModel.filter(tenant_id=tenant_id, email=email).all()
+    async def get_by_email(self, email: str) -> Candidate | None:
+        model = await CandidateModel.filter(email=email).all()
         if not model:
             return None
         return model[0].to_entity()
 
-    async def get_by_tenant_and_phone(
-        self, tenant_id: UUID, phone_number: str
-    ) -> Candidate | None:
-        model = await CandidateModel.filter(
-            tenant_id=tenant_id, phone_number=phone_number
-        ).all()
+    async def get_by_phone(self, phone_number: str) -> Candidate | None:
+        model = await CandidateModel.filter(phone_number=phone_number).all()
         if not model:
             return None
         return model[0].to_entity()

@@ -5,7 +5,6 @@ from shared.presentation.dtos import EntityResponseDTO
 
 class CvFileDTO(EntityResponseDTO):
     cv_id: str
-    tenant_id: str
     file_name: str
     file_path: str
     file_type: str
@@ -18,7 +17,6 @@ class CvFileDTO(EntityResponseDTO):
         return cls(
             id=str(entity.id),
             cv_id=str(entity.cv_id),
-            tenant_id=str(entity.tenant_id),
             file_name=entity.file_name,
             file_path=entity.file_path,
             file_type=entity.file_type.value,

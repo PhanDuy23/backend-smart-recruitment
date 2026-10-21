@@ -1,5 +1,4 @@
 from dataclasses import dataclass
-from uuid import UUID
 
 from simple_result import Err, Ok, Result
 
@@ -20,7 +19,6 @@ from shared.application.instrumentation import ListingUseCaseInstrumentation
 
 @dataclass
 class ListCvsCommand:
-    tenant_id: UUID
     filter: ListCvsFilterRequestDTO
 
 
@@ -38,15 +36,12 @@ class ListCvsHandler:
         self._cv_list_repo = cv_list_repo
         self._instrumentation = ListingUseCaseInstrumentation()
 
-    async def handle(
-        self, command: ListCvsCommand
-    ) -> Result[ListCvsResult, Exception]:
+    async def handle(self, command: ListCvsCommand) -> Result[ListCvsResult, Exception]:
         self._instrumentation.before()
         criteria = to_list_cvs_criteria(command.filter)
 
         try:
             models, levels, total = await self._cv_list_repo.list_filtered(
-                command.tenant_id,
                 criteria,
             )
         except Exception as error:

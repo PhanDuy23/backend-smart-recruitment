@@ -1,48 +1,34 @@
-# Thiết kế cơ sở dữ liệu Smart CV Search Engine
+# Thiết kế cơ sở dữ liệu Smart Recruitment
 
-## 1. Các nhóm dữ liệu
+## 1. Phạm vi dữ liệu
 
-Sơ đồ DBML gồm **15 bảng**, chia thành bốn nhóm:
+Hệ thống dùng dữ liệu chung cho một doanh nghiệp; quyền truy cập được xác định theo vai trò và phân công nghiệp vụ.
+
+## 2. Các bảng hiện có
 
 | Nhóm | Bảng | Nội dung |
 | --- | --- | --- |
-| Tổ chức và người dùng | `tenant`, `user`, `userTenant` | Đơn vị tuyển dụng, tài khoản và vai trò của người dùng trong từng đơn vị. |
-| Ứng viên và CV | `candidate`, `cv`, `cvLevel` | Hồ sơ ứng viên, CV, tệp gốc và cấp độ CV. |
-| Nội dung CV | `skill`, `cvSkill`, `project`, `education`, `workExperience`, `certificate`, `language`, `cvLanguage` | Các thông tin có cấu trúc được ghi nhận từ CV. |
-| Xử lý AI | `cvProcessing` | Lịch sử tác vụ xử lý CV, trạng thái, kết quả và lỗi. |
+| Tài khoản | `users` | Tài khoản, thông tin cá nhân và vai trò. |
+| Ứng viên và CV | `candidates`, `cvs`, `cv_files`, `cv_levels` | Một ứng viên có nhiều CV; một CV có nhiều file; cấp độ là danh mục dùng chung. |
+| Nội dung CV | `work_experiences`, `educations`, `projects`, `certificates` | Các phần nội dung liên kết với CV. |
+| Kỹ năng | `skills`, `cv_skills` | Danh mục kỹ năng và liên kết CV–kỹ năng. |
+| Ngôn ngữ | `languages`, `cv_languages` | Danh mục ngôn ngữ và liên kết CV–ngôn ngữ. |
+| Embedding | `cv_embeddings` | Vector pgvector 1024 chiều, loại embedding, chunk, mô hình và metadata. |
+| Migration | `alembic_version` | Phiên bản schema, không phải bảng nghiệp vụ. |
 
-## 2. Từ điển dữ liệu
+## 3. Quan hệ và ràng buộc
 
-Mỗi bảng dùng khóa chính `uuid`. Các cột `createdAt`, `updatedAt` là thời điểm tạo/cập nhật; một số bảng có thêm `createdBy`, `updatedBy` để ghi người thao tác. Bảng dưới đây tập trung vào các trường nghiệp vụ; kiểu dữ liệu và độ dài chi tiết được xác định trong code DBML gốc.
+- Khóa chính dùng UUID; thông tin tạo/cập nhật được lưu theo model.
+- `users.username`, `users.email`, `skills.name`, `languages.name`, `cv_levels.name` là duy nhất toàn hệ thống.
+- `cvs.candidate_id` liên kết ứng viên; `cvs.cv_level_id` có thể để trống.
+- Nội dung CV, file và embedding liên kết `cvs.id`; xóa CV áp dụng các ràng buộc cascade đã khai báo.
+- Cặp `(cv_id, skill_id)`, `(cv_id, language_id)` là duy nhất; danh mục đang được tham chiếu có ràng buộc RESTRICT.
+- Embedding duy nhất theo `(cv_id, embedding_type, chunk_index)`; chỉ mục theo `embedding_type` và `cv_id`.
+- Kinh nghiệm lưu theo tháng: `cvs.total_months_of_experience`, `cv_skills.months_of_experience`.
+- `created_by`/`updated_by` chưa có khóa ngoại tới `users`; các trường này không thay thế phân quyền.
 
-| Bảng | Khóa và trường chính | Ý nghĩa |
-| --- | --- | --- |
-| `tenant` | `tenantId` (PK), `name` | Đơn vị tuyển dụng. |
-| `user` | `userId` (PK), `email` (unique), `fullName` | Người dùng hệ thống. |
-| `userTenant` | `userTenantId` (PK), `userId` (FK), `tenantId` (FK), `role` | Liên kết người dùng với đơn vị và vai trò tại đơn vị đó. Cặp `(userId, tenantId)` là duy nhất. |
-| `candidate` | `candidateId` (PK), `tenantId` (FK), `fullName`, `email`, `phoneNumber`, thông tin cá nhân và liên kết hồ sơ | Ứng viên thuộc một đơn vị. Có chỉ mục `(tenantId, email)` và `(tenantId, phoneNumber)`, không phải unique. |
-| `cvLevel` | `cvLevelId` (PK), `name` (unique), `description` | Danh mục cấp độ CV. |
-| `cv` | `cvId` (PK), `tenantId` (FK), `candidateId` (FK), `cvLevelId` (FK, tùy chọn), `title`, `summary`, kinh nghiệm, lương, thông tin tệp, `extractedText`, `processingStatus`, `status` | Hồ sơ CV và thông tin tệp gốc. Có chỉ mục theo tenant kết hợp ứng viên, trạng thái hoặc cấp độ. |
-| `skill` | `skillId` (PK), `name` (unique), `skillType`, `description` | Danh mục kỹ năng. |
-| `cvSkill` | `cvSkillId` (PK), `cvId` (FK), `skillId` (FK), `yearsOfExperience` | Kỹ năng trong CV. Cặp `(cvId, skillId)` là duy nhất. |
-| `project` | `projectId` (PK), `cvId` (FK), `name`, vai trò, thời gian, trách nhiệm, thành tựu và liên kết | Dự án trong CV. |
-| `education` | `educationId` (PK), `cvId` (FK), `institution`, bằng cấp, chuyên ngành, thời gian, GPA | Học vấn trong CV. |
-| `workExperience` | `workExperienceId` (PK), `cvId` (FK), `companyName`, `position`, thời gian, `isCurrent`, trách nhiệm và thành tựu | Kinh nghiệm làm việc trong CV. |
-| `certificate` | `certificateId` (PK), `cvId` (FK), `name`, đơn vị cấp, thời hạn và thông tin xác minh | Chứng chỉ trong CV. |
-| `language` | `languageId` (PK), `name` (unique), `code` | Danh mục ngôn ngữ. |
-| `cvLanguage` | `cvLanguageId` (PK), `cvId` (FK), `languageId` (FK), `proficiency`, `certificate` | Ngoại ngữ trong CV. Cặp `(cvId, languageId)` là duy nhất. |
-| `cvProcessing` | `cvProcessingId` (PK), `cvId` (FK), `processingType`, `status`, `model`, `prompt`, `resultJson` (`jsonb`), `errorMessage`, thời điểm bắt đầu/kết thúc | Lưu từng lần xử lý CV bằng AI. |
+## 4. Phần cần bổ sung cho luồng tuyển dụng đầy đủ
 
-## 3. Quan hệ và ràng buộc quan trọng
+Yêu cầu/JD/tin tuyển dụng, hồ sơ ứng tuyển theo vị trí, lịch và đánh giá phỏng vấn, phê duyệt, Offer, checklist tiếp nhận, Talent Pool, kết nối Gmail và lịch sử thông báo cần được thiết kế bằng migration riêng. Xem [tổng quan đồ án](project-overview.md).
 
-| Quan hệ | Mô tả |
-| --- | --- |
-| `user` ↔ `tenant` qua `userTenant` | Nhiều–nhiều; vai trò được xác định theo từng đơn vị. |
-| `tenant` → `candidate`, `cv` | Một–nhiều; mỗi ứng viên và CV gắn với một đơn vị. |
-| `candidate` → `cv` | Một–nhiều; một ứng viên có thể có nhiều CV. |
-| `cvLevel` → `cv` | Một–nhiều; CV có thể chưa được gán cấp độ. |
-| `cv` ↔ `skill` qua `cvSkill` | Nhiều–nhiều; một kỹ năng xuất hiện tối đa một lần trong mỗi CV. |
-| `cv` ↔ `language` qua `cvLanguage` | Nhiều–nhiều; một ngôn ngữ xuất hiện tối đa một lần trong mỗi CV. |
-| `cv` → `project`, `education`, `workExperience`, `certificate`, `cvProcessing` | Một–nhiều; CV chứa nhiều mục nội dung và có thể được xử lý nhiều lần. |
-
-**Lưu ý về tính nhất quán:** DBML khai báo cả `cv.tenantId` và `cv.candidateId`, nhưng chưa có ràng buộc bảo đảm tenant của CV trùng tenant của ứng viên. Các cột `createdBy`, `updatedBy` cũng chưa được khai báo FK. Thiết kế hiện chưa có bảng shortlist, lịch sử tìm kiếm hoặc nơi lưu vector embedding; các phần này thuộc phạm vi mục tiêu của [tổng quan đồ án](project-overview.md).
+Schema chi tiết được xác định bởi ORM và migration. Migration lịch sử được giữ nguyên để database cũ nâng cấp tuần tự; không sửa lại các revision đã áp dụng.

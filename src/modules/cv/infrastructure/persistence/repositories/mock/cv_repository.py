@@ -15,7 +15,6 @@ from shared.infrastructure.persistence.repositories.mock import MockRepository
 
 class _MockCvModel(BaseModel):
     id: UUID
-    tenant_id: UUID
     candidate_id: UUID
     cv_level_id: UUID | None = None
     title: str
@@ -35,7 +34,6 @@ class _MockCvModel(BaseModel):
     def to_entity(self) -> Cv:
         return Cv(
             id=self.id,
-            tenant_id=self.tenant_id,
             candidate_id=self.candidate_id,
             cv_level_id=self.cv_level_id,
             title=self.title,
@@ -57,7 +55,6 @@ class _MockCvModel(BaseModel):
     def from_entity(cls, entity: Cv) -> '_MockCvModel':
         return cls(
             id=entity.id,
-            tenant_id=entity.tenant_id,
             candidate_id=entity.candidate_id,
             cv_level_id=entity.cv_level_id,
             title=entity.title,
@@ -76,9 +73,7 @@ class _MockCvModel(BaseModel):
         )
 
 
-class MockCvRepository(
-    MockRepository[Cv, _MockCvModel], CvRepositoryABC
-):
+class MockCvRepository(MockRepository[Cv, _MockCvModel], CvRepositoryABC):
     def _to_mock_model(self, entity: Cv, **_kwargs: Any) -> _MockCvModel:
         return _MockCvModel.from_entity(entity)
 

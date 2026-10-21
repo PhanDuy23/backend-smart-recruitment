@@ -23,10 +23,9 @@ class SQLCvListRepository:
 
     async def list_filtered(
         self,
-        tenant_id: UUID,
         criteria: ListCvsCriteria,
     ) -> tuple[list[CvModel], dict[UUID, CvLevelModel | None], int]:
-        id_query = build_cv_list_id_query(tenant_id, criteria)
+        id_query = build_cv_list_id_query(criteria)
         count_result = await execute(self._session, build_count_query(id_query))
         total = int(count_result.scalar_one())
 
@@ -56,7 +55,9 @@ class SQLCvListRepository:
                 selectinload(CvModel.projects),
                 selectinload(CvModel.certificates),
                 selectinload(CvModel.cv_skills).selectinload(CvSkillModel.skill),
-                selectinload(CvModel.cv_languages).selectinload(CvLanguageModel.language),
+                selectinload(CvModel.cv_languages).selectinload(
+                    CvLanguageModel.language
+                ),
             )
         )
         load_result = await execute(self._session, load_stmt)

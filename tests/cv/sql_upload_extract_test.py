@@ -32,7 +32,9 @@ from modules.cv.infrastructure.persistence.repositories.skill_repository import 
 
 @pytest.mark.asyncio
 async def test_real_sql_repositories_upload_extract_and_query(
-    tmp_path, monkeypatch, mock_profile_extractor,
+    tmp_path,
+    monkeypatch,
+    mock_profile_extractor,
 ) -> None:
     monkeypatch.setattr(
         'modules.ai.extract.di.GeminiProfileExtractor',
@@ -46,34 +48,48 @@ async def test_real_sql_repositories_upload_extract_and_query(
     try:
         handler = await container.get(UploadAndExtractCvHandler)
         sample = Path(__file__).parents[1] / 'fixtures' / 'cv' / 'Sample CV.docx'
-        tenant_id = uuid4()
-        result = await handler.handle(UploadCvFileCommand(
-            tenant_id=tenant_id, original_filename=sample.name,
-            file_content=sample.read_bytes(), upload_dir=str(tmp_path),
-        ))
+
+        result = await handler.handle(
+            UploadCvFileCommand(
+                original_filename=sample.name,
+                file_content=sample.read_bytes(),
+                upload_dir=str(tmp_path),
+            )
+        )
         assert result, str(result.unwrap_error()) if not result else ''
         uploaded = result.unwrap_value()
         assert uploaded.cv.processing_status.value == 'completed'
         assert uploaded.cv_file.extracted_text
         candidates = SQLCandidateRepository(conn)
-        email_match = await candidates.get_by_tenant_and_email(tenant_id, uploaded.candidate.email)
-        phone_match = await candidates.get_by_tenant_and_phone(tenant_id, uploaded.candidate.phone_number)
+        email_match = await candidates.get_by_email(uploaded.candidate.email)
+        phone_match = await candidates.get_by_phone(uploaded.candidate.phone_number)
         assert email_match.id == uploaded.candidate.id
         assert phone_match.id == uploaded.candidate.id
-        assert await candidates.get_by_tenant_and_email(uuid4(), uploaded.candidate.email) is None
-        assert len(await SQLCvRepository(conn).all_by_candidate(uploaded.candidate.id)) == 1
+        assert await candidates.get_by_phone('0000000000') is None
+        assert await candidates.get_by_email('missing@example.com') is None
+        assert (
+            len(await SQLCvRepository(conn).all_by_candidate(uploaded.candidate.id))
+            == 1
+        )
         assert len(await SQLCvFileRepository(conn).all_by_cv(uploaded.cv.id)) == 1
         skill_repo = SQLSkillRepository(conn)
-        first_skill = await skill_repo.get_or_create(tenant_id, 'Regression skill', 1)
-        assert (await skill_repo.get_or_create(tenant_id, 'Regression skill', 1)).id == first_skill.id
+        first_skill = await skill_repo.get_or_create('Regression skill', 1)
+        assert (
+            await skill_repo.get_or_create('Regression skill', 1)
+        ).id == first_skill.id
         language_repo = SQLLanguageRepository(conn)
-        first_language = await language_repo.get_or_create(tenant_id, 'Regression language', 'en')
-        assert (await language_repo.get_or_create(tenant_id, 'Regression language', 'en')).id == first_language.id
+        first_language = await language_repo.get_or_create('Regression language', 'en')
+        assert (
+            await language_repo.get_or_create('Regression language', 'en')
+        ).id == first_language.id
         # Re-uploading the same candidate replaces details under the original CV ID.
-        repeated = await handler.handle(UploadCvFileCommand(
-            tenant_id=tenant_id, original_filename=sample.name,
-            file_content=sample.read_bytes(), upload_dir=str(tmp_path),
-        ))
+        repeated = await handler.handle(
+            UploadCvFileCommand(
+                original_filename=sample.name,
+                file_content=sample.read_bytes(),
+                upload_dir=str(tmp_path),
+            )
+        )
         assert repeated, str(repeated.unwrap_error()) if not repeated else ''
         replacement = repeated.unwrap_value()
         assert replacement.cv.id == uploaded.cv.id
@@ -81,21 +97,33 @@ async def test_real_sql_repositories_upload_extract_and_query(
         assert replacement.cv_file.cv_id == uploaded.cv.id
         assert replacement.cv_file.processing_status.value == 'completed'
         assert replacement.cv_file.id != uploaded.cv_file.id
-        assert len(await SQLCvRepository(conn).all_by_candidate(uploaded.candidate.id)) == 1
+        assert (
+            len(await SQLCvRepository(conn).all_by_candidate(uploaded.candidate.id))
+            == 1
+        )
         assert len(await SQLCvFileRepository(conn).all_by_cv(uploaded.cv.id)) == 2
         assert await candidates.count() == 1
         # Legacy duplicate CVs must not prevent subsequent uploads.
-        legacy = uploaded.cv.model_copy(update={
-            'id': uuid4(), 'processing_status': uploaded.cv.processing_status.FAILED,
-        })
+        legacy = uploaded.cv.model_copy(
+            update={
+                'id': uuid4(),
+                'processing_status': uploaded.cv.processing_status.FAILED,
+            }
+        )
         await SQLCvRepository(conn).create(legacy)
-        repeated = await handler.handle(UploadCvFileCommand(
-            tenant_id=tenant_id, original_filename=sample.name,
-            file_content=sample.read_bytes(), upload_dir=str(tmp_path),
-        ))
+        repeated = await handler.handle(
+            UploadCvFileCommand(
+                original_filename=sample.name,
+                file_content=sample.read_bytes(),
+                upload_dir=str(tmp_path),
+            )
+        )
         assert repeated, str(repeated.unwrap_error()) if not repeated else ''
         assert repeated.unwrap_value().cv.id == uploaded.cv.id
-        assert len(await SQLCvRepository(conn).all_by_candidate(uploaded.candidate.id)) == 2
+        assert (
+            len(await SQLCvRepository(conn).all_by_candidate(uploaded.candidate.id))
+            == 2
+        )
         assert await SQLCvRepository(conn).get_by_id(legacy.id) is not None
         await _check_child_queries(conn, uploaded.cv.id)
     finally:

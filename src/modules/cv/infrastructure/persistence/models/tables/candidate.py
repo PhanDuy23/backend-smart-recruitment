@@ -14,7 +14,7 @@ class CandidateModel(BaseModel):
     __tablename__ = 'candidates'
 
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
-    tenant_id: Mapped[UUID] = mapped_column(nullable=False, index=True)
+
     full_name: Mapped[str] = mapped_column(String(255), nullable=False)
     email: Mapped[str | None] = mapped_column(String(255), nullable=True)
     phone_number: Mapped[str | None] = mapped_column(String(50), nullable=True)
@@ -45,7 +45,6 @@ class CandidateModel(BaseModel):
     def to_entity(self) -> Candidate:
         return Candidate(
             id=self.id,
-            tenant_id=self.tenant_id,
             full_name=self.full_name,
             email=self.email,
             phone_number=self.phone_number,
@@ -68,7 +67,6 @@ class CandidateModel(BaseModel):
     def from_entity(cls, entity: Candidate) -> 'CandidateModel':
         return cls(
             id=entity.id,
-            tenant_id=entity.tenant_id,
             full_name=entity.full_name,
             email=entity.email,
             phone_number=entity.phone_number,

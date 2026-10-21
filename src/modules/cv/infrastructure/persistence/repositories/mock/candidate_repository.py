@@ -14,7 +14,6 @@ class _MockCandidateModel(BaseModel):
     """Lightweight in-memory representation của Candidate."""
 
     id: UUID
-    tenant_id: UUID
     full_name: str
     email: str | None = None
     phone_number: str | None = None
@@ -33,7 +32,6 @@ class _MockCandidateModel(BaseModel):
     def to_entity(self) -> Candidate:
         return Candidate(
             id=self.id,
-            tenant_id=self.tenant_id,
             full_name=self.full_name,
             email=self.email,
             phone_number=self.phone_number,
@@ -54,7 +52,6 @@ class _MockCandidateModel(BaseModel):
     def from_entity(cls, entity: Candidate) -> '_MockCandidateModel':
         return cls(
             id=entity.id,
-            tenant_id=entity.tenant_id,
             full_name=entity.full_name,
             email=entity.email,
             phone_number=entity.phone_number,
@@ -78,18 +75,14 @@ class MockCandidateRepository(
     def _to_mock_model(self, entity: Candidate, **_kwargs: Any) -> _MockCandidateModel:
         return _MockCandidateModel.from_entity(entity)
 
-    async def get_by_tenant_and_email(
-        self, tenant_id: UUID, email: str
-    ) -> Candidate | None:
+    async def get_by_email(self, email: str) -> Candidate | None:
         for m in self._storage.values():
-            if m.tenant_id == tenant_id and m.email == email:
+            if m.email == email:
                 return m.to_entity()
         return None
 
-    async def get_by_tenant_and_phone(
-        self, tenant_id: UUID, phone_number: str
-    ) -> Candidate | None:
+    async def get_by_phone(self, phone_number: str) -> Candidate | None:
         for m in self._storage.values():
-            if m.tenant_id == tenant_id and m.phone_number == phone_number:
+            if m.phone_number == phone_number:
                 return m.to_entity()
         return None

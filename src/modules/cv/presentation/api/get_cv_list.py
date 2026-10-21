@@ -1,5 +1,3 @@
-import uuid
-
 from dishka import FromDishka
 from dishka.integrations.fastapi import DishkaRoute
 from fastapi import APIRouter
@@ -17,9 +15,6 @@ router = APIRouter(
     route_class=DishkaRoute,
 )
 
-# TODO: replace with tenant_id from JWT
-_DEFAULT_TENANT_ID = uuid.UUID('9d8c7b6a-5f4e-3d2c-1b0a-987654321000')
-
 
 @router.post(CV_FILTER)
 async def list_cvs_filter(
@@ -27,7 +22,6 @@ async def list_cvs_filter(
     handler: FromDishka[ListCvsHandler],
 ) -> PaginatedResponse[CvListSummaryDTO | CvDetailDTO]:
     command = ListCvsCommand(
-        tenant_id=_DEFAULT_TENANT_ID,
         filter=body,
     )
     result = await handler.handle(command)

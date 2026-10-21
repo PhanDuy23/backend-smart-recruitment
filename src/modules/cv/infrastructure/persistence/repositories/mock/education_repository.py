@@ -13,7 +13,6 @@ from shared.infrastructure.persistence.repositories.mock import MockRepository
 
 class _MockEducationModel(BaseModel):
     id: UUID
-    tenant_id: UUID
     cv_id: UUID
     institution: str | None
     degree: str | None = None
@@ -29,23 +28,37 @@ class _MockEducationModel(BaseModel):
 
     def to_entity(self) -> Education:
         return Education(
-            id=self.id, tenant_id=self.tenant_id, cv_id=self.cv_id,
-            institution=self.institution, degree=self.degree,
-            field_of_study=self.field_of_study, start_date=self.start_date,
-            end_date=self.end_date, gpa=self.gpa, description=self.description,
-            created_by=self.created_by, updated_by=self.updated_by,
-            created_at=self.created_at, updated_at=self.updated_at,
+            id=self.id,
+            cv_id=self.cv_id,
+            institution=self.institution,
+            degree=self.degree,
+            field_of_study=self.field_of_study,
+            start_date=self.start_date,
+            end_date=self.end_date,
+            gpa=self.gpa,
+            description=self.description,
+            created_by=self.created_by,
+            updated_by=self.updated_by,
+            created_at=self.created_at,
+            updated_at=self.updated_at,
         )
 
     @classmethod
     def from_entity(cls, e: Education) -> '_MockEducationModel':
         return cls(
-            id=e.id, tenant_id=e.tenant_id, cv_id=e.cv_id,
-            institution=e.institution, degree=e.degree,
-            field_of_study=e.field_of_study, start_date=e.start_date,
-            end_date=e.end_date, gpa=e.gpa, description=e.description,
-            created_by=e.created_by, updated_by=e.updated_by,
-            created_at=e.created_at, updated_at=e.updated_at,
+            id=e.id,
+            cv_id=e.cv_id,
+            institution=e.institution,
+            degree=e.degree,
+            field_of_study=e.field_of_study,
+            start_date=e.start_date,
+            end_date=e.end_date,
+            gpa=e.gpa,
+            description=e.description,
+            created_by=e.created_by,
+            updated_by=e.updated_by,
+            created_at=e.created_at,
+            updated_at=e.updated_at,
         )
 
 

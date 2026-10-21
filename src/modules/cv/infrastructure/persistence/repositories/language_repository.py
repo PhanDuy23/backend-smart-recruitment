@@ -1,5 +1,3 @@
-from uuid import UUID
-
 from modules.cv.domain.entities.language import Language
 from modules.cv.domain.interfaces.language_repository import LanguageRepositoryABC
 from modules.cv.infrastructure.persistence.models.tables.language import LanguageModel
@@ -17,18 +15,10 @@ class SQLLanguageRepository(
         model.name = entity.name
         model.code = entity.code
 
-    async def get_or_create(
-        self, tenant_id: UUID, name: str, code: str | None
-    ) -> Language:
-        existing = await LanguageModel.filter(tenant_id=tenant_id, name=name).all()
+    async def get_or_create(self, name: str, code: str | None) -> Language:
+        existing = await LanguageModel.filter(name=name).all()
         if existing:
             return existing[0].to_entity()
 
-        lang = (
-            Language.Builder()
-            .with_tenant_id(tenant_id)
-            .with_name(name)
-            .with_code(code)
-            .build()
-        )
+        lang = Language.Builder().with_name(name).with_code(code).build()
         return await self.create(lang)

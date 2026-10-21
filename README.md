@@ -108,7 +108,6 @@ Các pattern và practice đang áp dụng:
 │   │   │   ├── users/                  # Tài khoản người dùng (email, password, role)
 │   │   │   └── authen/                 # Xác thực (login, JWT, refresh token)
 │   │   │
-│   │   ├── tenant/                     # Quản lý nhà tuyển dụng / công ty
 │   │   │   └── ...
 │   │   │
 │   │   ├── cv/                         # Quản lý CV ứng viên — chia 3 sub-module

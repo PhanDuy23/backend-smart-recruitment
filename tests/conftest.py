@@ -2,6 +2,8 @@ from collections.abc import AsyncGenerator, Generator
 
 import pytest
 import pytest_asyncio
+from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.ext.compiler import compiles
 from dishka import (
     AsyncContainer,
     Provider,
@@ -25,6 +27,12 @@ from shared.application.instrumentation import (
     UpdateUseCaseInstrumentation,
     UseCaseInstrumentation,
 )
+
+
+@compiles(JSONB, 'sqlite')
+def _compile_jsonb_for_sqlite_tests(_type, _compiler, **_kwargs):
+    """Allow CV fixtures to create shared metadata after embedding imports."""
+    return 'JSON'
 
 
 @pytest.fixture

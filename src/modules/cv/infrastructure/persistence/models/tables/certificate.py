@@ -12,14 +12,12 @@ class CertificateModel(BaseModel):
     __tablename__ = 'certificates'
 
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
-    tenant_id: Mapped[UUID] = mapped_column(nullable=False, index=True)
+
     cv_id: Mapped[UUID] = mapped_column(
         ForeignKey('cvs.id', ondelete='CASCADE'), nullable=False, index=True
     )
     name: Mapped[str | None] = mapped_column(String(255), nullable=True)
-    issuing_organization: Mapped[str | None] = mapped_column(
-        String(255), nullable=True
-    )
+    issuing_organization: Mapped[str | None] = mapped_column(String(255), nullable=True)
     issue_date: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
@@ -42,15 +40,12 @@ class CertificateModel(BaseModel):
     def to_entity(self) -> Certificate:
         return Certificate(
             id=self.id,
-            tenant_id=self.tenant_id,
             cv_id=self.cv_id,
             name=self.name,
             issuing_organization=self.issuing_organization,
             issue_date=self.issue_date.timestamp() if self.issue_date else None,
             expiration_date=(
-                self.expiration_date.timestamp()
-                if self.expiration_date
-                else None
+                self.expiration_date.timestamp() if self.expiration_date else None
             ),
             credential_id=self.credential_id,
             credential_url=self.credential_url,
@@ -65,7 +60,6 @@ class CertificateModel(BaseModel):
     def from_entity(cls, entity: Certificate) -> 'CertificateModel':
         return cls(
             id=entity.id,
-            tenant_id=entity.tenant_id,
             cv_id=entity.cv_id,
             name=entity.name,
             issuing_organization=entity.issuing_organization,

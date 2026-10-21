@@ -19,13 +19,11 @@ from modules.ai.embed.dto.profile import ProfileEmbedInputDTO
 from modules.ai.embed.embeding_main import embedding_cv
 
 CV_ID = uuid.uuid4()
-TENANT_ID = uuid.uuid4()
 
 
 def _make_input(summary: str | None = None) -> CvEmbedInputDTO:
     return CvEmbedInputDTO(
         cv_id=CV_ID,
-        tenant_id=TENANT_ID,
         summary=summary,
         profile=ProfileEmbedInputDTO(summary=summary),
     )
@@ -37,7 +35,17 @@ def _make_session() -> AsyncMock:
     return session
 
 
+def _make_connection(session):
+    connection = MagicMock()
+    connection.async_sessionmaker.return_value.__aenter__ = AsyncMock(
+        return_value=session
+    )
+    connection.async_sessionmaker.return_value.__aexit__ = AsyncMock(return_value=False)
+    return connection
+
+
 # ── embedding_cv() ─────────────────────────────────────────────────────────────
+
 
 class TestEmbeddingCv:
     @pytest.mark.asyncio
@@ -45,25 +53,28 @@ class TestEmbeddingCv:
         inp = _make_input(summary='Experienced backend developer')
         session = _make_session()
 
-        with patch('modules.ai.embed.embeding_main.embed_summary', new_callable=AsyncMock) as mock_summary:
-            await embedding_cv(inp, session)
+        with patch(
+            'modules.ai.embed.embeding_main.embed_summary', new_callable=AsyncMock
+        ) as mock_summary:
+            await embedding_cv(inp, _make_connection(session))
 
         mock_summary.assert_awaited_once()
 
     @pytest.mark.asyncio
     async def test_embed_summary_receives_correct_dto(self) -> None:
-        """SummaryEmbedInputDTO được tạo với đúng cv_id, tenant_id, summary."""
+        """SummaryEmbedInputDTO được tạo với đúng cv_id, summary."""
         inp = _make_input(summary='Python senior developer')
         session = _make_session()
 
-        with patch('modules.ai.embed.embeding_main.embed_summary', new_callable=AsyncMock) as mock_summary:
-            await embedding_cv(inp, session)
+        with patch(
+            'modules.ai.embed.embeding_main.embed_summary', new_callable=AsyncMock
+        ) as mock_summary:
+            await embedding_cv(inp, _make_connection(session))
 
         call_args = mock_summary.call_args
         summary_dto = call_args.args[0]
 
         assert summary_dto.cv_id == CV_ID
-        assert summary_dto.tenant_id == TENANT_ID
         assert summary_dto.summary == 'Python senior developer'
 
     @pytest.mark.asyncio
@@ -71,8 +82,10 @@ class TestEmbeddingCv:
         inp = _make_input(summary=None)
         session = _make_session()
 
-        with patch('modules.ai.embed.embeding_main.embed_summary', new_callable=AsyncMock) as mock_summary:
-            await embedding_cv(inp, session)
+        with patch(
+            'modules.ai.embed.embeding_main.embed_summary', new_callable=AsyncMock
+        ) as mock_summary:
+            await embedding_cv(inp, _make_connection(session))
 
         mock_summary.assert_not_awaited()
 
@@ -81,8 +94,10 @@ class TestEmbeddingCv:
         inp = _make_input(summary='')
         session = _make_session()
 
-        with patch('modules.ai.embed.embeding_main.embed_summary', new_callable=AsyncMock) as mock_summary:
-            await embedding_cv(inp, session)
+        with patch(
+            'modules.ai.embed.embeding_main.embed_summary', new_callable=AsyncMock
+        ) as mock_summary:
+            await embedding_cv(inp, _make_connection(session))
 
         mock_summary.assert_not_awaited()
 
@@ -92,8 +107,10 @@ class TestEmbeddingCv:
         inp = _make_input(summary='Senior dev')
         session = _make_session()
 
-        with patch('modules.ai.embed.embeding_main.embed_summary', new_callable=AsyncMock):
-            await embedding_cv(inp, session)
+        with patch(
+            'modules.ai.embed.embeding_main.embed_summary', new_callable=AsyncMock
+        ):
+            await embedding_cv(inp, _make_connection(session))
 
         session.commit.assert_awaited_once()
 
@@ -102,7 +119,9 @@ class TestEmbeddingCv:
         inp = _make_input(summary=None)
         session = _make_session()
 
-        with patch('modules.ai.embed.embeding_main.embed_summary', new_callable=AsyncMock):
-            await embedding_cv(inp, session)
+        with patch(
+            'modules.ai.embed.embeding_main.embed_summary', new_callable=AsyncMock
+        ):
+            await embedding_cv(inp, _make_connection(session))
 
         session.commit.assert_awaited_once()

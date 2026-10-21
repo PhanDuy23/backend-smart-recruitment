@@ -27,7 +27,6 @@ class CvListCountsDTO(ResponseDTO):
 
 
 class CvListSummaryDTO(EntityResponseDTO):
-    tenant_id: str
     title: str
     summary: str | None
     total_months_of_experience: int | None

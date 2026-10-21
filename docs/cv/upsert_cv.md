@@ -27,7 +27,6 @@ class UpsertCvDetailCommand:
 ```json
 {
   "id": "<cv_id>",
-  "tenant_id": "<tenant_id>",
   "title": "Senior Python Developer",
   "summary": "8+ years experience in backend development...",
   "total_months_of_experience": "8.50",
@@ -169,14 +168,14 @@ cv_skill_repo.delete_by_cv(cv_id)      # xóa toàn bộ CvSkill của CV này
 
 for skill_dto in dto.skills:
     skill = skill_repo.get_or_create(   # tạo Skill nếu chưa có (lookup table)
-        tenant_id, name, skill_type
+        name, skill_type
     )
     cv_skill_repo.create(CvSkill(cv_id, skill.id, months_of_experience))
 ```
 
 Dùng delete-then-recreate thay vì track từng pair `(cv_id, skill_id)` vì:
 - Skill là lookup table — cùng tên skill có thể dùng chung giữa nhiều CV
-- `get_or_create` đảm bảo không duplicate Skill trong cùng tenant
+- `get_or_create` đảm bảo không duplicate Skill trong hệ thống
 - Số lượng skills/languages trong 1 CV nhỏ (< 30) — overhead không đáng kể
 
 ---
@@ -193,7 +192,7 @@ UpsertCvDetailHandler.handle()
         │       get_by_id → update | create
         │       Trả về: Candidate
         │
-        ├─ _upsert_cv(dto, cv_id, tenant_id, candidate.id)
+        ├─ _upsert_cv(dto, cv_id, candidate.id)
         │       get_by_id → update | create
         │       Trả về: Cv
         │
@@ -233,9 +232,9 @@ UpsertCvDetailHandler.handle()
 | `educations` | upsert list by id | Xóa item bị loại khỏi danh sách |
 | `projects` | upsert list by id | Xóa item bị loại khỏi danh sách |
 | `certificates` | upsert list by id | Xóa item bị loại khỏi danh sách |
-| `skills` | get_or_create (shared lookup) | Không xóa — skill dùng chung tenant |
+| `skills` | get_or_create (shared lookup) | Không xóa — skill dùng chung toàn hệ thống |
 | `cv_skills` | delete_by_cv → recreate | Xóa toàn bộ rồi tạo lại |
-| `languages` | get_or_create (shared lookup) | Không xóa — language dùng chung tenant |
+| `languages` | get_or_create (shared lookup) | Không xóa — language dùng chung toàn hệ thống |
 | `cv_languages` | delete_by_cv → recreate | Xóa toàn bộ rồi tạo lại |
 | `cv_files` | **Không cập nhật** | Quản lý riêng qua upload endpoint |
 
@@ -252,8 +251,8 @@ Mỗi item trong `work_experiences`, `educations`, `projects`, `certificates` c�
 
 ### Skill và Language là shared lookup table
 
-`Skill` và `Language` có unique constraint trên `(tenant_id, name)`. `get_or_create`
-đảm bảo không tạo duplicate trong cùng tenant. Nếu 2 CV cùng tenant đều có skill
+`Skill` và `Language` có unique constraint trên `(name)`. `get_or_create`
+đảm bảo không tạo duplicate trong hệ thống. Nếu 2 CV  đều có skill
 "Python", chỉ có 1 bản ghi trong bảng `skills`.
 
 ### Không có transaction toàn cục

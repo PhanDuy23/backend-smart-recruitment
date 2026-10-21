@@ -14,9 +14,9 @@ from shared.infrastructure.persistence.repositories.mock import MockRepository
 
 # ── Skill ──────────────────────────────────────────────────────────────────────
 
+
 class _MockSkillModel(BaseModel):
     id: UUID
-    tenant_id: UUID
     skill_type: int
     name: str
     description: str | None = None
@@ -25,36 +25,36 @@ class _MockSkillModel(BaseModel):
 
     def to_entity(self) -> Skill:
         return Skill(
-            id=self.id, tenant_id=self.tenant_id,
+            id=self.id,
             skill_type=SkillType(self.skill_type),
-            name=self.name, description=self.description,
-            created_at=self.created_at, updated_at=self.updated_at,
+            name=self.name,
+            description=self.description,
+            created_at=self.created_at,
+            updated_at=self.updated_at,
         )
 
     @classmethod
     def from_entity(cls, e: Skill) -> '_MockSkillModel':
         return cls(
-            id=e.id, tenant_id=e.tenant_id, skill_type=int(e.skill_type),
-            name=e.name, description=e.description,
-            created_at=e.created_at, updated_at=e.updated_at,
+            id=e.id,
+            skill_type=int(e.skill_type),
+            name=e.name,
+            description=e.description,
+            created_at=e.created_at,
+            updated_at=e.updated_at,
         )
 
 
-class MockSkillRepository(
-    MockRepository[Skill, _MockSkillModel], SkillRepositoryABC
-):
+class MockSkillRepository(MockRepository[Skill, _MockSkillModel], SkillRepositoryABC):
     def _to_mock_model(self, entity: Skill, **_kwargs: Any) -> _MockSkillModel:
         return _MockSkillModel.from_entity(entity)
 
-    async def get_or_create(
-        self, tenant_id: UUID, name: str, skill_type: int
-    ) -> Skill:
+    async def get_or_create(self, name: str, skill_type: int) -> Skill:
         for m in self._storage.values():
-            if m.tenant_id == tenant_id and m.name == name:
+            if m.name == name:
                 return m.to_entity()
         skill = (
             Skill.Builder()
-            .with_tenant_id(tenant_id)
             .with_skill_type(SkillType(skill_type))
             .with_name(name)
             .build()
@@ -64,9 +64,9 @@ class MockSkillRepository(
 
 # ── CvSkill ────────────────────────────────────────────────────────────────────
 
+
 class _MockCvSkillModel(BaseModel):
     id: UUID
-    tenant_id: UUID
     cv_id: UUID
     skill_id: UUID
     months_of_experience: int | None = None
@@ -77,19 +77,27 @@ class _MockCvSkillModel(BaseModel):
 
     def to_entity(self) -> CvSkill:
         return CvSkill(
-            id=self.id, tenant_id=self.tenant_id, cv_id=self.cv_id,
-            skill_id=self.skill_id, months_of_experience=self.months_of_experience,
-            created_by=self.created_by, updated_by=self.updated_by,
-            created_at=self.created_at, updated_at=self.updated_at,
+            id=self.id,
+            cv_id=self.cv_id,
+            skill_id=self.skill_id,
+            months_of_experience=self.months_of_experience,
+            created_by=self.created_by,
+            updated_by=self.updated_by,
+            created_at=self.created_at,
+            updated_at=self.updated_at,
         )
 
     @classmethod
     def from_entity(cls, e: CvSkill) -> '_MockCvSkillModel':
         return cls(
-            id=e.id, tenant_id=e.tenant_id, cv_id=e.cv_id,
-            skill_id=e.skill_id, months_of_experience=e.months_of_experience,
-            created_by=e.created_by, updated_by=e.updated_by,
-            created_at=e.created_at, updated_at=e.updated_at,
+            id=e.id,
+            cv_id=e.cv_id,
+            skill_id=e.skill_id,
+            months_of_experience=e.months_of_experience,
+            created_by=e.created_by,
+            updated_by=e.updated_by,
+            created_at=e.created_at,
+            updated_at=e.updated_at,
         )
 
 

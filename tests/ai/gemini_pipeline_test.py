@@ -1,6 +1,5 @@
 import json
 from pathlib import Path
-from uuid import uuid4
 
 import httpx
 import pytest
@@ -74,7 +73,6 @@ async def test_upload_with_mock_gemini_persists_structured_sections(tmp_path):
         sample = Path(__file__).parents[1] / 'fixtures' / 'cv' / 'Sample CV.docx'
         result = await handler.handle(
             UploadCvFileCommand(
-                tenant_id=uuid4(),
                 original_filename=sample.name,
                 file_content=sample.read_bytes(),
                 upload_dir=str(tmp_path),

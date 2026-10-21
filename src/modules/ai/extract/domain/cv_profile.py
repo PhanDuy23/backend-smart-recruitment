@@ -22,7 +22,7 @@ from uuid import UUID
 @dataclass
 class Candidate:
     id: UUID | None = None
-    tenant_id: UUID | None = None
+
     full_name: str | None = None
     email: str | None = None
     phone_number: str | None = None
@@ -188,7 +188,7 @@ class CVProfile:
     """Bản ghi CV và các bản ghi liên quan; None nghĩa là chưa có dữ liệu."""
 
     id: UUID | None = None
-    tenant_id: UUID | None = None
+
     candidate_id: UUID | None = None
     cv_level_id: UUID | None = None
     title: str | None = None

@@ -43,7 +43,10 @@ def _section_data(item: object, dto_type: type[EntityResponseDTO]) -> dict:
 
 
 def map_extracted_profile(
-    profile: CVProfile, *, candidate: Candidate, cv: Cv,
+    profile: CVProfile,
+    *,
+    candidate: Candidate,
+    cv: Cv,
 ) -> CvDetailDTO:
     """Keep upload IDs and fallback names; unknown extracted fields remain NULL.
 
@@ -59,31 +62,43 @@ def map_extracted_profile(
     )
     skills = [
         SkillDetailDTO(
-            cv_skill_id=str(uuid4()), skill_id=str(uuid4()),
+            cv_skill_id=str(uuid4()),
+            skill_id=str(uuid4()),
             name=item.skill.name,
             skill_type=SkillType(item.skill.skill_type or SkillType.TECHNICAL).name,
             description=item.skill.description,
             months_of_experience=item.months_of_experience,
         )
-        for item in profile.skills if item.skill and item.skill.name
+        for item in profile.skills
+        if item.skill and item.skill.name
     ]
     languages = [
         LanguageDetailDTO(
-            cv_language_id=str(uuid4()), language_id=str(uuid4()),
-            name=item.language.name, code=item.language.code,
-            proficiency=item.proficiency, certificate=item.certificate,
+            cv_language_id=str(uuid4()),
+            language_id=str(uuid4()),
+            name=item.language.name,
+            code=item.language.code,
+            proficiency=item.proficiency,
+            certificate=item.certificate,
         )
-        for item in profile.languages if item.language and item.language.name
+        for item in profile.languages
+        if item.language and item.language.name
     ]
     return CvDetailDTO(
-        id=str(cv.id), tenant_id=str(cv.tenant_id),
-        created_at=cv.created_at, updated_at=cv.updated_at,
-        title=profile.title or cv.title, summary=profile.summary,
+        id=str(cv.id),
+        created_at=cv.created_at,
+        updated_at=cv.updated_at,
+        title=profile.title or cv.title,
+        summary=profile.summary,
         total_months_of_experience=profile.total_months_of_experience,
-        expected_salary=profile.expected_salary, currency=profile.currency,
+        expected_salary=profile.expected_salary,
+        currency=profile.currency,
         available_from=_timestamp(profile.available_from),
-        processing_status=cv.processing_status.value, status=cv.status.value,
-        candidate=CandidateDTO(**candidate_data), cv_level=None, files=[],
+        processing_status=cv.processing_status.value,
+        status=cv.status.value,
+        candidate=CandidateDTO(**candidate_data),
+        cv_level=None,
+        files=[],
         work_experiences=[
             WorkExperienceDTO(**_section_data(item, WorkExperienceDTO))
             for item in profile.work_experiences
@@ -99,5 +114,6 @@ def map_extracted_profile(
             CertificateDTO(**_section_data(item, CertificateDTO))
             for item in profile.certificates
         ],
-        skills=skills, languages=languages,
+        skills=skills,
+        languages=languages,
     )

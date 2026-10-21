@@ -1,4 +1,4 @@
-﻿from dataclasses import dataclass
+from dataclasses import dataclass
 from typing import Any
 from uuid import UUID
 
@@ -9,7 +9,6 @@ class CvEmbedding:
 
     id: UUID
     cv_id: UUID
-    tenant_id: UUID
     embedding_type: str
     chunk_index: int
     chunk_count: int

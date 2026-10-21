@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime
-from uuid import UUID
 
 from sqlalchemy import and_, exists, func, or_, select
 from sqlalchemy.sql import Select
@@ -27,18 +26,21 @@ from modules.cv.infrastructure.persistence.models.tables.language import (
     LanguageModel,
 )
 from modules.cv.infrastructure.persistence.models.tables.project import ProjectModel
-from modules.cv.infrastructure.persistence.models.tables.skill import CvSkillModel, SkillModel
+from modules.cv.infrastructure.persistence.models.tables.skill import (
+    CvSkillModel,
+    SkillModel,
+)
 from modules.cv.infrastructure.persistence.models.tables.work_experience import (
     WorkExperienceModel,
 )
 
 
-def _ilike_contains(
-    column: ColumnElement, value: str | None
-) -> ColumnElement | None:
+def _ilike_contains(column: ColumnElement, value: str | None) -> ColumnElement | None:
     if value is None or not str(value).strip():
         return None
-    escaped = str(value).strip().replace('\\', '\\\\').replace('%', '\\%').replace('_', '\\_')
+    escaped = (
+        str(value).strip().replace('\\', '\\\\').replace('%', '\\%').replace('_', '\\_')
+    )
     return column.ilike(f'%{escaped}%', escape='\\')
 
 
@@ -48,13 +50,12 @@ def _ts_from_unix(ts: float | None) -> datetime | None:
     return datetime.fromtimestamp(ts, tz=UTC)
 
 
-def build_cv_list_id_query(tenant_id: UUID, criteria: ListCvsCriteria) -> Select:  # noqa: C901, PLR0912, PLR0915
+def build_cv_list_id_query(criteria: ListCvsCriteria) -> Select:  # noqa: C901, PLR0912, PLR0915
     """Select distinct CV ids matching filters (before pagination)."""
     stmt = (
         select(CvModel.id)
         .join(CandidateModel, CvModel.candidate_id == CandidateModel.id)
         .where(
-            CvModel.tenant_id == tenant_id,
             CvModel.deleted_at.is_(None),
             CandidateModel.deleted_at.is_(None),
         )
@@ -93,9 +94,7 @@ def build_cv_list_id_query(tenant_id: UUID, criteria: ListCvsCriteria) -> Select
         if cv.updated_to is not None:
             stmt = stmt.where(CvModel.updated_at <= _ts_from_unix(cv.updated_to))
         if cv.cv_level_name:
-            stmt = stmt.outerjoin(
-                CvLevelModel, CvModel.cv_level_id == CvLevelModel.id
-            )
+            stmt = stmt.outerjoin(CvLevelModel, CvModel.cv_level_id == CvLevelModel.id)
             if cond := _ilike_contains(CvLevelModel.name, cv.cv_level_name):
                 stmt = stmt.where(cond)
 
@@ -211,7 +210,9 @@ def build_cv_list_id_query(tenant_id: UUID, criteria: ListCvsCriteria) -> Select
                 exists(
                     select(1)
                     .select_from(CvLanguageModel)
-                    .join(LanguageModel, CvLanguageModel.language_id == LanguageModel.id)
+                    .join(
+                        LanguageModel, CvLanguageModel.language_id == LanguageModel.id
+                    )
                     .where(
                         CvLanguageModel.cv_id == CvModel.id,
                         or_(*lang_conds),
