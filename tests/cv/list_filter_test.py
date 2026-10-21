@@ -80,5 +80,22 @@ async def test_list_cvs_filter_by_skill_and_search() -> None:
         assert body.total == 1
         assert body.items[0].title == 'Backend Developer'
         assert body.items[0].candidate.email == 'test@example.com'
+
+        # Test advanced filters (title, address, experience) - verifies no Boolean value TypeError
+        adv_hit = await handler.handle(
+            ListCvsCommand(
+                tenant_id=_TENANT,
+                filter=ListCvsFilterRequestDTO(
+                    cv=CvFilterRequestDTO(
+                        title='Backend',
+                        min_total_months=1,
+                        max_total_months=12,
+                    ),
+                ),
+            )
+        )
+        assert adv_hit
+        assert adv_hit.unwrap_value().total == 1
     finally:
         await conn.close()
+

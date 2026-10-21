@@ -47,7 +47,7 @@ def _ilike_contains(column: ColumnElement, value: str | None) -> ColumnElement |
 def _ts_from_unix(ts: float | None) -> datetime | None:
     if ts is None:
         return None
-    return datetime.fromtimestamp(ts, tz=UTC)
+    return datetime.fromtimestamp(ts, tz=UTC).replace(tzinfo=None)
 
 
 def build_cv_list_id_query(criteria: ListCvsCriteria) -> Select:  # noqa: C901, PLR0912, PLR0915
@@ -73,7 +73,7 @@ def build_cv_list_id_query(criteria: ListCvsCriteria) -> Select:  # noqa: C901, 
 
     if criteria.cv:
         cv = criteria.cv
-        if cond := _ilike_contains(CvModel.title, cv.title):
+        if (cond := _ilike_contains(CvModel.title, cv.title)) is not None:
             stmt = stmt.where(cond)
         if cv.status:
             stmt = stmt.where(CvModel.status == CvStatus(cv.status))
@@ -94,13 +94,15 @@ def build_cv_list_id_query(criteria: ListCvsCriteria) -> Select:  # noqa: C901, 
         if cv.updated_to is not None:
             stmt = stmt.where(CvModel.updated_at <= _ts_from_unix(cv.updated_to))
         if cv.cv_level_name:
-            stmt = stmt.outerjoin(CvLevelModel, CvModel.cv_level_id == CvLevelModel.id)
-            if cond := _ilike_contains(CvLevelModel.name, cv.cv_level_name):
+            stmt = stmt.outerjoin(
+                CvLevelModel, CvModel.cv_level_id == CvLevelModel.id
+            )
+            if (cond := _ilike_contains(CvLevelModel.name, cv.cv_level_name)) is not None:
                 stmt = stmt.where(cond)
 
     if criteria.candidate:
         cand = criteria.candidate
-        if cond := _ilike_contains(CandidateModel.address, cand.address):
+        if (cond := _ilike_contains(CandidateModel.address, cand.address)) is not None:
             stmt = stmt.where(cond)
         if cand.gender:
             stmt = stmt.where(CandidateModel.gender == Gender(cand.gender))
@@ -131,7 +133,7 @@ def build_cv_list_id_query(criteria: ListCvsCriteria) -> Select:  # noqa: C901, 
         company_conds = [
             c
             for name in criteria.work_experience.companies
-            if (c := _ilike_contains(WorkExperienceModel.company_name, name))
+            if (c := _ilike_contains(WorkExperienceModel.company_name, name)) is not None
         ]
         if company_conds:
             stmt = stmt.where(
@@ -149,7 +151,7 @@ def build_cv_list_id_query(criteria: ListCvsCriteria) -> Select:  # noqa: C901, 
         inst_conds = [
             c
             for name in criteria.education.institutions
-            if (c := _ilike_contains(EducationModel.institution, name))
+            if (c := _ilike_contains(EducationModel.institution, name)) is not None
         ]
         if inst_conds:
             stmt = stmt.where(
@@ -167,7 +169,7 @@ def build_cv_list_id_query(criteria: ListCvsCriteria) -> Select:  # noqa: C901, 
         proj_conds = [
             c
             for name in criteria.project.names
-            if (c := _ilike_contains(ProjectModel.name, name))
+            if (c := _ilike_contains(ProjectModel.name, name)) is not None
         ]
         if proj_conds:
             stmt = stmt.where(
@@ -185,7 +187,7 @@ def build_cv_list_id_query(criteria: ListCvsCriteria) -> Select:  # noqa: C901, 
         cert_conds = [
             c
             for name in criteria.certificate.names
-            if (c := _ilike_contains(CertificateModel.name, name))
+            if (c := _ilike_contains(CertificateModel.name, name)) is not None
         ]
         if cert_conds:
             stmt = stmt.where(
@@ -203,7 +205,7 @@ def build_cv_list_id_query(criteria: ListCvsCriteria) -> Select:  # noqa: C901, 
         lang_conds = [
             c
             for name in criteria.language.languages
-            if (c := _ilike_contains(LanguageModel.name, name))
+            if (c := _ilike_contains(LanguageModel.name, name)) is not None
         ]
         if lang_conds:
             stmt = stmt.where(

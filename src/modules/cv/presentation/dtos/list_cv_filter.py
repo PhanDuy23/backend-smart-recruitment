@@ -65,6 +65,7 @@ class CertificateFilterRequestDTO(RequestDTO):
 
 class LanguageFilterRequestDTO(RequestDTO):
     language: list[str] = Field(default_factory=list)
+    languages: list[str] = Field(default_factory=list)
 
 
 class ListCvsFilterRequestDTO(RequestDTO):
