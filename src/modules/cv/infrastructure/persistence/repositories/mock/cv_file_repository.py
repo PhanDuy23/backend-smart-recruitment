@@ -14,7 +14,6 @@ from shared.infrastructure.persistence.repositories.mock import MockRepository
 class _MockCvFileModel(BaseModel):
     id: UUID
     cv_id: UUID
-    tenant_id: UUID
     file_name: str
     file_path: str
     file_type: str
@@ -30,7 +29,6 @@ class _MockCvFileModel(BaseModel):
         return CvFile(
             id=self.id,
             cv_id=self.cv_id,
-            tenant_id=self.tenant_id,
             file_name=self.file_name,
             file_path=self.file_path,
             file_type=CvFileType(self.file_type),
@@ -48,7 +46,6 @@ class _MockCvFileModel(BaseModel):
         return cls(
             id=entity.id,
             cv_id=entity.cv_id,
-            tenant_id=entity.tenant_id,
             file_name=entity.file_name,
             file_path=entity.file_path,
             file_type=entity.file_type.value,
@@ -69,8 +66,4 @@ class MockCvFileRepository(
         return _MockCvFileModel.from_entity(entity)
 
     async def all_by_cv(self, cv_id: UUID) -> list[CvFile]:
-        return [
-            m.to_entity()
-            for m in self._storage.values()
-            if m.cv_id == cv_id
-        ]
+        return [m.to_entity() for m in self._storage.values() if m.cv_id == cv_id]

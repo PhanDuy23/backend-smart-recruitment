@@ -10,14 +10,10 @@ from modules.cv.infrastructure.persistence.models.orm import BaseModel
 
 class LanguageModel(BaseModel):
     __tablename__ = 'languages'
-    __table_args__ = (
-        UniqueConstraint(
-            'tenant_id', 'name', name='uq_languages_tenant_id_name'
-        ),
-    )
+    __table_args__ = (UniqueConstraint('name', name='uq_languages_name'),)
 
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
-    tenant_id: Mapped[UUID] = mapped_column(nullable=False, index=True)
+
     name: Mapped[str] = mapped_column(String(100), nullable=False)
     code: Mapped[str | None] = mapped_column(String(20), nullable=True)
 
@@ -31,7 +27,6 @@ class LanguageModel(BaseModel):
     def to_entity(self) -> Language:
         return Language(
             id=self.id,
-            tenant_id=self.tenant_id,
             name=self.name,
             code=self.code,
             created_at=self.created_at.timestamp(),
@@ -42,7 +37,6 @@ class LanguageModel(BaseModel):
     def from_entity(cls, entity: Language) -> 'LanguageModel':
         return cls(
             id=entity.id,
-            tenant_id=entity.tenant_id,
             name=entity.name,
             code=entity.code,
         )
@@ -57,7 +51,7 @@ class CvLanguageModel(BaseModel):
     )
 
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
-    tenant_id: Mapped[UUID] = mapped_column(nullable=False, index=True)
+
     cv_id: Mapped[UUID] = mapped_column(
         ForeignKey('cvs.id', ondelete='CASCADE'), nullable=False
     )
@@ -86,7 +80,6 @@ class CvLanguageModel(BaseModel):
     def to_entity(self) -> CvLanguage:
         return CvLanguage(
             id=self.id,
-            tenant_id=self.tenant_id,
             cv_id=self.cv_id,
             language_id=self.language_id,
             proficiency=self.proficiency,
@@ -101,7 +94,6 @@ class CvLanguageModel(BaseModel):
     def from_entity(cls, entity: CvLanguage) -> 'CvLanguageModel':
         return cls(
             id=entity.id,
-            tenant_id=entity.tenant_id,
             cv_id=entity.cv_id,
             language_id=entity.language_id,
             proficiency=entity.proficiency,

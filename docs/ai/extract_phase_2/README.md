@@ -1,4 +1,4 @@
-﻿# Phase 2 — Extract CV bằng Gemini
+# Phase 2 — Extract CV bằng Gemini
 
 Đã triển khai luồng text → Gemini → JSON → DB. Không tạo file `.md` trung gian.
 
@@ -89,7 +89,7 @@ Thay đường dẫn bằng CV của bạn hoặc `tests/fixtures/cv/Sample CV_p
 uv run python src/main.py
 ```
 
-Mở `http://localhost:8000/docs` nếu `SERVER__PORT=8000`. Chọn `POST /api/v1/cvs/upload`, nhập `tenant_id` dạng UUID và chọn file PDF/DOCX. Cần cấu hình `DATABASE__URL` truy cập được. Thay `.env` phải restart BE; script CLI nạp lại cấu hình mỗi lần chạy.
+Mở `http://localhost:8000/docs` nếu `SERVER__PORT=8000`. Chọn `POST /api/v1/cvs/upload`, chọn file PDF/DOCX. Cần cấu hình `DATABASE__URL` truy cập được. Thay `.env` phải restart BE; script CLI nạp lại cấu hình mỗi lần chạy.
 
 Kết quả upload mong đợi: HTTP **201**, có `candidate_id`, `cv_id` và CV file ở trạng thái `completed`. Kiểm tra DB: `extracted_text` được lưu, các bảng chi tiết có thông tin tương ứng. Response upload không chứa toàn bộ profile. `completed` xác nhận xử lý/lưu xong, không chứng minh độ chính xác nội dung.
 

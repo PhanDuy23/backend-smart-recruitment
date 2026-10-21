@@ -16,7 +16,7 @@ class CvFileModel(BaseModel):
     cv_id: Mapped[UUID] = mapped_column(
         ForeignKey('cvs.id', ondelete='CASCADE'), nullable=False, index=True
     )
-    tenant_id: Mapped[UUID] = mapped_column(nullable=False, index=True)
+
     file_name: Mapped[str] = mapped_column(String(500), nullable=False)
     file_path: Mapped[str] = mapped_column(String(1000), nullable=False)
     file_type: Mapped[CvFileType] = mapped_column(Enum(CvFileType), nullable=False)
@@ -41,7 +41,6 @@ class CvFileModel(BaseModel):
         return CvFile(
             id=self.id,
             cv_id=self.cv_id,
-            tenant_id=self.tenant_id,
             file_name=self.file_name,
             file_path=self.file_path,
             file_type=self.file_type,
@@ -59,7 +58,6 @@ class CvFileModel(BaseModel):
         return cls(
             id=entity.id,
             cv_id=entity.cv_id,
-            tenant_id=entity.tenant_id,
             file_name=entity.file_name,
             file_path=entity.file_path,
             file_type=entity.file_type,

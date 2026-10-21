@@ -24,7 +24,6 @@ from shared.presentation.dtos import EntityResponseDTO
 class CvDetailDTO(EntityResponseDTO):
     """Full nested CV detail — all sections in one response object."""
 
-    tenant_id: str
     title: str
     summary: str | None
     total_months_of_experience: int | None

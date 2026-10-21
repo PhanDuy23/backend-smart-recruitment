@@ -9,7 +9,6 @@ from shared.domain.bases.entity import Entity
 
 
 class Cv(Entity):
-    tenant_id: UUID
     candidate_id: UUID
     cv_level_id: UUID | None = None
 
@@ -39,7 +38,7 @@ class Cv(Entity):
     class Builder(Entity.Builder):
         def __init__(self) -> None:
             super().__init__()
-            self._tenant_id = None
+
             self._candidate_id = None
             self._cv_level_id = None
             self._title = None
@@ -53,10 +52,6 @@ class Cv(Entity):
             self._created_by = None
             self._updated_by = None
             self._deleted_at = None
-
-        def with_tenant_id(self, tenant_id: UUID) -> Self:
-            self._tenant_id = tenant_id
-            return self
 
         def with_candidate_id(self, candidate_id: UUID) -> Self:
             self._candidate_id = candidate_id
@@ -118,7 +113,6 @@ class Cv(Entity):
             return Cv.model_validate(
                 {
                     'id': self._id,
-                    'tenant_id': self._tenant_id,
                     'candidate_id': self._candidate_id,
                     'cv_level_id': self._cv_level_id,
                     'title': self._title,

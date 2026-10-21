@@ -140,7 +140,6 @@ def _cv_file_dto(file: CvFileModel) -> CvFileDTO:
     return CvFileDTO(
         id=str(file.id),
         cv_id=str(file.cv_id),
-        tenant_id=str(file.tenant_id),
         file_name=file.file_name,
         file_path=file.file_path,
         file_type=file.file_type.value,
@@ -158,7 +157,9 @@ def _skills_detail(cv: CvModel) -> list[SkillDetailDTO]:
         if cv_skill.skill is None:
             continue
         items.append(
-            SkillDetailDTO.from_entities(cv_skill.to_entity(), cv_skill.skill.to_entity())
+            SkillDetailDTO.from_entities(
+                cv_skill.to_entity(), cv_skill.skill.to_entity()
+            )
         )
     return items
 
@@ -213,14 +214,15 @@ def _primary_file(cv: CvModel) -> CvFileDTO | None:
     return _cv_file_dto(primary)
 
 
-def to_cv_detail_dto(cv: CvModel, levels: dict[UUID, CvLevelModel | None]) -> CvDetailDTO:
+def to_cv_detail_dto(
+    cv: CvModel, levels: dict[UUID, CvLevelModel | None]
+) -> CvDetailDTO:
     if cv.candidate is None:
         msg = f'CV {cv.id} has no candidate loaded'
         raise ValueError(msg)
 
     return CvDetailDTO(
         id=str(cv.id),
-        tenant_id=str(cv.tenant_id),
         title=cv.title,
         summary=cv.summary,
         total_months_of_experience=cv.total_months_of_experience,
@@ -249,7 +251,6 @@ def to_cv_list_summary_dto(
     detail = to_cv_detail_dto(cv, levels)
     return CvListSummaryDTO(
         id=detail.id,
-        tenant_id=detail.tenant_id,
         title=detail.title,
         summary=detail.summary,
         total_months_of_experience=detail.total_months_of_experience,

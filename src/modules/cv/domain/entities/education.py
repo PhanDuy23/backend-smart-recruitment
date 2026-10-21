@@ -8,7 +8,6 @@ from shared.domain.bases.entity import Entity
 
 
 class Education(Entity):
-    tenant_id: UUID
     cv_id: UUID
 
     institution: str | None = Field(default=None, min_length=1, max_length=255)
@@ -26,7 +25,7 @@ class Education(Entity):
     class Builder(Entity.Builder):
         def __init__(self) -> None:
             super().__init__()
-            self._tenant_id = None
+
             self._cv_id = None
             self._institution = None
             self._degree = None
@@ -37,10 +36,6 @@ class Education(Entity):
             self._description = None
             self._created_by = None
             self._updated_by = None
-
-        def with_tenant_id(self, tenant_id: UUID) -> Self:
-            self._tenant_id = tenant_id
-            return self
 
         def with_cv_id(self, cv_id: UUID) -> Self:
             self._cv_id = cv_id
@@ -86,7 +81,6 @@ class Education(Entity):
             return Education.model_validate(
                 {
                     'id': self._id,
-                    'tenant_id': self._tenant_id,
                     'cv_id': self._cv_id,
                     'institution': self._institution,
                     'degree': self._degree,

@@ -16,14 +16,12 @@ from modules.cv.domain.interfaces.cv_repository import CvRepositoryABC
 # ── Allowed extensions ─────────────────────────────────────────────────────────
 # Sourced from domain constants — single source of truth
 _EXT_MAP: dict[str, CvFileType] = {
-    ext: CvFileType[ext.lstrip('.').upper()]
-    for ext in ALLOWED_CV_EXTENSIONS
+    ext: CvFileType[ext.lstrip('.').upper()] for ext in ALLOWED_CV_EXTENSIONS
 }
 
 
 @dataclass
 class UploadCvFileCommand:
-    tenant_id: uuid.UUID
     original_filename: str
     file_content: bytes
     upload_dir: str
@@ -40,6 +38,7 @@ class UploadCvFileResult:
     theo email / phone. Nếu tìm thấy candidate khác, placeholder sẽ bị xóa
     và cv.candidate_id sẽ được reassign sang candidate thật.
     """
+
     candidate: Candidate
     cv: Cv
     cv_file: CvFile
@@ -68,8 +67,7 @@ class UploadCvFileHandler:
         if file_type is None:
             return Err(
                 ValueError(
-                    f'Unsupported file type "{suffix}". '
-                    f'Allowed: {", ".join(_EXT_MAP)}'
+                    f'Unsupported file type "{suffix}". Allowed: {", ".join(_EXT_MAP)}'
                 )
             )
 
@@ -88,7 +86,6 @@ class UploadCvFileHandler:
         # sẽ được điền sau khi AI extract, và merge nếu trùng candidate đã có.
         candidate = (
             Candidate.Builder()
-            .with_tenant_id(command.tenant_id)
             .with_full_name(stem)
             .with_created_by(command.created_by)
             .build()
@@ -101,7 +98,6 @@ class UploadCvFileHandler:
         # ── 4. INSERT cv (title = tên file, candidate_id = placeholder) ────────
         cv = (
             Cv.Builder()
-            .with_tenant_id(command.tenant_id)
             .with_candidate_id(candidate.id)
             .with_title(stem)
             .with_status(CvStatus.DRAFT)
@@ -129,7 +125,6 @@ class UploadCvFileHandler:
         cv_file = (
             CvFile.Builder()
             .with_id(file_id)
-            .with_tenant_id(command.tenant_id)
             .with_cv_id(cv.id)
             .with_file_name(original_name)
             .with_file_path(str(dest_path))

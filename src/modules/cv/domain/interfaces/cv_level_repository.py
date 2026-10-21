@@ -10,8 +10,8 @@ class CvLevelRepositoryABC(RepositoryABC[CvLevel]):
     Kế thừa các thao tác CRUD chuẩn từ RepositoryABC[CvLevel]:
         get_by_id, all, create, update, delete, count
 
-    CvLevel là dữ liệu dùng chung toàn hệ thống (không phân theo tenant),
-    nên phương thức all() kế thừa không cần lọc theo tenant.
+    CvLevel là dữ liệu dùng chung toàn hệ thống,
+    nên phương thức all() kế thừa không cần điều kiện phạm vi tổ chức.
 
     Bổ sung các phương thức truy vấn đặc thù của domain.
     """

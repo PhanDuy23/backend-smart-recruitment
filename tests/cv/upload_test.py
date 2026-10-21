@@ -59,12 +59,13 @@ from modules.cv.presentation.endpoints import CV_PREFIX, CV_UPLOAD
 # ── Constants ──────────────────────────────────────────────────────────────────
 
 UPLOAD_URL = f'/api/v1{CV_PREFIX}{CV_UPLOAD}'
-TENANT_ID = uuid.uuid4()
+
 SMALL_PDF = b'%PDF-1.4 fake content'
 SMALL_DOCX = b'PK\x03\x04 fake docx content'
 
 
 # ── Fixtures ───────────────────────────────────────────────────────────────────
+
 
 @pytest.fixture(scope='module')
 def mock_candidate_repo() -> MockCandidateRepository:
@@ -99,14 +100,23 @@ def container(
     extractor.extract.side_effect = lambda _text: CVProfile()
     extract_handler = ExtractCVHandler(parser, extractor)
     detail_handler = UpsertCvDetailHandler(
-        mock_candidate_repo, mock_cv_repo, MockWorkExperienceRepository(),
-        MockEducationRepository(), MockProjectRepository(),
-        MockCertificateRepository(), MockSkillRepository(), MockCvSkillRepository(),
-        MockLanguageRepository(), MockCvLanguageRepository(),
+        mock_candidate_repo,
+        mock_cv_repo,
+        MockWorkExperienceRepository(),
+        MockEducationRepository(),
+        MockProjectRepository(),
+        MockCertificateRepository(),
+        MockSkillRepository(),
+        MockCvSkillRepository(),
+        MockLanguageRepository(),
+        MockCvLanguageRepository(),
     )
     upload_handler = UploadAndExtractCvHandler(
         UploadCvFileHandler(mock_candidate_repo, mock_cv_repo, mock_cv_file_repo),
-        extract_handler, detail_handler, mock_cv_repo, mock_cv_file_repo,
+        extract_handler,
+        detail_handler,
+        mock_cv_repo,
+        mock_cv_file_repo,
         mock_candidate_repo,
     )
     provider.provide(lambda: upload_handler, provides=UploadAndExtractCvHandler)
@@ -124,6 +134,7 @@ def client(
 
     # Override upload_dir để ghi vào tmp directory trong test
     from core.config import settings
+
     settings.upload.upload_dir = str(tmp_path_factory.mktemp('uploads'))
 
     with TestClient(app) as c:
@@ -145,22 +156,22 @@ def clear_repos(
 
 # ── Helper ─────────────────────────────────────────────────────────────────────
 
+
 def _upload(
     client: TestClient,
     filename: str = 'my_cv.pdf',
     content: bytes = SMALL_PDF,
     content_type: str = 'application/pdf',
-    tenant_id: uuid.UUID | None = None,
 ) -> dict:
-    tid = tenant_id or TENANT_ID
+
     return client.post(
         UPLOAD_URL,
-        params={'tenant_id': str(tid)},
         files={'file': (filename, io.BytesIO(content), content_type)},
     )
 
 
 # ── Success tests ──────────────────────────────────────────────────────────────
+
 
 def test_upload_pdf_returns_201(client: TestClient) -> None:
     response = _upload(client, filename='resume.pdf')
@@ -211,6 +222,7 @@ def test_upload_doc_is_not_supported(client: TestClient) -> None:
 
 
 # ── DB side-effect tests ───────────────────────────────────────────────────────
+
 
 def test_upload_creates_candidate_record(
     client: TestClient,
@@ -281,6 +293,7 @@ def test_upload_cv_file_linked_to_cv(
 
 # ── Disk write tests ───────────────────────────────────────────────────────────
 
+
 def test_upload_writes_file_to_disk(
     client: TestClient,
     mock_cv_file_repo: MockCvFileRepository,
@@ -324,6 +337,7 @@ def test_upload_file_name_is_uuid(
 
 
 # ── Validation error tests ─────────────────────────────────────────────────────
+
 
 def test_upload_too_large_returns_413(client: TestClient) -> None:
     oversized = b'x' * (MAX_CV_FILE_SIZE_BYTES + 1)
@@ -392,6 +406,7 @@ def test_upload_too_large_does_not_create_records(
 
 
 # ── Multiple uploads ───────────────────────────────────────────────────────────
+
 
 def test_multiple_uploads_create_separate_records(
     client: TestClient,

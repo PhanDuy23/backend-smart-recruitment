@@ -7,7 +7,6 @@ from shared.domain.bases.entity import Entity
 
 
 class Certificate(Entity):
-    tenant_id: UUID
     cv_id: UUID
 
     name: str | None = Field(default=None, min_length=1, max_length=255)
@@ -24,7 +23,7 @@ class Certificate(Entity):
     class Builder(Entity.Builder):
         def __init__(self) -> None:
             super().__init__()
-            self._tenant_id = None
+
             self._cv_id = None
             self._name = None
             self._issuing_organization = None
@@ -36,10 +35,6 @@ class Certificate(Entity):
             self._created_by = None
             self._updated_by = None
 
-        def with_tenant_id(self, tenant_id: UUID) -> Self:
-            self._tenant_id = tenant_id
-            return self
-
         def with_cv_id(self, cv_id: UUID) -> Self:
             self._cv_id = cv_id
             return self
@@ -48,9 +43,7 @@ class Certificate(Entity):
             self._name = name
             return self
 
-        def with_issuing_organization(
-            self, issuing_organization: str | None
-        ) -> Self:
+        def with_issuing_organization(self, issuing_organization: str | None) -> Self:
             self._issuing_organization = issuing_organization
             return self
 
@@ -86,7 +79,6 @@ class Certificate(Entity):
             return Certificate.model_validate(
                 {
                     'id': self._id,
-                    'tenant_id': self._tenant_id,
                     'cv_id': self._cv_id,
                     'name': self._name,
                     'issuing_organization': self._issuing_organization,

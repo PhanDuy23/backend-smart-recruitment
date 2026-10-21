@@ -49,9 +49,9 @@ from modules.cv.infrastructure.persistence.repositories.mock import (
 
 @pytest.mark.asyncio
 async def test_partial_profile_can_be_saved() -> None:
-    tenant_id = uuid4()
-    candidate = Candidate(tenant_id=tenant_id, full_name='Uploaded CV')
-    cv = Cv(tenant_id=tenant_id, candidate_id=candidate.id, title='Uploaded CV')
+
+    candidate = Candidate(full_name='Uploaded CV')
+    cv = Cv(candidate_id=candidate.id, title='Uploaded CV')
     profile = CVProfile(
         educations=[Education(description='Education section')],
         work_experiences=[WorkExperience(description='Experience section')],
@@ -68,10 +68,16 @@ async def test_partial_profile_can_be_saved() -> None:
     await candidate_repo.create(candidate)
     await cv_repo.create(cv)
     handler = UpsertCvDetailHandler(
-        candidate_repo, cv_repo, MockWorkExperienceRepository(),
-        MockEducationRepository(), MockProjectRepository(),
-        MockCertificateRepository(), skill_repo, MockCvSkillRepository(),
-        MockLanguageRepository(), MockCvLanguageRepository(),
+        candidate_repo,
+        cv_repo,
+        MockWorkExperienceRepository(),
+        MockEducationRepository(),
+        MockProjectRepository(),
+        MockCertificateRepository(),
+        skill_repo,
+        MockCvSkillRepository(),
+        MockLanguageRepository(),
+        MockCvLanguageRepository(),
     )
     result = await handler.handle(UpsertCvDetailCommand(cv_detail=dto))
     assert result, str(result.unwrap_error()) if not result else ''
@@ -126,12 +132,11 @@ def _assert_sql_sections(saved: UpsertCvDetailResult) -> None:
 
 
 def test_empty_profile_preserves_upload_identity_and_names() -> None:
-    candidate = Candidate(tenant_id=uuid4(), full_name='Original filename')
-    cv = Cv(tenant_id=candidate.tenant_id, candidate_id=candidate.id, title='CV title')
-    profile = CVProfile(id=uuid4(), tenant_id=uuid4(), candidate_id=uuid4())
+    candidate = Candidate(full_name='Original filename')
+    cv = Cv(candidate_id=candidate.id, title='CV title')
+    profile = CVProfile(id=uuid4(), candidate_id=uuid4())
     dto = map_extracted_profile(profile, candidate=candidate, cv=cv)
     assert dto.id == str(cv.id)
-    assert dto.tenant_id == str(cv.tenant_id)
     assert dto.candidate.id == str(candidate.id)
     assert dto.candidate.full_name == candidate.full_name
     assert dto.title == cv.title

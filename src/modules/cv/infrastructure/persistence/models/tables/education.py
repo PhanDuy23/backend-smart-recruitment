@@ -13,7 +13,7 @@ class EducationModel(BaseModel):
     __tablename__ = 'educations'
 
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
-    tenant_id: Mapped[UUID] = mapped_column(nullable=False, index=True)
+
     cv_id: Mapped[UUID] = mapped_column(
         ForeignKey('cvs.id', ondelete='CASCADE'), nullable=False, index=True
     )
@@ -41,7 +41,6 @@ class EducationModel(BaseModel):
     def to_entity(self) -> Education:
         return Education(
             id=self.id,
-            tenant_id=self.tenant_id,
             cv_id=self.cv_id,
             institution=self.institution,
             degree=self.degree,
@@ -60,7 +59,6 @@ class EducationModel(BaseModel):
     def from_entity(cls, entity: Education) -> 'EducationModel':
         return cls(
             id=entity.id,
-            tenant_id=entity.tenant_id,
             cv_id=entity.cv_id,
             institution=entity.institution,
             degree=entity.degree,

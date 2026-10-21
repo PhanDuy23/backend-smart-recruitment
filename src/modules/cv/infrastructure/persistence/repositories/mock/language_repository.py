@@ -14,9 +14,9 @@ from shared.infrastructure.persistence.repositories.mock import MockRepository
 
 # ── Language ───────────────────────────────────────────────────────────────────
 
+
 class _MockLanguageModel(BaseModel):
     id: UUID
-    tenant_id: UUID
     name: str
     code: str | None = None
     created_at: float = 0.0
@@ -24,17 +24,21 @@ class _MockLanguageModel(BaseModel):
 
     def to_entity(self) -> Language:
         return Language(
-            id=self.id, tenant_id=self.tenant_id,
-            name=self.name, code=self.code,
-            created_at=self.created_at, updated_at=self.updated_at,
+            id=self.id,
+            name=self.name,
+            code=self.code,
+            created_at=self.created_at,
+            updated_at=self.updated_at,
         )
 
     @classmethod
     def from_entity(cls, e: Language) -> '_MockLanguageModel':
         return cls(
-            id=e.id, tenant_id=e.tenant_id,
-            name=e.name, code=e.code,
-            created_at=e.created_at, updated_at=e.updated_at,
+            id=e.id,
+            name=e.name,
+            code=e.code,
+            created_at=e.created_at,
+            updated_at=e.updated_at,
         )
 
 
@@ -44,27 +48,19 @@ class MockLanguageRepository(
     def _to_mock_model(self, entity: Language, **_kwargs: Any) -> _MockLanguageModel:
         return _MockLanguageModel.from_entity(entity)
 
-    async def get_or_create(
-        self, tenant_id: UUID, name: str, code: str | None
-    ) -> Language:
+    async def get_or_create(self, name: str, code: str | None) -> Language:
         for m in self._storage.values():
-            if m.tenant_id == tenant_id and m.name == name:
+            if m.name == name:
                 return m.to_entity()
-        lang = (
-            Language.Builder()
-            .with_tenant_id(tenant_id)
-            .with_name(name)
-            .with_code(code)
-            .build()
-        )
+        lang = Language.Builder().with_name(name).with_code(code).build()
         return await self.create(lang)
 
 
 # ── CvLanguage ─────────────────────────────────────────────────────────────────
 
+
 class _MockCvLanguageModel(BaseModel):
     id: UUID
-    tenant_id: UUID
     cv_id: UUID
     language_id: UUID
     proficiency: str | None = None
@@ -76,30 +72,38 @@ class _MockCvLanguageModel(BaseModel):
 
     def to_entity(self) -> CvLanguage:
         return CvLanguage(
-            id=self.id, tenant_id=self.tenant_id, cv_id=self.cv_id,
+            id=self.id,
+            cv_id=self.cv_id,
             language_id=self.language_id,
             proficiency=Proficiency(self.proficiency) if self.proficiency else None,
             certificate=self.certificate,
-            created_by=self.created_by, updated_by=self.updated_by,
-            created_at=self.created_at, updated_at=self.updated_at,
+            created_by=self.created_by,
+            updated_by=self.updated_by,
+            created_at=self.created_at,
+            updated_at=self.updated_at,
         )
 
     @classmethod
     def from_entity(cls, e: CvLanguage) -> '_MockCvLanguageModel':
         return cls(
-            id=e.id, tenant_id=e.tenant_id, cv_id=e.cv_id,
+            id=e.id,
+            cv_id=e.cv_id,
             language_id=e.language_id,
             proficiency=e.proficiency.value if e.proficiency else None,
             certificate=e.certificate,
-            created_by=e.created_by, updated_by=e.updated_by,
-            created_at=e.created_at, updated_at=e.updated_at,
+            created_by=e.created_by,
+            updated_by=e.updated_by,
+            created_at=e.created_at,
+            updated_at=e.updated_at,
         )
 
 
 class MockCvLanguageRepository(
     MockRepository[CvLanguage, _MockCvLanguageModel], CvLanguageRepositoryABC
 ):
-    def _to_mock_model(self, entity: CvLanguage, **_kwargs: Any) -> _MockCvLanguageModel:
+    def _to_mock_model(
+        self, entity: CvLanguage, **_kwargs: Any
+    ) -> _MockCvLanguageModel:
         return _MockCvLanguageModel.from_entity(entity)
 
     async def all_by_cv(self, cv_id: UUID) -> list[CvLanguage]:

@@ -1,5 +1,3 @@
-import uuid
-
 from dishka import FromDishka
 from dishka.integrations.fastapi import DishkaRoute
 from fastapi import APIRouter, HTTPException, UploadFile, status
@@ -33,9 +31,6 @@ router = APIRouter(
     route_class=DishkaRoute,
 )
 
-# TODO: replace with actual tenant_id extracted from JWT token
-_DEFAULT_TENANT_ID = uuid.UUID('9d8c7b6a-5f4e-3d2c-1b0a-987654321000')
-
 
 @router.post(
     CV_UPLOAD,
@@ -44,17 +39,12 @@ _DEFAULT_TENANT_ID = uuid.UUID('9d8c7b6a-5f4e-3d2c-1b0a-987654321000')
 )
 async def upload_cv_file(
     file: UploadFile,
-    tenant_id: uuid.UUID,
     handler: FromDishka[UploadAndExtractCvHandler],
 ) -> DataResponse[UploadCvFileResponseDTO]:
     # Presentation chỉ đọc bytes và build command — không validate gì
     content = await file.read()
 
-    # TODO: extract tenant_id from JWT token (e.g. request.state.user.tenant_id)
-    tenant_id = _DEFAULT_TENANT_ID
-
     command = UploadCvFileCommand(
-        tenant_id=tenant_id,
         original_filename=file.filename or 'upload',
         file_content=content,
         upload_dir=settings.upload.upload_dir,
@@ -87,6 +77,4 @@ async def upload_cv_file(
             raise HTTPException(status.HTTP_413_CONTENT_TOO_LARGE, detail=msg)
         raise HTTPException(status.HTTP_400_BAD_REQUEST, detail=msg)
 
-    return data_response(
-        UploadCvFileResponseDTO.from_result(result.unwrap_value())
-    )
+    return data_response(UploadCvFileResponseDTO.from_result(result.unwrap_value()))

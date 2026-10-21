@@ -5,7 +5,6 @@ from shared.domain.bases.entity import Entity
 
 
 class CvSkill(Entity):
-    tenant_id: UUID
     cv_id: UUID
     skill_id: UUID
     months_of_experience: int | None = None
@@ -16,16 +15,12 @@ class CvSkill(Entity):
     class Builder(Entity.Builder):
         def __init__(self) -> None:
             super().__init__()
-            self._tenant_id = None
+
             self._cv_id = None
             self._skill_id = None
             self._months_of_experience = None
             self._created_by = None
             self._updated_by = None
-
-        def with_tenant_id(self, tenant_id: UUID) -> Self:
-            self._tenant_id = tenant_id
-            return self
 
         def with_cv_id(self, cv_id: UUID) -> Self:
             self._cv_id = cv_id
@@ -35,9 +30,7 @@ class CvSkill(Entity):
             self._skill_id = skill_id
             return self
 
-        def with_months_of_experience(
-            self, months_of_experience: int | None
-        ) -> Self:
+        def with_months_of_experience(self, months_of_experience: int | None) -> Self:
             self._months_of_experience = months_of_experience
             return self
 
@@ -53,7 +46,6 @@ class CvSkill(Entity):
             return CvSkill.model_validate(
                 {
                     'id': self._id,
-                    'tenant_id': self._tenant_id,
                     'cv_id': self._cv_id,
                     'skill_id': self._skill_id,
                     'months_of_experience': self._months_of_experience,

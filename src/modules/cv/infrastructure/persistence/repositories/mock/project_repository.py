@@ -12,7 +12,6 @@ from shared.infrastructure.persistence.repositories.mock import MockRepository
 
 class _MockProjectModel(BaseModel):
     id: UUID
-    tenant_id: UUID
     cv_id: UUID
     name: str | None
     description: str | None = None
@@ -31,27 +30,43 @@ class _MockProjectModel(BaseModel):
 
     def to_entity(self) -> Project:
         return Project(
-            id=self.id, tenant_id=self.tenant_id, cv_id=self.cv_id,
-            name=self.name, description=self.description, role=self.role,
-            start_date=self.start_date, end_date=self.end_date,
-            team_size=self.team_size, responsibilities=self.responsibilities,
-            achievements=self.achievements, project_url=self.project_url,
+            id=self.id,
+            cv_id=self.cv_id,
+            name=self.name,
+            description=self.description,
+            role=self.role,
+            start_date=self.start_date,
+            end_date=self.end_date,
+            team_size=self.team_size,
+            responsibilities=self.responsibilities,
+            achievements=self.achievements,
+            project_url=self.project_url,
             github_url=self.github_url,
-            created_by=self.created_by, updated_by=self.updated_by,
-            created_at=self.created_at, updated_at=self.updated_at,
+            created_by=self.created_by,
+            updated_by=self.updated_by,
+            created_at=self.created_at,
+            updated_at=self.updated_at,
         )
 
     @classmethod
     def from_entity(cls, e: Project) -> '_MockProjectModel':
         return cls(
-            id=e.id, tenant_id=e.tenant_id, cv_id=e.cv_id,
-            name=e.name, description=e.description, role=e.role,
-            start_date=e.start_date, end_date=e.end_date,
-            team_size=e.team_size, responsibilities=e.responsibilities,
-            achievements=e.achievements, project_url=e.project_url,
+            id=e.id,
+            cv_id=e.cv_id,
+            name=e.name,
+            description=e.description,
+            role=e.role,
+            start_date=e.start_date,
+            end_date=e.end_date,
+            team_size=e.team_size,
+            responsibilities=e.responsibilities,
+            achievements=e.achievements,
+            project_url=e.project_url,
             github_url=e.github_url,
-            created_by=e.created_by, updated_by=e.updated_by,
-            created_at=e.created_at, updated_at=e.updated_at,
+            created_by=e.created_by,
+            updated_by=e.updated_by,
+            created_at=e.created_at,
+            updated_at=e.updated_at,
         )
 
 

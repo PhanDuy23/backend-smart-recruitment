@@ -26,16 +26,15 @@ from modules.ai.embed.dto.work_experience import WorkExperienceEmbedInputDTO
 
 class CvEmbedInputDTO(BaseModel):
     """Toàn bộ dữ liệu cần thiết để embed một CV.
-    - **Summary:** 1 chunking
-- **Skills:** 1
-- **Company:** mỗi công ty 1 chunking
-- **Project:** mỗi project 1 chunking
-- **Education:** 1
-- **Certification:** 1
-"""
+        - **Summary:** 1 chunking
+    - **Skills:** 1
+    - **Company:** mỗi công ty 1 chunking
+    - **Project:** mỗi project 1 chunking
+    - **Education:** 1
+    - **Certification:** 1
+    """
 
     cv_id: UUID
-    tenant_id: UUID
     summary: str | None = None
 
     # ── Sections ───────────────────────────────────────────────────────────────

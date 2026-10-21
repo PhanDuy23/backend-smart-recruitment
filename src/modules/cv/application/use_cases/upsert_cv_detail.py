@@ -57,6 +57,7 @@ from shared.presentation.datetime_fields import to_domain_timestamp
 
 # ── Command ────────────────────────────────────────────────────────────────────
 
+
 @dataclass
 class UpsertCvDetailCommand:
     cv_detail: CvDetailDTO
@@ -65,6 +66,7 @@ class UpsertCvDetailCommand:
 
 
 # ── Result ─────────────────────────────────────────────────────────────────────
+
 
 @dataclass
 class UpsertCvDetailResult:
@@ -79,6 +81,7 @@ class UpsertCvDetailResult:
 
 
 # ── Handler ────────────────────────────────────────────────────────────────────
+
 
 class UpsertCvDetailHandler:
     def __init__(
@@ -110,16 +113,16 @@ class UpsertCvDetailHandler:
     ) -> Result[UpsertCvDetailResult, Exception]:
         dto = command.cv_detail
         cv_id = uuid.UUID(dto.id)
-        tenant_id = uuid.UUID(dto.tenant_id)
+
         updated_by = command.updated_by
 
         try:
             candidate = await self._upsert_candidate(dto, updated_by)
             if command.reuse_candidate_cv:
                 matches = [
-                    item for item in await self._cv_repo.all_by_candidate(candidate.id)
-                    if item.id != cv_id and item.tenant_id == tenant_id
-                    and item.deleted_at is None
+                    item
+                    for item in await self._cv_repo.all_by_candidate(candidate.id)
+                    if item.id != cv_id and item.deleted_at is None
                 ]
                 if matches:
                     # Older data may already contain multiple CVs. Prefer a
@@ -128,41 +131,56 @@ class UpsertCvDetailHandler:
                         matches,
                         key=lambda item: (
                             item.processing_status == CvProcessingStatus.COMPLETED,
-                            item.updated_at, str(item.id),
+                            item.updated_at,
+                            str(item.id),
                         ),
                     ).id
-            cv = await self._upsert_cv(dto, cv_id, tenant_id, candidate.id, updated_by)
+            cv = await self._upsert_cv(dto, cv_id, candidate.id, updated_by)
             work_experiences = await self._upsert_list(
-                cv_id, tenant_id, dto.work_experiences,
-                self._we_repo, self._build_work_experience, updated_by,
+                cv_id,
+                dto.work_experiences,
+                self._we_repo,
+                self._build_work_experience,
+                updated_by,
             )
             educations = await self._upsert_list(
-                cv_id, tenant_id, dto.educations,
-                self._edu_repo, self._build_education, updated_by,
+                cv_id,
+                dto.educations,
+                self._edu_repo,
+                self._build_education,
+                updated_by,
             )
             projects = await self._upsert_list(
-                cv_id, tenant_id, dto.projects,
-                self._proj_repo, self._build_project, updated_by,
+                cv_id,
+                dto.projects,
+                self._proj_repo,
+                self._build_project,
+                updated_by,
             )
             certificates = await self._upsert_list(
-                cv_id, tenant_id, dto.certificates,
-                self._cert_repo, self._build_certificate, updated_by,
+                cv_id,
+                dto.certificates,
+                self._cert_repo,
+                self._build_certificate,
+                updated_by,
             )
-            cv_skills = await self._upsert_skills(dto, cv_id, tenant_id, updated_by)
-            cv_languages = await self._upsert_languages(dto, cv_id, tenant_id, updated_by)
+            cv_skills = await self._upsert_skills(dto, cv_id, updated_by)
+            cv_languages = await self._upsert_languages(dto, cv_id, updated_by)
         except Exception as exc:
             return Err(exc)
 
-        return Ok(UpsertCvDetailResult(
-            candidate=candidate,
-            cv=cv,
-            work_experiences=work_experiences,
-            educations=educations,
-            projects=projects,
-            certificates=certificates,
-            cv_skills=cv_skills,
-            cv_languages=cv_languages,
-        ))
+        return Ok(
+            UpsertCvDetailResult(
+                candidate=candidate,
+                cv=cv,
+                work_experiences=work_experiences,
+                educations=educations,
+                projects=projects,
+                certificates=certificates,
+                cv_skills=cv_skills,
+                cv_languages=cv_languages,
+            )
+        )
 
     # ── Candidate ──────────────────────────────────────────────────────────────
 
@@ -171,21 +189,17 @@ class UpsertCvDetailHandler:
     ) -> Candidate:
         """Resolve contact matches without deleting candidates owning uploads."""
         c = dto.candidate
-        tenant_id = uuid.UUID(dto.tenant_id)
+
         placeholder_id = uuid.UUID(c.id)
 
         # ── 1. Lookup theo email ───────────────────────────────────────────────
         existing: Candidate | None = None
         if c.email:
-            existing = await self._candidate_repo.get_by_tenant_and_email(
-                tenant_id, c.email
-            )
+            existing = await self._candidate_repo.get_by_email(c.email)
 
         # ── 2. Lookup theo phone ───────────────────────────────────────────────
         if existing is None and c.phone_number:
-            existing = await self._candidate_repo.get_by_tenant_and_phone(
-                tenant_id, c.phone_number
-            )
+            existing = await self._candidate_repo.get_by_phone(c.phone_number)
 
         # ── 3. Resolve id: dùng candidate thật nếu tìm thấy, không thì giữ placeholder
         resolved_id = existing.id if existing else placeholder_id
@@ -193,7 +207,6 @@ class UpsertCvDetailHandler:
         entity = (
             Candidate.Builder()
             .with_id(resolved_id)
-            .with_tenant_id(tenant_id)
             .with_full_name(c.full_name)
             .with_email(c.email)
             .with_phone_number(c.phone_number)
@@ -221,7 +234,6 @@ class UpsertCvDetailHandler:
         self,
         dto: CvDetailDTO,
         cv_id: uuid.UUID,
-        tenant_id: uuid.UUID,
         candidate_id: uuid.UUID,
         updated_by: uuid.UUID | None,
     ) -> Cv:
@@ -229,7 +241,6 @@ class UpsertCvDetailHandler:
         entity = (
             Cv.Builder()
             .with_id(cv_id)
-            .with_tenant_id(tenant_id)
             .with_candidate_id(candidate_id)
             .with_title(dto.title)
             .with_summary(dto.summary)
@@ -251,7 +262,6 @@ class UpsertCvDetailHandler:
     async def _upsert_list(
         self,
         cv_id: uuid.UUID,
-        tenant_id: uuid.UUID,
         dto_items: list,
         repo: Any,
         builder_fn: Callable[..., Any],
@@ -268,7 +278,7 @@ class UpsertCvDetailHandler:
 
         results = []
         for item in dto_items:
-            entity = builder_fn(item, cv_id, tenant_id, updated_by)
+            entity = builder_fn(item, cv_id, updated_by)
             item_id = uuid.UUID(item.id) if item.id else None
             if item_id and item_id in existing_ids:
                 updated = await repo.update(entity)
@@ -283,7 +293,6 @@ class UpsertCvDetailHandler:
         self,
         dto: CvDetailDTO,
         cv_id: uuid.UUID,
-        tenant_id: uuid.UUID,
         updated_by: uuid.UUID | None,
     ) -> list[CvSkill]:
         # Delete all existing CvSkill for this CV then re-create
@@ -293,13 +302,11 @@ class UpsertCvDetailHandler:
         results = []
         for s in dto.skills:
             skill = await self._skill_repo.get_or_create(
-                tenant_id=tenant_id,
                 name=s.name,
                 skill_type=SkillType[s.skill_type].value,
             )
             cv_skill = (
                 CvSkill.Builder()
-                .with_tenant_id(tenant_id)
                 .with_cv_id(cv_id)
                 .with_skill_id(skill.id)
                 .with_months_of_experience(
@@ -319,7 +326,6 @@ class UpsertCvDetailHandler:
         self,
         dto: CvDetailDTO,
         cv_id: uuid.UUID,
-        tenant_id: uuid.UUID,
         updated_by: uuid.UUID | None,
     ) -> list[CvLanguage]:
         await self._cv_lang_repo.delete_by_cv(cv_id)
@@ -327,13 +333,11 @@ class UpsertCvDetailHandler:
         results = []
         for lang in dto.languages:
             language = await self._lang_repo.get_or_create(
-                tenant_id=tenant_id,
                 name=lang.name,
                 code=lang.code,
             )
             cv_lang = (
                 CvLanguage.Builder()
-                .with_tenant_id(tenant_id)
                 .with_cv_id(cv_id)
                 .with_language_id(language.id)
                 .with_proficiency(
@@ -352,13 +356,11 @@ class UpsertCvDetailHandler:
     def _build_work_experience(
         dto: WorkExperienceDTO,
         cv_id: uuid.UUID,
-        tenant_id: uuid.UUID,
         updated_by: uuid.UUID | None,
     ) -> WorkExperience:
         return (
             WorkExperience.Builder()
             .with_id(uuid.UUID(dto.id) if dto.id else uuid.uuid4())
-            .with_tenant_id(tenant_id)
             .with_cv_id(cv_id)
             .with_company_name(dto.company_name)
             .with_position(dto.position)
@@ -380,13 +382,11 @@ class UpsertCvDetailHandler:
     def _build_education(
         dto: EducationDTO,
         cv_id: uuid.UUID,
-        tenant_id: uuid.UUID,
         updated_by: uuid.UUID | None,
     ) -> Education:
         return (
             Education.Builder()
             .with_id(uuid.UUID(dto.id) if dto.id else uuid.uuid4())
-            .with_tenant_id(tenant_id)
             .with_cv_id(cv_id)
             .with_institution(dto.institution)
             .with_degree(dto.degree)
@@ -403,13 +403,11 @@ class UpsertCvDetailHandler:
     def _build_project(
         dto: ProjectDTO,
         cv_id: uuid.UUID,
-        tenant_id: uuid.UUID,
         updated_by: uuid.UUID | None,
     ) -> Project:
         return (
             Project.Builder()
             .with_id(uuid.UUID(dto.id) if dto.id else uuid.uuid4())
-            .with_tenant_id(tenant_id)
             .with_cv_id(cv_id)
             .with_name(dto.name)
             .with_description(dto.description)
@@ -429,13 +427,11 @@ class UpsertCvDetailHandler:
     def _build_certificate(
         dto: CertificateDTO,
         cv_id: uuid.UUID,
-        tenant_id: uuid.UUID,
         updated_by: uuid.UUID | None,
     ) -> Certificate:
         return (
             Certificate.Builder()
             .with_id(uuid.UUID(dto.id) if dto.id else uuid.uuid4())
-            .with_tenant_id(tenant_id)
             .with_cv_id(cv_id)
             .with_name(dto.name)
             .with_issuing_organization(dto.issuing_organization)

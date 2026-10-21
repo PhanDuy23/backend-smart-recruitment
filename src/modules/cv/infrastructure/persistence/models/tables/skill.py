@@ -17,12 +17,10 @@ from modules.cv.infrastructure.persistence.models.orm import BaseModel
 
 class SkillModel(BaseModel):
     __tablename__ = 'skills'
-    __table_args__ = (
-        UniqueConstraint('tenant_id', 'name', name='uq_skills_tenant_id_name'),
-    )
+    __table_args__ = (UniqueConstraint('name', name='uq_skills_name'),)
 
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
-    tenant_id: Mapped[UUID] = mapped_column(nullable=False, index=True)
+
     skill_type: Mapped[SkillType] = mapped_column(Enum(SkillType), nullable=False)
     name: Mapped[str] = mapped_column(String(100), nullable=False)
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
@@ -37,7 +35,6 @@ class SkillModel(BaseModel):
     def to_entity(self) -> Skill:
         return Skill(
             id=self.id,
-            tenant_id=self.tenant_id,
             skill_type=self.skill_type,
             name=self.name,
             description=self.description,
@@ -49,7 +46,6 @@ class SkillModel(BaseModel):
     def from_entity(cls, entity: Skill) -> 'SkillModel':
         return cls(
             id=entity.id,
-            tenant_id=entity.tenant_id,
             skill_type=entity.skill_type,
             name=entity.name,
             description=entity.description,
@@ -63,16 +59,14 @@ class CvSkillModel(BaseModel):
     )
 
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
-    tenant_id: Mapped[UUID] = mapped_column(nullable=False, index=True)
+
     cv_id: Mapped[UUID] = mapped_column(
         ForeignKey('cvs.id', ondelete='CASCADE'), nullable=False
     )
     skill_id: Mapped[UUID] = mapped_column(
         ForeignKey('skills.id', ondelete='RESTRICT'), nullable=False
     )
-    months_of_experience: Mapped[int | None] = mapped_column(
-        Integer, nullable=True
-    )
+    months_of_experience: Mapped[int | None] = mapped_column(Integer, nullable=True)
     created_by: Mapped[UUID | None] = mapped_column(nullable=True)
     updated_by: Mapped[UUID | None] = mapped_column(nullable=True)
 
@@ -91,7 +85,6 @@ class CvSkillModel(BaseModel):
     def to_entity(self) -> CvSkill:
         return CvSkill(
             id=self.id,
-            tenant_id=self.tenant_id,
             cv_id=self.cv_id,
             skill_id=self.skill_id,
             months_of_experience=self.months_of_experience,
@@ -105,7 +98,6 @@ class CvSkillModel(BaseModel):
     def from_entity(cls, entity: CvSkill) -> 'CvSkillModel':
         return cls(
             id=entity.id,
-            tenant_id=entity.tenant_id,
             cv_id=entity.cv_id,
             skill_id=entity.skill_id,
             months_of_experience=entity.months_of_experience,

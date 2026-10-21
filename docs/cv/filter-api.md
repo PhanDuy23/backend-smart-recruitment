@@ -1,7 +1,7 @@
 # API — Danh sách CV (filter, tìm kiếm, phân trang)
 
 > **Trạng thái:** Đặc tả contract cho frontend. Backend triển khai theo tài liệu này.  
-> **Phạm vi:** Tra cứu CV có cấu trúc trong tenant. **Không** bao gồm tìm kiếm semantic theo JD (module `search`).
+> **Phạm vi:** Tra cứu CV có cấu trúc trong hệ thống. **Không** bao gồm tìm kiếm semantic theo JD (module `search`).
 
 ## Base URL
 
@@ -9,13 +9,12 @@
 /api/v1/cvs
 ```
 
-## Xác thực và tenant
+## Xác thực và quyền truy cập
 
 | Yêu cầu | Mô tả |
 | --- | --- |
 | Header | `Authorization: Bearer <access_token>` (bắt buộc) |
 | Content-Type | `application/json` |
-| Tenant | Lấy `tenant_id` từ JWT; chỉ trả CV thuộc tenant đó. Client **không** gửi `tenant_id` trong body. |
 | Một dòng kết quả | **Một CV** — cùng ứng viên có nhiều CV sẽ xuất hiện nhiều dòng. |
 
 ---
@@ -216,7 +215,6 @@ HTTP `200 OK`. Wrapper thống nhất với các list API khác (`PaginatedRespo
   "data": [
     {
       "id": "550e8400-e29b-41d4-a716-446655440000",
-      "tenant_id": "660e8400-e29b-41d4-a716-446655440001",
       "title": "Senior Backend Engineer",
       "summary": "8+ years building scalable APIs...",
       "total_months_of_experience": "8.50",
@@ -252,9 +250,8 @@ HTTP `200 OK`. Wrapper thống nhất với các list API khác (`PaginatedRespo
       "primary_file": {
         "id": "990e8400-e29b-41d4-a716-446655440004",
         "cv_id": "550e8400-e29b-41d4-a716-446655440000",
-        "tenant_id": "660e8400-e29b-41d4-a716-446655440001",
         "file_name": "cv-nguyen-van-a.pdf",
-        "file_path": "/tenants/.../cv-nguyen-van-a.pdf",
+        "file_path": "/uploads/cv-nguyen-van-a.pdf",
         "file_type": "pdf",
         "file_size": 245760,
         "processing_status": "completed",
@@ -329,7 +326,6 @@ Mỗi phần tử trong `data[]` là **`CvDetailDTO`** — cùng schema với [U
   "data": [
     {
       "id": "550e8400-e29b-41d4-a716-446655440000",
-      "tenant_id": "660e8400-e29b-41d4-a716-446655440001",
       "title": "Senior Backend Engineer",
       "summary": "8+ years building scalable APIs...",
       "total_months_of_experience": "8.50",
@@ -446,7 +442,7 @@ Body lỗi theo [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457). Header `X-Re
 | HTTP | `code` | Khi nào |
 | --- | --- | --- |
 | 401 | `AUTHENTICATION_ERROR` | Thiếu token, token hết hạn hoặc không hợp lệ. |
-| 403 | `AUTHORIZATION_ERROR` | Token hợp lệ nhưng không có quyền xem CV trong tenant. |
+| 403 | `AUTHORIZATION_ERROR` | Token hợp lệ nhưng không có quyền xem CV trong hệ thống. |
 | 422 | `VALIDATION_ERROR` | Body không hợp lệ (enum sai, `page` < 1, `page_size` > max, `expand` không thuộc `summary\|full`, `sort.field` / `sort.order` không hỗ trợ, …). |
 | 500 | `UNEXPECTED_ERROR` | Lỗi không mong đợi phía server. |
 

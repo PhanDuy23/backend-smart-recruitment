@@ -7,7 +7,6 @@ from shared.domain.bases.entity import Entity
 
 
 class Project(Entity):
-    tenant_id: UUID
     cv_id: UUID
 
     name: str | None = Field(default=None, min_length=1, max_length=255)
@@ -30,7 +29,7 @@ class Project(Entity):
     class Builder(Entity.Builder):
         def __init__(self) -> None:
             super().__init__()
-            self._tenant_id = None
+
             self._cv_id = None
             self._name = None
             self._description = None
@@ -44,10 +43,6 @@ class Project(Entity):
             self._github_url = None
             self._created_by = None
             self._updated_by = None
-
-        def with_tenant_id(self, tenant_id: UUID) -> Self:
-            self._tenant_id = tenant_id
-            return self
 
         def with_cv_id(self, cv_id: UUID) -> Self:
             self._cv_id = cv_id
@@ -105,7 +100,6 @@ class Project(Entity):
             return Project.model_validate(
                 {
                     'id': self._id,
-                    'tenant_id': self._tenant_id,
                     'cv_id': self._cv_id,
                     'name': self._name,
                     'description': self._description,

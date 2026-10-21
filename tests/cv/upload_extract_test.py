@@ -1,6 +1,5 @@
 from pathlib import Path
 from unittest.mock import AsyncMock
-from uuid import uuid4
 
 import pytest
 from dishka import Provider, Scope, make_async_container
@@ -47,15 +46,24 @@ def pipeline(tmp_path, monkeypatch, mock_profile_extractor):
     files = MockCvFileRepository()
     educations = MockEducationRepository()
     details = UpsertCvDetailHandler(
-        candidates, cvs, MockWorkExperienceRepository(), educations,
-        MockProjectRepository(), MockCertificateRepository(),
-        MockSkillRepository(), MockCvSkillRepository(),
-        MockLanguageRepository(), MockCvLanguageRepository(),
+        candidates,
+        cvs,
+        MockWorkExperienceRepository(),
+        educations,
+        MockProjectRepository(),
+        MockCertificateRepository(),
+        MockSkillRepository(),
+        MockCvSkillRepository(),
+        MockLanguageRepository(),
+        MockCvLanguageRepository(),
     )
     handler = UploadAndExtractCvHandler(
         UploadCvFileHandler(candidates, cvs, files),
         ExtractCVHandler(CVFileParser(), mock_profile_extractor),
-        details, cvs, files, candidates,
+        details,
+        cvs,
+        files,
+        candidates,
     )
     provider = Provider(scope=Scope.APP)
     provider.provide(lambda: handler, provides=UploadAndExtractCvHandler)
@@ -69,7 +77,7 @@ def test_upload_extracts_real_cv_before_returning(pipeline, filename):
     client, candidates, cvs, files, educations, _ = pipeline
     sample = Path(__file__).parents[1] / 'fixtures' / 'cv' / filename
     response = client.post(
-        f'/api/v1/cvs/upload?tenant_id={uuid4()}',
+        '/api/v1/cvs/upload',
         files={'file': (filename, sample.read_bytes())},
     )
     assert response.status_code == 201, response.text
@@ -93,7 +101,7 @@ def test_upload_extracts_real_cv_before_returning(pipeline, filename):
 def test_corrupt_file_marks_cv_and_file_failed(pipeline):
     client, _, cvs, files, _, _ = pipeline
     response = client.post(
-        f'/api/v1/cvs/upload?tenant_id={uuid4()}',
+        '/api/v1/cvs/upload',
         files={'file': ('broken.pdf', b'not a PDF')},
     )
     assert response.status_code == 422
@@ -104,10 +112,12 @@ def test_corrupt_file_marks_cv_and_file_failed(pipeline):
 
 def test_save_failure_does_not_return_success(pipeline, monkeypatch, caplog):
     client, _, cvs, files, _, details = pipeline
-    monkeypatch.setattr(details, 'handle', AsyncMock(return_value=Err(RuntimeError('DB failed'))))
+    monkeypatch.setattr(
+        details, 'handle', AsyncMock(return_value=Err(RuntimeError('DB failed')))
+    )
     sample = Path(__file__).parents[1] / 'fixtures' / 'cv' / 'Sample CV.docx'
     response = client.post(
-        f'/api/v1/cvs/upload?tenant_id={uuid4()}',
+        '/api/v1/cvs/upload',
         files={'file': ('cv.docx', sample.read_bytes())},
     )
     assert response.status_code == 500
@@ -120,14 +130,20 @@ def test_save_failure_does_not_return_success(pipeline, monkeypatch, caplog):
     assert str(cvs.all_raw()[0].id) in caplog.text
 
 
-@pytest.mark.parametrize(('error_type', 'expected_status'), [
-    (ExtractionConfigError, 503),
-    (ExtractionUnavailableError, 503),
-    (ExtractionTimeoutError, 504),
-    (ExtractionOutputError, 502),
-])
+@pytest.mark.parametrize(
+    ('error_type', 'expected_status'),
+    [
+        (ExtractionConfigError, 503),
+        (ExtractionUnavailableError, 503),
+        (ExtractionTimeoutError, 504),
+        (ExtractionOutputError, 502),
+    ],
+)
 def test_provider_failure_keeps_text_and_marks_failed(
-    pipeline, mock_profile_extractor, error_type, expected_status,
+    pipeline,
+    mock_profile_extractor,
+    error_type,
+    expected_status,
 ):
     client, _, cvs, files, educations, _ = pipeline
 
@@ -140,7 +156,7 @@ def test_provider_failure_keeps_text_and_marks_failed(
     mock_profile_extractor.extract.side_effect = fail_extract
     sample = Path(__file__).parents[1] / 'fixtures' / 'cv' / 'Sample CV.docx'
     response = client.post(
-        f'/api/v1/cvs/upload?tenant_id={uuid4()}',
+        '/api/v1/cvs/upload',
         files={'file': ('cv.docx', sample.read_bytes())},
     )
     assert response.status_code == expected_status

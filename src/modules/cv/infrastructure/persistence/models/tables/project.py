@@ -12,7 +12,7 @@ class ProjectModel(BaseModel):
     __tablename__ = 'projects'
 
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
-    tenant_id: Mapped[UUID] = mapped_column(nullable=False, index=True)
+
     cv_id: Mapped[UUID] = mapped_column(
         ForeignKey('cvs.id', ondelete='CASCADE'), nullable=False, index=True
     )
@@ -43,7 +43,6 @@ class ProjectModel(BaseModel):
     def to_entity(self) -> Project:
         return Project(
             id=self.id,
-            tenant_id=self.tenant_id,
             cv_id=self.cv_id,
             name=self.name,
             description=self.description,
@@ -65,7 +64,6 @@ class ProjectModel(BaseModel):
     def from_entity(cls, entity: Project) -> 'ProjectModel':
         return cls(
             id=entity.id,
-            tenant_id=entity.tenant_id,
             cv_id=entity.cv_id,
             name=entity.name,
             description=entity.description,

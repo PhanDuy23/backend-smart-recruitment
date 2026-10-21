@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import hashlib
 import uuid
-from unittest.mock import AsyncMock, MagicMock, call, patch
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
@@ -24,13 +24,15 @@ from modules.ai.embed.persistence.entity.enums import EmbeddingType
 from modules.ai.embed.service.summary_embed import _validate, embed_summary
 
 CV_ID = uuid.uuid4()
-TENANT_ID = uuid.uuid4()
+
 FAKE_VECTOR = [0.1] * 1024
 FAKE_RESULT = EmbedResultDTO(vector=FAKE_VECTOR, model='BAAI/bge-m3', dim=1024)
 
 
-def _make_input(summary: str = 'Senior Python developer with 5 years experience') -> SummaryEmbedInputDTO:
-    return SummaryEmbedInputDTO(cv_id=CV_ID, tenant_id=TENANT_ID, summary=summary)
+def _make_input(
+    summary: str = 'Senior Python developer with 5 years experience',
+) -> SummaryEmbedInputDTO:
+    return SummaryEmbedInputDTO(cv_id=CV_ID, summary=summary)
 
 
 def _make_session() -> AsyncMock:
@@ -42,6 +44,7 @@ def _make_session() -> AsyncMock:
 
 
 # ── _validate() ────────────────────────────────────────────────────────────────
+
 
 class TestValidate:
     def test_valid_string_returns_stripped(self) -> None:
@@ -66,6 +69,7 @@ class TestValidate:
 
 
 # ── embed_summary() ────────────────────────────────────────────────────────────
+
 
 class TestEmbedSummary:
     @pytest.mark.asyncio
@@ -96,7 +100,9 @@ class TestEmbedSummary:
         inp = _make_input('  Senior Dev  ')
         session = _make_session()
 
-        with patch('modules.ai.embed.service.summary_embed.embed', return_value=FAKE_RESULT) as mock_embed:
+        with patch(
+            'modules.ai.embed.service.summary_embed.embed', return_value=FAKE_RESULT
+        ) as mock_embed:
             await embed_summary(inp, session)
 
         mock_embed.assert_called_once_with('Senior Dev')
@@ -117,7 +123,9 @@ class TestEmbedSummary:
         session.execute = mock_execute
         session.add = mock_add
 
-        with patch('modules.ai.embed.service.summary_embed.embed', return_value=FAKE_RESULT):
+        with patch(
+            'modules.ai.embed.service.summary_embed.embed', return_value=FAKE_RESULT
+        ):
             await embed_summary(inp, session)
 
         assert call_order.index('execute') < call_order.index('add')
@@ -134,14 +142,15 @@ class TestEmbedSummary:
 
         session.add = capture_add
 
-        with patch('modules.ai.embed.service.summary_embed.embed', return_value=FAKE_RESULT):
+        with patch(
+            'modules.ai.embed.service.summary_embed.embed', return_value=FAKE_RESULT
+        ):
             await embed_summary(inp, session)
 
         assert len(added_records) == 1
         record = added_records[0]
 
         assert record.cv_id == CV_ID
-        assert record.tenant_id == TENANT_ID
         assert record.embedding_type == EmbeddingType.SUMMARY
         assert record.chunk_index == 0
         assert record.chunk_count == 1
@@ -156,7 +165,9 @@ class TestEmbedSummary:
         inp = _make_input('Backend developer')
         session = _make_session()
 
-        with patch('modules.ai.embed.service.summary_embed.embed', return_value=FAKE_RESULT):
+        with patch(
+            'modules.ai.embed.service.summary_embed.embed', return_value=FAKE_RESULT
+        ):
             await embed_summary(inp, session)
 
         session.flush.assert_awaited_once()
@@ -169,7 +180,9 @@ class TestEmbedSummary:
         added_records: list = []
         session.add = lambda r: added_records.append(r)
 
-        with patch('modules.ai.embed.service.summary_embed.embed', return_value=FAKE_RESULT):
+        with patch(
+            'modules.ai.embed.service.summary_embed.embed', return_value=FAKE_RESULT
+        ):
             await embed_summary(inp, session)
 
         expected_hash = hashlib.sha256(summary_text.encode()).hexdigest()

@@ -112,7 +112,6 @@ class CvFile(Entity):
 ```
 
 - `Entity.Builder` cung cấp sẵn `with_id()` — dùng khi cần set UUID cụ thể (upsert)
-- **Tất cả entity đều có `tenant_id: UUID`** — bắt buộc cho multi-tenant
 
 ---
 
@@ -165,11 +164,10 @@ class BaseModel(ActiveRecordBaseModel):
 - `candidate_id → candidates.id`: `ondelete='CASCADE'`
 
 ### Indexes
-- `index=True` trên `tenant_id` — tất cả bảng
 - `index=True` trên `cv_id` — tất cả bảng con của CV
 
 ### Unique constraints
-- Lookup table (Skill, Language): `UniqueConstraint('tenant_id', 'name')`
+- Lookup table (Skill, Language): `UniqueConstraint('name')`
 - Join table (CvSkill, CvLanguage): `UniqueConstraint('cv_id', 'skill_id')`, `UniqueConstraint('cv_id', 'language_id')`
 
 ### Relationship
@@ -189,7 +187,7 @@ class CvFileRepositoryABC(RepositoryABC[CvFile]):
 
 - Kế thừa `RepositoryABC[T]` từ `shared/domain/bases/repository.py`
 - CRUD cơ bản (`get_by_id`, `all`, `create`, `update`, `delete`, `count`) kế thừa sẵn
-- Chỉ thêm method đặc thù domain: `all_by_cv`, `get_by_tenant_and_email`, `get_or_create`
+- Chỉ thêm method đặc thù domain: `all_by_cv`, `get_by_email`, `get_or_create`
 
 ### Implementation (infrastructure layer)
 ```python
@@ -218,7 +216,6 @@ class SQLCvFileRepository(
 ```python
 @dataclass
 class UploadCvFileCommand:
-    tenant_id: uuid.UUID
     original_filename: str
     file_content: bytes
     upload_dir: str
@@ -403,12 +400,11 @@ return message_response('Deleted successfully.')
 
 ---
 
-## 14. Multi-tenant
+## 14. Phạm vi dữ liệu
 
-- **Tất cả entity đều có `tenant_id: UUID`** — không có exception
-- Duy nhất `CvLevel` không có `tenant_id` vì là lookup table global
-- Unique constraint trên lookup table: `(tenant_id, name)` — không phải chỉ `name`
-- Query luôn filter theo `tenant_id`
+- Dữ liệu tuyển dụng dùng chung trong một doanh nghiệp.
+- Phân quyền theo vai trò và phân công nghiệp vụ.
+- Danh mục Skill/Language có tên duy nhất toàn hệ thống.
 
 ---
 
@@ -560,7 +556,6 @@ router = APIRouter(
 )
 async def upload_cv_file(
     file: UploadFile,
-    tenant_id: uuid.UUID,                           # query param
     repo: FromDishka[CvFileRepositoryABC],          # DI inject
 ) -> DataResponse[UploadCvFileResponseDTO]:
     # 1. Đọc input HTTP
@@ -568,7 +563,6 @@ async def upload_cv_file(
 
     # 2. Build command
     command = UploadCvFileCommand(
-        tenant_id=tenant_id,
         original_filename=file.filename or 'upload',
         file_content=content,
         upload_dir=settings.upload.upload_dir,

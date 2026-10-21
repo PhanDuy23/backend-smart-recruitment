@@ -19,8 +19,8 @@ class RepositoryABC[TEntity: Entity](ABC):
     Ví dụ:
         class CandidateRepositoryABC(RepositoryABC[Candidate]):
             @abstractmethod
-            async def get_by_tenant_and_email(
-                self, tenant_id: UUID, email: str
+            async def get_by_email(
+                self, email: str
             ) -> Candidate | None: ...
     """
 

@@ -14,7 +14,6 @@ from shared.infrastructure.persistence.repositories.mock import MockRepository
 
 class _MockWorkExperienceModel(BaseModel):
     id: UUID
-    tenant_id: UUID
     cv_id: UUID
     company_name: str | None
     position: str | None
@@ -33,36 +32,53 @@ class _MockWorkExperienceModel(BaseModel):
 
     def to_entity(self) -> WorkExperience:
         return WorkExperience(
-            id=self.id, tenant_id=self.tenant_id, cv_id=self.cv_id,
-            company_name=self.company_name, position=self.position,
+            id=self.id,
+            cv_id=self.cv_id,
+            company_name=self.company_name,
+            position=self.position,
             employment_type=self.employment_type,  # type: ignore[arg-type]
-            location=self.location, start_date=self.start_date,
-            end_date=self.end_date, is_current=self.is_current,
-            description=self.description, responsibilities=self.responsibilities,
+            location=self.location,
+            start_date=self.start_date,
+            end_date=self.end_date,
+            is_current=self.is_current,
+            description=self.description,
+            responsibilities=self.responsibilities,
             achievements=self.achievements,
-            created_by=self.created_by, updated_by=self.updated_by,
-            created_at=self.created_at, updated_at=self.updated_at,
+            created_by=self.created_by,
+            updated_by=self.updated_by,
+            created_at=self.created_at,
+            updated_at=self.updated_at,
         )
 
     @classmethod
     def from_entity(cls, e: WorkExperience) -> '_MockWorkExperienceModel':
         return cls(
-            id=e.id, tenant_id=e.tenant_id, cv_id=e.cv_id,
-            company_name=e.company_name, position=e.position,
+            id=e.id,
+            cv_id=e.cv_id,
+            company_name=e.company_name,
+            position=e.position,
             employment_type=e.employment_type.value if e.employment_type else None,
-            location=e.location, start_date=e.start_date,
-            end_date=e.end_date, is_current=e.is_current,
-            description=e.description, responsibilities=e.responsibilities,
+            location=e.location,
+            start_date=e.start_date,
+            end_date=e.end_date,
+            is_current=e.is_current,
+            description=e.description,
+            responsibilities=e.responsibilities,
             achievements=e.achievements,
-            created_by=e.created_by, updated_by=e.updated_by,
-            created_at=e.created_at, updated_at=e.updated_at,
+            created_by=e.created_by,
+            updated_by=e.updated_by,
+            created_at=e.created_at,
+            updated_at=e.updated_at,
         )
 
 
 class MockWorkExperienceRepository(
-    MockRepository[WorkExperience, _MockWorkExperienceModel], WorkExperienceRepositoryABC
+    MockRepository[WorkExperience, _MockWorkExperienceModel],
+    WorkExperienceRepositoryABC,
 ):
-    def _to_mock_model(self, entity: WorkExperience, **_kwargs: Any) -> _MockWorkExperienceModel:
+    def _to_mock_model(
+        self, entity: WorkExperience, **_kwargs: Any
+    ) -> _MockWorkExperienceModel:
         return _MockWorkExperienceModel.from_entity(entity)
 
     async def all_by_cv(self, cv_id: UUID) -> list[WorkExperience]:

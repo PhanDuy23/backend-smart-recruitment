@@ -8,7 +8,7 @@ from modules.ai.embed.dto.base import BaseCvEmbedDTO
 class SummaryEmbedInputDTO(BaseCvEmbedDTO):
     """Input để embed summary CV.
 
-    Kế thừa cv_id và tenant_id từ BaseCvEmbedDTO.
+    Kế thừa cv_id từ BaseCvEmbedDTO.
     """
 
     summary: str

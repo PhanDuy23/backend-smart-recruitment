@@ -8,7 +8,6 @@ from shared.domain.bases.entity import Entity
 
 
 class CvLanguage(Entity):
-    tenant_id: UUID
     cv_id: UUID
     language_id: UUID
 
@@ -21,17 +20,13 @@ class CvLanguage(Entity):
     class Builder(Entity.Builder):
         def __init__(self) -> None:
             super().__init__()
-            self._tenant_id = None
+
             self._cv_id = None
             self._language_id = None
             self._proficiency = None
             self._certificate = None
             self._created_by = None
             self._updated_by = None
-
-        def with_tenant_id(self, tenant_id: UUID) -> Self:
-            self._tenant_id = tenant_id
-            return self
 
         def with_cv_id(self, cv_id: UUID) -> Self:
             self._cv_id = cv_id
@@ -61,7 +56,6 @@ class CvLanguage(Entity):
             return CvLanguage.model_validate(
                 {
                     'id': self._id,
-                    'tenant_id': self._tenant_id,
                     'cv_id': self._cv_id,
                     'language_id': self._language_id,
                     'proficiency': self._proficiency,

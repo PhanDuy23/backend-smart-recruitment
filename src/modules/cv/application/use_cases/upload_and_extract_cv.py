@@ -60,14 +60,15 @@ class UploadAndExtractCvHandler:
         self._candidate_repo = candidate_repo
 
     async def handle(
-        self, command: UploadCvFileCommand,
+        self,
+        command: UploadCvFileCommand,
     ) -> Result[UploadCvFileResult, Exception]:
         uploaded = await self._upload.handle(command)
         if not uploaded:
             error = uploaded.unwrap_error()
             logger.error(
-                'CV upload failed', step='upload',
-                tenant_id=str(command.tenant_id),
+                'CV upload failed',
+                step='upload',
                 exc_info=(type(error), error, error.__traceback__),
             )
             return Err(error)
@@ -86,11 +87,17 @@ class UploadAndExtractCvHandler:
             extracted = await self._extract.extract_text(text)
             profile = _unwrap(extracted, CvExtractionError)
             step = 'map_extracted_profile'
-            dto = map_extracted_profile(profile, candidate=result.candidate, cv=result.cv)
+            dto = map_extracted_profile(
+                profile, candidate=result.candidate, cv=result.cv
+            )
             step = 'save_cv_detail'
-            saved = await self._detail.handle(UpsertCvDetailCommand(
-                cv_detail=dto, updated_by=command.created_by, reuse_candidate_cv=True,
-            ))
+            saved = await self._detail.handle(
+                UpsertCvDetailCommand(
+                    cv_detail=dto,
+                    updated_by=command.created_by,
+                    reuse_candidate_cv=True,
+                )
+            )
             detail = _unwrap(saved, CvPersistenceError)
             temporary_cv_id = result.cv.id
             temporary_candidate_id = result.candidate.id
@@ -108,20 +115,28 @@ class UploadAndExtractCvHandler:
                     await self._candidate_repo.delete(temporary_candidate_id)
         except Exception as error:
             logger.exception(
-                'CV processing failed', step=step,
-                cv_id=str(result.cv.id), cv_file_id=str(result.cv_file.id),
+                'CV processing failed',
+                step=step,
+                cv_id=str(result.cv.id),
+                cv_file_id=str(result.cv_file.id),
             )
             try:
                 await self._set_status(result, CvProcessingStatus.FAILED)
             except Exception as status_error:
                 logger.exception(
-                    'Could not mark CV as failed', step='set_failed_status',
-                    failed_step=step, cv_id=str(result.cv.id),
+                    'Could not mark CV as failed',
+                    step='set_failed_status',
+                    failed_step=step,
+                    cv_id=str(result.cv.id),
                     cv_file_id=str(result.cv_file.id),
                 )
-                message = 'CV processing failed and its failure status could not be saved.'
+                message = (
+                    'CV processing failed and its failure status could not be saved.'
+                )
                 return Err(CvPersistenceError(message, error, status_error))
-            if isinstance(error, (CvExtractionError, CvPersistenceError, ExtractionError)):
+            if isinstance(
+                error, (CvExtractionError, CvPersistenceError, ExtractionError)
+            ):
                 return Err(error)
             return Err(CvPersistenceError(str(error)))
         return Ok(result)
@@ -134,7 +149,9 @@ class UploadAndExtractCvHandler:
         result.cv_file = updated
 
     async def _set_status(
-        self, result: UploadCvFileResult, status: CvProcessingStatus,
+        self,
+        result: UploadCvFileResult,
+        status: CvProcessingStatus,
     ) -> None:
         result.cv.processing_status = status
         result.cv_file.processing_status = status
