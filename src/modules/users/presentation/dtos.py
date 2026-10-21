@@ -1,51 +1,93 @@
-from pydantic import EmailStr, Field
+from pydantic import (
+    ConfigDict,
+    EmailStr,
+    Field,
+    StrictBool,
+    field_validator,
+    model_validator,
+)
 
 from modules.users.domain.entities import User
 from modules.users.domain.enums import Gender, Role
 from shared.presentation.datetime_fields import to_api_datetime
 from shared.presentation.dtos import EntityResponseDTO, RequestDTO
-from shared.utils.validation_types import HashedSecretStr
 
 
 class CreateUserRequestDTO(RequestDTO):
-    username: str = Field(..., description='Unique username of the user')
-    fullname: str = Field(..., description='Full name of the user')
+    model_config = ConfigDict(populate_by_name=True, extra='forbid')
+
+    username: str = Field(
+        min_length=5,
+        max_length=15,
+        pattern=r'^[A-Za-z0-9_.-]+$',
+        description='Unique username; initial password is username + 123456',
+    )
+    fullname: str = Field(
+        min_length=5, max_length=50, description='Full name of the user'
+    )
     email: EmailStr = Field(..., description='Email address of the user')
     gender: Gender = Field(..., description='Gender of the user')
     role: Role = Field(..., description='Role of the user')
-    password: HashedSecretStr = Field(
-        ..., min_length=8, max_length=80, description='Password of the user'
+    phone_number: str | None = Field(
+        None, max_length=15, description='Phone number of the user'
     )
-    phone_number: str | None = Field(None, max_length=15, description='Phone number of the user')
     avatar_url: str | None = Field(None, description='Avatar URL of the user')
 
+    @field_validator('username', 'fullname', 'email', mode='before')
+    @classmethod
+    def normalize_input(cls, value, info):
+        if isinstance(value, str):
+            value = value.strip()
+            if info.field_name == 'email':
+                value = value.lower()
+        return value
 
-class UpdateUserRequestDTO(RequestDTO):
-    username: str = Field(..., description='Unique username of the user')
-    fullname: str = Field(..., description='Full name of the user')
-    email: EmailStr = Field(..., description='Email address of the user')
-    gender: Gender = Field(..., description='Gender of the user')
-    role: Role = Field(..., description='Role of the user')
-    password: HashedSecretStr | None = Field(
-        None, min_length=8, max_length=80, description='Password of the user'
-    )
-    is_active: bool = Field(True, description='Whether the user account is active')
-    phone_number: str | None = Field(None, max_length=15, description='Phone number of the user')
-    avatar_url: str | None = Field(None, description='Avatar URL of the user')
+
+class UpdateUserRequestDTO(CreateUserRequestDTO):
+    """Full replacement of profile fields; status/password use separate endpoints."""
 
 
 class PartialUpdateUserRequestDTO(RequestDTO):
-    username: str | None = Field(None, description='Unique username of the user')
-    fullname: str | None = Field(None, description='Full name of the user')
-    email: EmailStr | None = Field(None, description='Email address of the user')
-    gender: Gender | None = Field(None, description='Gender of the user')
-    role: Role | None = Field(None, description='Role of the user')
-    password: HashedSecretStr | None = Field(
-        None, min_length=8, max_length=80, description='Password of the user'
+    model_config = ConfigDict(extra='forbid')
+
+    username: str | None = Field(
+        None, min_length=5, max_length=15, pattern=r'^[A-Za-z0-9_.-]+$'
     )
-    is_active: bool | None = Field(None, description='Whether the user account is active')
-    phone_number: str | None = Field(None, max_length=15, description='Phone number of the user')
-    avatar_url: str | None = Field(None, description='Avatar URL of the user')
+    fullname: str | None = Field(None, min_length=5, max_length=50)
+    email: EmailStr | None = None
+    gender: Gender | None = None
+    role: Role | None = None
+    phone_number: str | None = Field(None, max_length=15)
+    avatar_url: str | None = Field(None, max_length=512)
+
+    @field_validator('username', 'fullname', 'email', mode='before')
+    @classmethod
+    def normalize_input(cls, value, info):
+        if value is None:
+            raise ValueError('This field cannot be null.')
+        if isinstance(value, str):
+            value = value.strip()
+            if info.field_name == 'email':
+                value = value.lower()
+        return value
+
+    @field_validator('gender', 'role')
+    @classmethod
+    def reject_null(cls, value):
+        if value is None:
+            raise ValueError('This field cannot be null.')
+        return value
+
+    @model_validator(mode='after')
+    def reject_empty(self):
+        if not self.model_fields_set:
+            raise ValueError('Provide at least one field to update.')
+        return self
+
+
+class UserStatusRequestDTO(RequestDTO):
+    model_config = ConfigDict(extra='forbid')
+    is_active: StrictBool
 
 
 class UserDTO(EntityResponseDTO):

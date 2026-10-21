@@ -4,6 +4,7 @@ Thư mục này tập hợp tài liệu ở **cấp toàn hệ thống** của �
 
 | Tài liệu | Nội dung |
 | --- | --- |
+| [Khởi tạo Admin đầu tiên](bootstrap-admin.md) | Lệnh tạo tài khoản quản trị, nhập mật khẩu ẩn và kiểm tra tránh tạo trùng. |
 | [Tổng quan đồ án Smart CV Search Engine](project-overview.md) | Bài toán, yêu cầu chức năng và phi chức năng, kiến trúc dự kiến, kế hoạch 8 tuần và nghiệm thu. |
 | [Tổng quan nghiệp vụ](business.md) | Bối cảnh, đối tượng sử dụng, phạm vi dữ liệu và các luồng nghiệp vụ dự kiến. |
 | [Thiết kế cơ sở dữ liệu](database-design.md) | Mô hình dữ liệu mục tiêu, 15 bảng, quan hệ và các điểm cần làm rõ. |

@@ -2,7 +2,7 @@ from datetime import datetime, timezone
 from uuid import UUID, uuid4
 
 from sqlactive import ActiveRecordBaseModel
-from sqlalchemy import DateTime, Enum, MetaData, String
+from sqlalchemy import DateTime, Enum, Index, MetaData, String, func
 from sqlalchemy.orm import Mapped, mapped_column
 
 from modules.users.domain.entities import User
@@ -41,6 +41,11 @@ class UserModel(BaseModel):
     phone_number: Mapped[str | None] = mapped_column(String(15), nullable=True)
     deleted_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True, default=None
+    )
+
+    __table_args__ = (
+        Index('uq_users_email_lower', func.lower(email), unique=True),
+        Index('uq_users_username_lower', func.lower(username), unique=True),
     )
 
     def to_entity(self) -> User:

@@ -48,6 +48,11 @@ class DatabaseConfig(BaseModel):
     url: Secret[str] = Secret('sqlite+aiosqlite:///./.test.db')
 
 
+class AuthConfig(BaseModel):
+    secret_key: Secret[str] = Secret('')
+    access_token_expire_minutes: int = Field(default=60, ge=1, le=1440)
+
+
 class LogConfig(BaseModel):
     path: str | None = None
     access_log_excluded_path_prefixes: str = 'openapi.json,docs,redoc,health,admin'
@@ -95,6 +100,7 @@ class Settings(BaseSettings):
     server: ServerConfig = ServerConfig()
     cors: CORSConfig = CORSConfig()
     database: DatabaseConfig = DatabaseConfig()
+    auth: AuthConfig = AuthConfig()
     log: LogConfig = LogConfig()
     rate_limit: RateLimitConfig = RateLimitConfig()
     query: QueryConfig = QueryConfig()
@@ -110,16 +116,11 @@ class Settings(BaseSettings):
         return f'{self.server.base_url}/redoc'
 
     @property
-    def admin_url(self) -> str:
-        return f'{self.server.base_url}/admin'
-
-    @property
     def startup_msg(self) -> str:
         return (
             f'App started in {self.server.env} mode.'
             f' Listening on port {self.server.port}.'
             f' Docs available at {self.swagger_url} and {self.redoc_url}.'
-            f' Admin panel available at {self.admin_url}.'
         )
 
 

@@ -9,7 +9,7 @@ class UserCollection(Collection[User]):
         total_stored: int | None = None,
     ) -> None:
         super().__init__(users)
-        self.total_stored = total_stored or len(users)
+        self.total_stored = total_stored if total_stored is not None else len(users)
 
     def filter_by_username(self, username: str) -> 'UserCollection':
         return UserCollection([user for user in self if user.username == username])
@@ -35,7 +35,7 @@ class UserCollection(Collection[User]):
         return self.filter_by_gender('female')
 
     def get_standard_users(self) -> 'UserCollection':
-        return self.filter_by_role('user')
+        return UserCollection([user for user in self if user.role != 'admin'])
 
     def get_admin_users(self) -> 'UserCollection':
         return self.filter_by_role('admin')

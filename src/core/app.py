@@ -8,8 +8,6 @@ from fastapi import APIRouter, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.httpsredirect import HTTPSRedirectMiddleware
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
-from sqlactive import DBConnection
-from sqladmin import Admin, ModelView
 
 from core.config import settings
 from core.exception_handlers import exception_handlers
@@ -57,25 +55,11 @@ def register_middlewares(app: FastAPI, include_rate_limit: bool = True) -> None:
     )
 
 
-async def _register_admin(
-    app: FastAPI,
-    container: AsyncContainer,
-    admin_views: list[type[ModelView]],
-) -> None:
-    conn = await container.get(DBConnection)
-    admin = Admin(app, session_maker=conn.async_sessionmaker)
-    for view in admin_views:
-        admin.add_view(view)
-
-
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.logger.info('Starting app')
 
     container: AsyncContainer | None = app.state.dishka_container
-
-    if app.state.admin_views and container is not None:
-        await _register_admin(app, container, app.state.admin_views)
 
     app.state.logger.info(settings.startup_msg)
 
@@ -92,7 +76,6 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 def create_app(
     container: AsyncContainer,
     routers: list[APIRouter] | None = None,
-    admin_views: list[type[ModelView]] | None = None,
     logs_filepath: str | None = None,
 ) -> FastAPI:
     """Create a FastAPI app with the given container, routers, and admin views.
@@ -100,7 +83,6 @@ def create_app(
     Args:
         container:    Dishka DI container with all providers registered.
         routers:      Module API routers to include (shared router always included).
-        admin_views:  SQLAdmin ModelView subclasses to register in the admin panel.
         logs_filepath: Path to write logs. None = stdout only.
     """
     app = FastAPI(
@@ -119,29 +101,24 @@ def create_app(
 
     setup_dishka(container, app)
 
-    app.state.admin_views = admin_views or []
-
     return app
 
 
 def create_default_app(
     providers: list[Provider] | None = None,
     routers: list[APIRouter] | None = None,
-    admin_views: list[type[ModelView]] | None = None,
 ) -> FastAPI:
     """Bootstrap the full application.
 
-    Call this from main.py, passing module-specific providers, routers, and admin views.
+    Call this from main.py, passing module-specific providers and routers.
 
     Example in main.py:
         from modules.users.di import provider as users_provider
         from modules.users.presentation.api import router as users_router
-        from modules.users.infrastructure.persistence.admin import UserAdmin
 
         app = create_default_app(
             providers=[users_provider],
             routers=[users_router],
-            admin_views=[UserAdmin],
         )
     """
     container = make_async_container(
@@ -156,7 +133,6 @@ def create_default_app(
     app = create_app(
         container=container,
         routers=routers,
-        admin_views=admin_views,
         logs_filepath=settings.log.path if not settings.server.is_dev else None,
     )
 
