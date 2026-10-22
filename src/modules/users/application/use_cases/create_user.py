@@ -17,7 +17,6 @@ class CreateUserCommand(BaseModel):
     email: EmailStr
     gender: Gender | str
     role: Role | str
-    password: HashedSecretStr
     phone_number: str | None = None
     avatar_url: str | None = None
 
@@ -47,7 +46,8 @@ class CreateUserHandler(CommandHandler):
         self._instrumentation.before(user)
 
         try:
-            created = await self._user_repository.create(user, command.password)
+            password = HashedSecretStr(f'{user.username}123456')
+            created = await self._user_repository.create(user, password)
         except Exception as error:
             self._instrumentation.error(error)
             return Err(error)

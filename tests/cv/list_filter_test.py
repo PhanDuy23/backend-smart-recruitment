@@ -84,7 +84,6 @@ async def test_list_cvs_filter_by_skill_and_search() -> None:
         # Test advanced filters (title, address, experience) - verifies no Boolean value TypeError
         adv_hit = await handler.handle(
             ListCvsCommand(
-                tenant_id=_TENANT,
                 filter=ListCvsFilterRequestDTO(
                     cv=CvFilterRequestDTO(
                         title='Backend',

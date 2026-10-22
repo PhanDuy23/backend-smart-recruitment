@@ -7,5 +7,8 @@ class Gender(StrEnum):
 
 
 class Role(StrEnum):
-    USER = 'user'
     ADMIN = 'admin'
+    HR_MANAGER = 'hr_manager'
+    HR = 'hr'
+    HIRING_MANAGER = 'hiring_manager'
+    TECHNICAL_INTERVIEWER = 'technical_interviewer'

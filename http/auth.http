@@ -1,0 +1,29 @@
+@baseUrl = http://localhost:8000/api/v1
+
+### Replace locally with the account created by scripts/create_admin.py.
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "admin@example.com",
+  "password": "replace-with-your-password"
+}
+
+
+### Paste data.access_token from login; no real credentials should be committed.
+@accessToken = paste-access-token-here
+
+### Current user
+GET {{baseUrl}}/auth/me
+Authorization: Bearer {{accessToken}}
+
+### Change own password
+POST {{baseUrl}}/auth/change-password
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{
+  "current_password": "replace-with-current-password",
+  "new_password": "replace-with-new-password",
+  "confirm_password": "replace-with-new-password"
+}

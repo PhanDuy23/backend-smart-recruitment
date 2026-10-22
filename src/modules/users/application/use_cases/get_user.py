@@ -34,7 +34,7 @@ class GetUserHandler(CommandHandler):
             self._instrumentation.error(error)
             return Err(error)
 
-        if not user:
+        if not user or user.is_deleted:
             self._instrumentation.not_found(command.id)
             return Err(UserNotFoundError(command.id))
 

@@ -1,33 +1,40 @@
 @baseUrl = http://localhost:8000/api/v1
+@accessToken = paste-admin-access-token-here
 @userId = 00000000-0000-0000-0000-000000000001
 
 ### [LIST] Lấy danh sách users
 GET {{baseUrl}}/users/
+Authorization: Bearer {{accessToken}}
 
 ###
 
 ### [LIST] Phân trang
-GET {{baseUrl}}/users/?$top=10&$skip=0
+GET {{baseUrl}}/users/?page=1&page_size=10
+Authorization: Bearer {{accessToken}}
 
 ###
 
 ### [LIST] Filter theo role
-GET {{baseUrl}}/users/?$filter=role eq 'admin'
+GET {{baseUrl}}/users/?role=admin
+Authorization: Bearer {{accessToken}}
 
 ###
 
 ### [LIST] Sort theo ngày tạo
-GET {{baseUrl}}/users/?$orderby=createdAt desc
+GET {{baseUrl}}/users/?sort_by=created_at&sort_order=desc
+Authorization: Bearer {{accessToken}}
 
 ###
 
 ### [GET] Lấy thông tin 1 user
 GET {{baseUrl}}/users/{{userId}}
+Authorization: Bearer {{accessToken}}
 
 ###
 
 ### [CREATE] Tạo user mới
 POST {{baseUrl}}/users/
+Authorization: Bearer {{accessToken}}
 Content-Type: application/json
 
 {
@@ -35,16 +42,16 @@ Content-Type: application/json
   "fullname": "John Doe",
   "email": "john@example.com",
   "gender": "male",
-  "role": "user",
-  "password": "secret1234",
-  "phoneNumber": "0912345678",
-  "avatarUrl": null
+  "role": "hr",
+  "phone_number": "0912345678",
+  "avatar_url": null
 }
 
 ###
 
 ### [UPDATE] Cập nhật toàn bộ thông tin user
 PUT {{baseUrl}}/users/{{userId}}
+Authorization: Bearer {{accessToken}}
 Content-Type: application/json
 
 {
@@ -53,24 +60,32 @@ Content-Type: application/json
   "email": "john@example.com",
   "gender": "male",
   "role": "admin",
-  "password": "newpassword123",
-  "isActive": true,
-  "phoneNumber": "0912345678",
-  "avatarUrl": "https://example.com/avatar.png"
+  "phone_number": "0912345678",
+  "avatar_url": "https://example.com/avatar.png"
 }
 
 ###
 
 ### [PATCH] Cập nhật một phần
 PATCH {{baseUrl}}/users/{{userId}}
+Authorization: Bearer {{accessToken}}
 Content-Type: application/json
 
 {
   "fullname": "John Doe Patched",
-  "isActive": false
+  "phone_number": null
 }
 
 ###
 
 ### [DELETE] Xóa user
 DELETE {{baseUrl}}/users/{{userId}}
+Authorization: Bearer {{accessToken}}
+
+
+### [STATUS] Disable; use true to enable
+PATCH {{baseUrl}}/users/{{userId}}/status
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{"is_active": false}

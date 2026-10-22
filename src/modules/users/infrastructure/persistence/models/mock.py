@@ -15,6 +15,11 @@ class MockUserModel(BaseModel):
     email: EmailStr
     gender: Gender
     role: Role
+    is_active: bool = True
+    is_verified: bool = False
+    deleted_at: float | None = None
+    phone_number: str | None = None
+    avatar_url: str | None = None
     password: HashedSecretStr
     created_at: float = Field(default_factory=time.time)
     updated_at: float = Field(default_factory=time.time)
@@ -27,6 +32,11 @@ class MockUserModel(BaseModel):
             email=self.email,
             gender=self.gender,
             role=self.role,
+            is_active=self.is_active,
+            is_verified=self.is_verified,
+            deleted_at=self.deleted_at,
+            phone_number=self.phone_number,
+            avatar_url=self.avatar_url,
             created_at=self.created_at,
             updated_at=self.updated_at,
         )
@@ -40,6 +50,11 @@ class MockUserModel(BaseModel):
             email=entity.email,
             gender=entity.gender,
             role=entity.role,
+            is_active=entity.is_active,
+            is_verified=entity.is_verified,
+            deleted_at=entity.deleted_at,
+            phone_number=entity.phone_number,
+            avatar_url=entity.avatar_url,
             password=password,
             created_at=entity.created_at,
             updated_at=entity.updated_at,
