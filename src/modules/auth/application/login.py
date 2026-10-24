@@ -23,6 +23,10 @@ class InvalidCredentialsError(Exception):
     pass
 
 
+class AccountDisabledError(Exception):
+    pass
+
+
 class LoginHandler:
     def __init__(self, repository: LoginRepositoryABC) -> None:
         self._repository = repository
@@ -42,11 +46,8 @@ class LoginHandler:
             valid = await run_in_threadpool(verify_secret, password, stored_hash)
         except (ValueError, TypeError):
             valid = False
-        if (
-            not valid
-            or account is None
-            or not account.user.is_active
-            or account.user.is_deleted
-        ):
+        if not valid or account is None or account.user.is_deleted:
             raise InvalidCredentialsError
+        if not account.user.is_active:
+            raise AccountDisabledError
         return account.user

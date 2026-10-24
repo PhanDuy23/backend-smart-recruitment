@@ -51,9 +51,25 @@ async def get_current_user(
     return user
 
 
+async def require_active_user(
+    user: Annotated[User, Depends(get_current_user)],
+) -> User:
+    if user.must_change_password:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail='MUST_CHANGE_PASSWORD',
+        )
+    return user
+
+
 async def require_admin(
     user: Annotated[User, Depends(get_current_user)],
 ) -> User:
+    if user.must_change_password:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail='MUST_CHANGE_PASSWORD',
+        )
     # Always use the current database role, not the role in an older JWT.
     if user.role != Role.ADMIN:
         raise HTTPException(

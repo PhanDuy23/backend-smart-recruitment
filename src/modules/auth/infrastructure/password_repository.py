@@ -40,7 +40,11 @@ class SQLPasswordRepository(PasswordRepositoryABC):
                     UserModel.is_active.is_(True),
                     UserModel.deleted_at.is_(None),
                 )
-                .values(password=new_hash.get_secret_value(), updated_at=func.now())
+                .values(
+                    password=new_hash.get_secret_value(),
+                    must_change_password=False,
+                    updated_at=func.now(),
+                )
                 .returning(UserModel.id)
             )
             return changed_id is not None

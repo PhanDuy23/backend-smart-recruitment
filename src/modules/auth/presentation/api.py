@@ -13,7 +13,11 @@ from pydantic import (
     model_validator,
 )
 
-from modules.auth.application.login import InvalidCredentialsError, LoginHandler
+from modules.auth.application.login import (
+    AccountDisabledError,
+    InvalidCredentialsError,
+    LoginHandler,
+)
 from modules.auth.application.change_password import (
     ChangePasswordHandler,
     IncorrectCurrentPasswordError,
@@ -89,9 +93,13 @@ class AuthRoute(DishkaRoute):
                 return await original(request)
             except RequestValidationError as error:
                 # Shared validation responses include inputs; never echo passwords.
+                errors = error.errors()
+                first_error = errors[0] if errors else {}
+                msg = first_error.get('msg', 'Invalid authentication input.')
+                clean_msg = msg.removeprefix('Value error, ')
                 raise HTTPException(
-                    status_code=422,
-                    detail='Invalid authentication input. Check required fields and password rules.',
+                    status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                    detail=clean_msg,
                 ) from error
 
         return handle
@@ -114,8 +122,13 @@ async def login(
     except InvalidCredentialsError as error:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail='Invalid email or password, or account unavailable.',
+            detail='Invalid email or password.',
             headers={'WWW-Authenticate': 'Bearer'},
+        ) from error
+    except AccountDisabledError as error:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail='Account has been disabled. Please contact the administrator.',
         ) from error
     except TokenConfigurationError as error:
         raise HTTPException(

@@ -98,6 +98,9 @@ class UserDTO(EntityResponseDTO):
     role: str = Field(..., description='Role of the user')
     is_active: bool = Field(..., description='Whether the user account is active')
     is_verified: bool = Field(..., description='Whether the user email is verified')
+    must_change_password: bool = Field(
+        default=False, description='Whether user is required to change password'
+    )
     avatar_url: str | None = Field(None, description='Avatar URL of the user')
     phone_number: str | None = Field(None, description='Phone number of the user')
 
@@ -112,6 +115,7 @@ class UserDTO(EntityResponseDTO):
             role=user.role.value,
             is_active=user.is_active,
             is_verified=user.is_verified,
+            must_change_password=user.must_change_password,
             avatar_url=user.avatar_url,
             phone_number=user.phone_number,
             created_at=to_api_datetime(user.created_at),

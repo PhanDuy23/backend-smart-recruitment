@@ -37,6 +37,7 @@ class UserModel(BaseModel):
     role: Mapped[Role] = mapped_column(Enum(Role), nullable=False)
     is_active: Mapped[bool] = mapped_column(nullable=False, default=True)
     is_verified: Mapped[bool] = mapped_column(nullable=False, default=False)
+    must_change_password: Mapped[bool] = mapped_column(nullable=False, default=True)
     avatar_url: Mapped[str | None] = mapped_column(String(512), nullable=True)
     phone_number: Mapped[str | None] = mapped_column(String(15), nullable=True)
     deleted_at: Mapped[datetime | None] = mapped_column(
@@ -58,6 +59,7 @@ class UserModel(BaseModel):
             role=self.role,
             is_active=self.is_active,
             is_verified=self.is_verified,
+            must_change_password=self.must_change_password,
             avatar_url=self.avatar_url,
             phone_number=self.phone_number,
             deleted_at=self.deleted_at.timestamp() if self.deleted_at else None,
@@ -77,6 +79,7 @@ class UserModel(BaseModel):
             password=password.get_secret_value(),
             is_active=entity.is_active,
             is_verified=entity.is_verified,
+            must_change_password=entity.must_change_password,
             avatar_url=entity.avatar_url,
             phone_number=entity.phone_number,
             deleted_at=(

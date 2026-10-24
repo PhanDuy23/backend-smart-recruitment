@@ -17,6 +17,7 @@ class MockUserModel(BaseModel):
     role: Role
     is_active: bool = True
     is_verified: bool = False
+    must_change_password: bool = True
     deleted_at: float | None = None
     phone_number: str | None = None
     avatar_url: str | None = None
@@ -34,6 +35,7 @@ class MockUserModel(BaseModel):
             role=self.role,
             is_active=self.is_active,
             is_verified=self.is_verified,
+            must_change_password=self.must_change_password,
             deleted_at=self.deleted_at,
             phone_number=self.phone_number,
             avatar_url=self.avatar_url,
@@ -52,6 +54,7 @@ class MockUserModel(BaseModel):
             role=entity.role,
             is_active=entity.is_active,
             is_verified=entity.is_verified,
+            must_change_password=entity.must_change_password,
             deleted_at=entity.deleted_at,
             phone_number=entity.phone_number,
             avatar_url=entity.avatar_url,

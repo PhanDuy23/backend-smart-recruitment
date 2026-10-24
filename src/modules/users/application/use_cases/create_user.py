@@ -42,6 +42,7 @@ class CreateUserHandler(CommandHandler):
             role=command.role,  # type: ignore
             phone_number=command.phone_number,
             avatar_url=command.avatar_url,
+            must_change_password=True,
         )
         self._instrumentation.before(user)
 
