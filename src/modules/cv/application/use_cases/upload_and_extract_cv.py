@@ -3,8 +3,10 @@
 from pathlib import Path
 
 from simple_result import Err, Ok, Result
+from sqlactive import DBConnection
 
 from core.logger import get_app_logger
+from modules.ai.embed.embeding_main import build_embed_input, embedding_cv
 from modules.ai.extract.application.extract_cv import ExtractCVHandler
 from modules.ai.extract.domain.exceptions import ExtractionError
 from modules.cv.application.extracted_profile_mapper import map_extracted_profile
@@ -51,6 +53,7 @@ class UploadAndExtractCvHandler:
         cv_repo: CvRepositoryABC,
         cv_file_repo: CvFileRepositoryABC,
         candidate_repo: CandidateRepositoryABC,
+        db_conn: DBConnection,
     ) -> None:
         self._upload = upload_handler
         self._extract = extract_handler
@@ -58,6 +61,7 @@ class UploadAndExtractCvHandler:
         self._cv_repo = cv_repo
         self._file_repo = cv_file_repo
         self._candidate_repo = candidate_repo
+        self._db_conn = db_conn
 
     async def handle(
         self,
@@ -106,6 +110,15 @@ class UploadAndExtractCvHandler:
                 await self._update_file(result)
             result.candidate = detail.candidate
             result.cv = detail.cv
+            step = 'embed'
+            try:
+                embed_dto = dto.model_copy(update={'id': str(detail.cv.id)})
+                await embedding_cv(build_embed_input(embed_dto), self._db_conn)
+            except Exception:
+                logger.warning(
+                    'CV embedding failed, search index may be stale',
+                    cv_id=str(result.cv.id),
+                )
             step = 'set_completed_status'
             await self._set_status(result, CvProcessingStatus.COMPLETED)
             if detail.cv.id != temporary_cv_id:

@@ -12,9 +12,13 @@ from modules.ai.embed.dto.cv_embed_input import CvEmbedInputDTO
 from modules.ai.embed.dto.education import EducationEmbedInputDTO
 from modules.ai.embed.dto.profile import ProfileEmbedInputDTO
 from modules.ai.embed.dto.project import ProjectEmbedInputDTO
+from modules.ai.embed.dto.projects import ProjectsEmbedInputDTO
 from modules.ai.embed.dto.skill import SkillEmbedInputDTO
+from modules.ai.embed.dto.skills import SkillsEmbedInputDTO
 from modules.ai.embed.dto.summary import SummaryEmbedInputDTO
 from modules.ai.embed.dto.work_experience import WorkExperienceEmbedInputDTO
+from modules.ai.embed.service.project_embed import embed_projects
+from modules.ai.embed.service.skill_embed import embed_skills
 from modules.ai.embed.service.summary_embed import embed_summary
 from modules.cv.presentation.dtos.cv_detail import CvDetailDTO
 
@@ -114,8 +118,20 @@ async def embedding_cv(input: CvEmbedInputDTO, conn: DBConnection) -> None:
                 session,
             )
 
-        # TODO: thêm embed cho skills, work_experiences, educations, projects,
-        #       certificates khi các service tương ứng được implement.
+        if input.skills:
+            await embed_skills(
+                SkillsEmbedInputDTO(cv_id=input.cv_id, skills=input.skills),
+                session,
+            )
+
+        if input.projects:
+            await embed_projects(
+                ProjectsEmbedInputDTO(cv_id=input.cv_id, projects=input.projects),
+                session,
+            )
+
+        # TODO: thêm embed cho work_experiences, educations, certificates
+        #       khi các service tương ứng được implement.
 
         await session.commit()
 

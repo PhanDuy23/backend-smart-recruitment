@@ -15,7 +15,7 @@ import io
 import uuid
 from collections.abc import Generator
 from pathlib import Path
-from unittest.mock import Mock
+from unittest.mock import MagicMock, Mock
 
 import pytest
 from dishka import AsyncContainer, Provider, Scope, make_async_container
@@ -118,6 +118,7 @@ def container(
         mock_cv_repo,
         mock_cv_file_repo,
         mock_candidate_repo,
+        MagicMock(),
     )
     provider.provide(lambda: upload_handler, provides=UploadAndExtractCvHandler)
 

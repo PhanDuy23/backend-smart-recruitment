@@ -1,5 +1,5 @@
 from pathlib import Path
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 from dishka import Provider, Scope, make_async_container
@@ -64,6 +64,7 @@ def pipeline(tmp_path, monkeypatch, mock_profile_extractor):
         cvs,
         files,
         candidates,
+        MagicMock(),
     )
     provider = Provider(scope=Scope.APP)
     provider.provide(lambda: handler, provides=UploadAndExtractCvHandler)

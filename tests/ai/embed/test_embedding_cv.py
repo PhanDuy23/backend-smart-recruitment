@@ -16,16 +16,24 @@ import pytest
 
 from modules.ai.embed.dto.cv_embed_input import CvEmbedInputDTO
 from modules.ai.embed.dto.profile import ProfileEmbedInputDTO
+from modules.ai.embed.dto.project import ProjectEmbedInputDTO
+from modules.ai.embed.dto.skill import SkillEmbedInputDTO
 from modules.ai.embed.embeding_main import embedding_cv
 
 CV_ID = uuid.uuid4()
 
 
-def _make_input(summary: str | None = None) -> CvEmbedInputDTO:
+def _make_input(
+    summary: str | None = None,
+    skills: list[SkillEmbedInputDTO] | None = None,
+    projects: list[ProjectEmbedInputDTO] | None = None,
+) -> CvEmbedInputDTO:
     return CvEmbedInputDTO(
         cv_id=CV_ID,
         summary=summary,
         profile=ProfileEmbedInputDTO(summary=summary),
+        skills=skills or [],
+        projects=projects or [],
     )
 
 
@@ -113,6 +121,63 @@ class TestEmbeddingCv:
             await embedding_cv(inp, _make_connection(session))
 
         session.commit.assert_awaited_once()
+
+    @pytest.mark.asyncio
+    async def test_calls_embed_skills_when_skills_present(self) -> None:
+        inp = _make_input(
+            skills=[SkillEmbedInputDTO(name='Python'), SkillEmbedInputDTO(name='SQL')],
+        )
+        session = _make_session()
+
+        with (
+            patch(
+                'modules.ai.embed.embeding_main.embed_summary', new_callable=AsyncMock
+            ),
+            patch(
+                'modules.ai.embed.embeding_main.embed_skills', new_callable=AsyncMock
+            ) as mock_skills,
+        ):
+            await embedding_cv(inp, _make_connection(session))
+
+        mock_skills.assert_awaited_once()
+        skills_dto = mock_skills.call_args.args[0]
+        assert skills_dto.cv_id == CV_ID
+        assert len(skills_dto.skills) == 2
+
+    @pytest.mark.asyncio
+    async def test_skips_embed_skills_when_skills_empty(self) -> None:
+        inp = _make_input(skills=[])
+        session = _make_session()
+
+        with patch(
+            'modules.ai.embed.embeding_main.embed_skills', new_callable=AsyncMock
+        ) as mock_skills:
+            await embedding_cv(inp, _make_connection(session))
+
+        mock_skills.assert_not_awaited()
+
+    @pytest.mark.asyncio
+    async def test_calls_embed_projects_when_projects_present(self) -> None:
+        inp = _make_input(
+            projects=[ProjectEmbedInputDTO(name='Shop App')],
+        )
+        session = _make_session()
+
+        with (
+            patch(
+                'modules.ai.embed.embeding_main.embed_summary', new_callable=AsyncMock
+            ),
+            patch(
+                'modules.ai.embed.embeding_main.embed_skills', new_callable=AsyncMock
+            ),
+            patch(
+                'modules.ai.embed.embeding_main.embed_projects',
+                new_callable=AsyncMock,
+            ) as mock_projects,
+        ):
+            await embedding_cv(inp, _make_connection(session))
+
+        mock_projects.assert_awaited_once()
 
     @pytest.mark.asyncio
     async def test_commit_called_even_when_no_summary(self) -> None:
