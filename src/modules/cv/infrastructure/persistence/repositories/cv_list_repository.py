@@ -1,8 +1,9 @@
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import select, exists
 from sqlalchemy.orm import selectinload
 from sqlactive import DBConnection, execute
+from modules.email_cv.models import GmailCvImport
 
 from modules.cv.application.queries.list_cvs_criteria import ListCvsCriteria
 from modules.cv.infrastructure.persistence.models.tables.candidate import CandidateModel
@@ -25,7 +26,12 @@ class SQLCvListRepository:
         self,
         criteria: ListCvsCriteria,
     ) -> tuple[list[CvModel], dict[UUID, CvLevelModel | None], int]:
-        id_query = build_cv_list_id_query(criteria)
+        id_query = build_cv_list_id_query(criteria).where(
+            ~exists().where(
+                GmailCvImport.cv_id == CvModel.id,
+                GmailCvImport.intake_status != 'ACCEPTED',
+            )
+        )
         count_result = await execute(self._session, build_count_query(id_query))
         total = int(count_result.scalar_one())
 

@@ -61,3 +61,24 @@ async def require_admin(
             detail='Administrator permission required.',
         )
     return user
+
+
+async def require_hr_manager(
+    user: Annotated[User, Depends(get_current_user)],
+) -> User:
+    if user.role != Role.HR_MANAGER:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail='HR Manager permission required.',
+        )
+    return user
+
+
+async def require_hr(
+    user: Annotated[User, Depends(get_current_user)],
+) -> User:
+    if user.role not in (Role.HR, Role.HR_MANAGER):
+        raise HTTPException(
+            status_code=403, detail='HR or HR Manager permission required.'
+        )
+    return user

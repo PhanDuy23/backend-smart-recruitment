@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import async_engine_from_config
 
 import modules.cv.infrastructure.persistence.models  # noqa: F401
 import modules.users.infrastructure.persistence.models  # noqa: F401
+import modules.jobs.models  # noqa: F401
 import modules.ai.embed.persistence.entity  # noqa: F401  -- registers CvEmbeddingModel into CvBaseModel.metadata
 
 # ── Load project settings (reads .env automatically) ──────────────────────────
@@ -29,7 +30,10 @@ _db_url = settings.database.url.get_secret_value().replace(
 )
 config.set_main_option('sqlalchemy.url', _db_url)
 
-target_metadata = [UsersBaseModel.metadata, CvBaseModel.metadata]
+from modules.email_cv.models import Base as GmailBase
+from modules.jobs.models import Base as JobsBase
+
+target_metadata = [UsersBaseModel.metadata, CvBaseModel.metadata, GmailBase.metadata, JobsBase.metadata]
 
 
 # ── Offline mode ───────────────────────────────────────────────────────────────

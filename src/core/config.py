@@ -53,6 +53,20 @@ class AuthConfig(BaseModel):
     access_token_expire_minutes: int = Field(default=60, ge=1, le=1440)
 
 
+class GmailConfig(BaseModel):
+    client_id: str = ''
+    client_secret: Secret[str] = Secret('')
+    redirect_uri: str = 'http://localhost:8000/api/v1/email-cv/oauth/callback'
+    mailbox: str = ''
+    token_encryption_key: Secret[str] = Secret('')
+
+
+class S3Config(BaseModel):
+    bucket: str = ''
+    region: str = 'ap-southeast-1'
+    prefix: str = 'cv/email'
+
+
 class LogConfig(BaseModel):
     path: str | None = None
     access_log_excluded_path_prefixes: str = 'openapi.json,docs,redoc,health,admin'
@@ -101,6 +115,8 @@ class Settings(BaseSettings):
     cors: CORSConfig = CORSConfig()
     database: DatabaseConfig = DatabaseConfig()
     auth: AuthConfig = AuthConfig()
+    gmail: GmailConfig = GmailConfig()
+    s3: S3Config = S3Config()
     log: LogConfig = LogConfig()
     rate_limit: RateLimitConfig = RateLimitConfig()
     query: QueryConfig = QueryConfig()

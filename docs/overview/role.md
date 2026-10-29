@@ -1,4 +1,4 @@
-# Vai trò trong hệ thống ATS
+﻿# Vai trò trong hệ thống ATS
 
 Hệ thống có 5 vai trò nội bộ. Đây là vai trò nghiệp vụ mục tiêu, chưa phản ánh đầy đủ các role đã triển khai trong code/database.
 
@@ -25,3 +25,7 @@ Hệ thống có 5 vai trò nội bộ. Đây là vai trò nghiệp vụ mục t
 ## Luồng phối hợp chính
 
 HM tạo yêu cầu → HR Manager kiểm tra và phân công → HR triển khai tuyển dụng → Technical Interviewer phỏng vấn, đánh giá → HM đề xuất tuyển → HR lập Offer → HR Manager duyệt trong thẩm quyền → HR gửi Offer và theo dõi tiếp nhận.
+
+> Cập nhật 28/10/2026: Phần tạo/hoàn thiện JD áp dụng [JD-FLOW-001](../jd/business.md): HM hoàn thiện chuyên môn → HR bổ sung thông tin → HR Manager duyệt → HR đăng tuyển; chưa có bước gửi lại HM xác nhận.
+
+

@@ -1,4 +1,4 @@
-# Tổng quan dự án
+﻿# Tổng quan dự án
 
 Thư mục này tập hợp tài liệu ở **cấp toàn hệ thống** của đồ án tốt nghiệp Hệ thống tuyển dụng thông minh. Tài liệu chi tiết của từng module nằm ở các thư mục cùng cấp trong `docs/`.
 
@@ -12,3 +12,9 @@ Thư mục này tập hợp tài liệu ở **cấp toàn hệ thống** của �
 Tài liệu chi tiết hiện có: [AI](../ai/business.md), [xác thực](../authen/business.md), [ứng viên](../candidate/architecture.md). Quy ước kỹ thuật dùng chung nằm trong [docs/shared](../shared/conventions.md).
 
 > Các tài liệu tổng quan mô tả định hướng và thiết kế mục tiêu. Trạng thái đã triển khai cần được đối chiếu với mã nguồn và được ghi rõ tại từng tài liệu.
+
+## Quyết định nghiệp vụ mới
+
+- [JD-FLOW-001 — Tạo và hoàn thiện JD](../jd/business.md): HM hoàn thiện chuyên môn → HR bổ sung thông tin → HR Manager duyệt → HR đăng tuyển. Dùng luồng này thay phần tạo JD cũ có bước gửi HM xác nhận lại.
+
+

@@ -85,7 +85,7 @@ class AccessLogMiddleware(BaseHTTPMiddleware):
             'request_id': correlation_id.get(),
             'method': request.method,
             'path': request.url.path,
-            'query': request.url.query,
+            'query': '[redacted]' if request.url.path == '/api/v1/email-cv/oauth/callback' else request.url.query,
             'protocol': request.scope.get('scheme', 'http'),
             'status_code': status_code,
             'duration_ms': duration_ms,
@@ -93,7 +93,7 @@ class AccessLogMiddleware(BaseHTTPMiddleware):
             'trace_id': request.headers.get('x-trace-id'),
             'client_ip': request.client.host if request.client else None,
             'user_agent': request.headers.get('user-agent'),
-            'referrer': request.headers.get('referer'),
+            'referrer': None if request.url.path == '/api/v1/email-cv/oauth/callback' else request.headers.get('referer'),
             'exception': str(exception) if exception else None,
         }
 
