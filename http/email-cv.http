@@ -1,0 +1,17 @@
+@baseUrl = http://localhost:8000/api/v1
+@accessToken = paste-hr-manager-access-token-here
+
+### Create consent URL. Open it in the same browser/client that holds the cookie.
+POST {{baseUrl}}/email-cv/oauth/start
+Authorization: Bearer {{accessToken}}
+
+### Current mailbox connection (no Google tokens are returned)
+GET {{baseUrl}}/email-cv/connection
+Authorization: Bearer {{accessToken}}
+
+# Google calls /email-cv/oauth/callback after consent.
+# Use Swagger in the browser for a complete manual OAuth test.
+
+### Sync CV attachments (HR or HR Manager)
+POST {{baseUrl}}/email-cv/sync?max_messages=10
+Authorization: Bearer {{accessToken}}

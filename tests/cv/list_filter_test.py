@@ -1,4 +1,8 @@
 import pytest
+from datetime import UTC, datetime
+from uuid import uuid4
+from modules.email_cv.models import Base as GmailBase, GmailCvImport
+from sqlalchemy import update
 from sqlactive import DBConnection
 
 import modules.cv.infrastructure.persistence.models  # noqa: F401
@@ -26,6 +30,8 @@ from modules.cv.presentation.dtos.list_cv_filter import (
 async def test_list_cvs_filter_by_skill_and_search() -> None:
     conn = DBConnection('sqlite+aiosqlite:///:memory:')
     await conn.init_db(BaseModel)
+    async with conn.async_sessionmaker() as session, session.begin():
+        await session.run_sync(lambda s: GmailBase.metadata.create_all(s.connection()))
     try:
         candidate = CandidateModel(
             full_name='Nguyen Van Test',
@@ -95,6 +101,34 @@ async def test_list_cvs_filter_by_skill_and_search() -> None:
         )
         assert adv_hit
         assert adv_hit.unwrap_value().total == 1
+        async with conn.async_sessionmaker() as session, session.begin():
+            session.add(
+                GmailCvImport(
+                    id='a' * 64,
+                    mailbox='jobs@example.invalid',
+                    message_id='test',
+                    part_id='0',
+                    sender='test@example.invalid',
+                    subject='CV',
+                    filename='cv.pdf',
+                    s3_key='test',
+                    cv_id=cv.id,
+                    cv_file_id=uuid4(),
+                    imported_at=datetime.now(UTC),
+                    intake_status='PENDING_REVIEW',
+                    routing_reason='SUBJECT_CODE',
+                    recipient_addresses='[]',
+                )
+            )
+        pending = await handler.handle(ListCvsCommand(filter=ListCvsFilterRequestDTO()))
+        assert pending.unwrap_value().total == 0
+        async with conn.async_sessionmaker() as session, session.begin():
+            await session.execute(
+                update(GmailCvImport).values(intake_status='ACCEPTED')
+            )
+        accepted = await handler.handle(
+            ListCvsCommand(filter=ListCvsFilterRequestDTO())
+        )
+        assert accepted.unwrap_value().total == 1
     finally:
         await conn.close()
-

@@ -1,0 +1,217 @@
+"""HR Manager completion of JDs submitted by Hiring Managers."""
+
+import json
+from pydantic import ValidationError
+from datetime import UTC, datetime
+from uuid import UUID
+from sqlalchemy import func, or_, select
+from modules.jobs.dtos import JdResponse, RecruitmentInfoUpdate
+from modules.jobs.models import JobDescriptionModel, JdApprovalEventModel
+from modules.jobs.service import JdError, JdService
+from modules.users.infrastructure.persistence.models.orm import UserModel
+
+VISIBLE = ('PENDING_COMPLETION', 'COMPLETED')
+
+
+class HrManagerJdService(JdService):
+    async def submitted(self, session, identity: UUID, lock=False):
+        query = select(JobDescriptionModel).where(
+            JobDescriptionModel.id == identity, JobDescriptionModel.status.in_(VISIBLE)
+        )
+        if lock:
+            query = query.with_for_update()
+        jd = (await session.execute(query)).scalar_one_or_none()
+        if jd is None:
+            raise JdError(404, 'Không tìm thấy JD đã được HM gửi.')
+        return jd
+
+    async def manager_list(
+        self, page: int, page_size: int, status: str | None, search: str
+    ):
+        conditions = [JobDescriptionModel.status.in_(VISIBLE)]
+        if status:
+            conditions.append(JobDescriptionModel.status == status)
+        if search:
+            pattern = (
+                '%'
+                + search.replace('!', '!!').replace('%', '!%').replace('_', '!_')
+                + '%'
+            )
+            conditions.append(
+                or_(
+                    JobDescriptionModel.role.ilike(pattern, escape='!'),
+                    JobDescriptionModel.description.ilike(pattern, escape='!'),
+                )
+            )
+        async with self.conn.async_sessionmaker() as session:
+            total = (
+                await session.execute(
+                    select(func.count())
+                    .select_from(JobDescriptionModel)
+                    .where(*conditions)
+                )
+            ).scalar_one()
+            items = (
+                (
+                    await session.execute(
+                        select(JobDescriptionModel)
+                        .where(*conditions)
+                        .order_by(
+                            JobDescriptionModel.updated_at.desc(),
+                            JobDescriptionModel.id,
+                        )
+                        .offset((page - 1) * page_size)
+                        .limit(page_size)
+                    )
+                )
+                .scalars()
+                .all()
+            )
+            return dict(
+                items=[JdResponse.model_validate(jd) for jd in items],
+                total=total,
+                page=page,
+                page_size=page_size,
+            )
+
+    async def manager_detail(self, identity: UUID):
+        async with self.conn.async_sessionmaker() as session:
+            return JdResponse.model_validate(await self.submitted(session, identity))
+
+    async def recruitment_update(
+        self, actor: UUID, identity: UUID, dto: RecruitmentInfoUpdate
+    ):
+        async with self.conn.async_sessionmaker() as session, session.begin():
+            jd = await self.submitted(session, identity, lock=True)
+            if jd.status != 'PENDING_COMPLETION':
+                raise JdError(
+                    409, 'JD đã hoàn thiện, không thể chỉnh sửa thông tin tuyển dụng.'
+                )
+            changes = {}
+            for key, value in dto.model_dump(mode='json', exclude_unset=True).items():
+                old = getattr(jd, key)
+                if old != value:
+                    changes[key] = {'before': old, 'after': value}
+                    setattr(jd, key, value)
+            if changes:
+                now = datetime.now(UTC)
+                jd.updated_at = now
+                session.add(
+                    JdApprovalEventModel(
+                        jd_id=identity,
+                        actor_id=actor,
+                        action='RECRUITMENT_INFO_UPDATED',
+                        reason=json.dumps({'changes': changes}, ensure_ascii=False),
+                        created_at=now,
+                    )
+                )
+                await session.flush()
+                await session.refresh(jd)
+            return JdResponse.model_validate(jd)
+
+    async def complete(self, actor: UUID, identity: UUID):
+        async with self.conn.async_sessionmaker() as session, session.begin():
+            jd = await self.submitted(session, identity, lock=True)
+            if jd.status == 'COMPLETED':
+                return JdResponse.model_validate(jd)
+            required = {
+                'role': 'vị trí',
+                'level': 'cấp bậc',
+                'description': 'mô tả công việc',
+                'required_experience': 'yêu cầu kinh nghiệm',
+                'benefits': 'quyền lợi',
+                'employment_type': 'loại hình công việc',
+                'work_mode': 'hình thức làm việc',
+                'contact_email': 'email liên hệ',
+                'application_instructions': 'hướng dẫn ứng tuyển',
+            }
+            missing = [
+                label
+                for key, label in required.items()
+                if not (getattr(jd, key) or '').strip()
+            ]
+            if not jd.skills or any(
+                not isinstance(skill, str) or not skill.strip() for skill in jd.skills
+            ):
+                missing.append('kỹ năng')
+            if (
+                jd.work_mode in ('ONSITE', 'HYBRID')
+                and not (jd.work_location or '').strip()
+            ):
+                missing.append('địa điểm làm việc')
+            if missing:
+                raise JdError(
+                    422, 'Chưa đủ thông tin để hoàn thiện: ' + ', '.join(missing) + '.'
+                )
+            # Validate legacy/contact values too, not only requests through PATCH.
+            try:
+                RecruitmentInfoUpdate(
+                    **{
+                        key: getattr(jd, key)
+                        for key in RecruitmentInfoUpdate.model_fields
+                    }
+                )
+            except ValidationError:
+                raise JdError(
+                    422,
+                    'Thông tin tuyển dụng không hợp lệ. Kiểm tra email, điện thoại và hình thức làm việc.',
+                ) from None
+            now = datetime.now(UTC)
+            jd.status = 'COMPLETED'
+            jd.updated_at = now
+            session.add(
+                JdApprovalEventModel(
+                    jd_id=identity,
+                    actor_id=actor,
+                    action='COMPLETED',
+                    reason='HR Manager xác nhận hoàn thiện nội dung JD.',
+                    created_at=now,
+                )
+            )
+            await session.flush()
+            await session.refresh(jd)
+            return JdResponse.model_validate(jd)
+
+    async def history(self, identity: UUID, page: int, page_size: int):
+        async with self.conn.async_sessionmaker() as session:
+            await self.submitted(session, identity)
+            total = (
+                await session.execute(
+                    select(func.count())
+                    .select_from(JdApprovalEventModel)
+                    .where(JdApprovalEventModel.jd_id == identity)
+                )
+            ).scalar_one()
+            events = (
+                await session.execute(
+                    select(JdApprovalEventModel, UserModel.fullname)
+                    .join(UserModel, UserModel.id == JdApprovalEventModel.actor_id)
+                    .where(JdApprovalEventModel.jd_id == identity)
+                    .order_by(
+                        JdApprovalEventModel.created_at.desc(), JdApprovalEventModel.id
+                    )
+                    .offset((page - 1) * page_size)
+                    .limit(page_size)
+                )
+            ).all()
+            items = []
+            for event, name in events:
+                changes = None
+                if event.action == 'RECRUITMENT_INFO_UPDATED' and event.reason:
+                    try:
+                        changes = json.loads(event.reason).get('changes')
+                    except (ValueError, AttributeError):
+                        pass
+                items.append(
+                    dict(
+                        id=event.id,
+                        jd_id=event.jd_id,
+                        actor_id=event.actor_id,
+                        actor_name=name,
+                        action=event.action,
+                        reason=event.reason,
+                        changes=changes,
+                        created_at=event.created_at,
+                    )
+                )
+            return dict(items=items, total=total, page=page, page_size=page_size)

@@ -1,0 +1,32 @@
+from dishka import Provider, Scope
+from sqlactive import DBConnection
+
+from core.config import settings
+from modules.email_cv.google_client import GoogleGmailClient
+from modules.email_cv.service import GmailOAuthService
+from modules.email_cv.storage import S3CvStorage
+from modules.email_cv.sync import GmailCvSyncService
+
+
+def get_gmail_service(conn: DBConnection) -> GmailOAuthService:
+    return GmailOAuthService(conn, settings.gmail, GoogleGmailClient())
+
+
+provider = Provider(scope=Scope.APP)
+provider.provide(get_gmail_service)
+
+
+def get_sync_service(oauth: GmailOAuthService) -> GmailCvSyncService:
+    return GmailCvSyncService(oauth, S3CvStorage(settings.s3))
+
+
+provider.provide(get_sync_service)
+
+from modules.email_cv.intake import GmailIntakeService
+
+
+def get_intake_service(conn: DBConnection) -> GmailIntakeService:
+    return GmailIntakeService(conn, S3CvStorage(settings.s3))
+
+
+provider.provide(get_intake_service)

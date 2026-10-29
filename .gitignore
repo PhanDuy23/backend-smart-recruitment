@@ -61,3 +61,4 @@ Thumbs.db
 *~
 .*.sw?
 .cache
+.uv-cache/

@@ -1,4 +1,4 @@
-# Tổng quan đồ án: Smart Recruitment — Hệ thống quản lý tuyển dụng tích hợp AI
+﻿# Tổng quan đồ án: Smart Recruitment — Hệ thống quản lý tuyển dụng tích hợp AI
 
 ## 1. Bài toán, mục tiêu và phạm vi
 
@@ -337,3 +337,7 @@ Tại thời điểm cập nhật, mã nguồn và lần đối chiếu database
 Các tài liệu [thiết kế cơ sở dữ liệu](database-design.md), [nghiệp vụ](business.md), [AI](../ai/business.md), [xác thực](../authen/business.md) cần rà soát theo phạm vi mới. Nội dung cũ về Qdrant, tiến độ và trạng thái triển khai không coi là hiện hành nếu chưa đối chiếu lại.
 
 Bản cập nhật chỉ thay đổi tài liệu tổng quan, không thay đổi schema, migration, API hoặc cấu hình hệ thống.
+
+> Cập nhật 28/10/2026: Phần tạo/hoàn thiện JD áp dụng [JD-FLOW-001](../jd/business.md): HM hoàn thiện chuyên môn → HR bổ sung thông tin → HR Manager duyệt → HR đăng tuyển; chưa có bước gửi lại HM xác nhận.
+
+

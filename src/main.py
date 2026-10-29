@@ -1,9 +1,13 @@
-import uvicorn
+﻿import uvicorn
 
 import modules.cv.infrastructure.persistence.models
+import modules.jobs.models  # noqa: F401
 
 # Đăng ký DB models của từng module để init_db() tạo bảng khi khởi động
 import modules.users.infrastructure.persistence.models  # noqa: F401
+from modules.jobs.di import provider as jobs_provider
+from modules.jobs.api import router as jobs_router
+from modules.jobs.hr_manager_api import router as hr_manager_jobs_router
 from core.app import create_default_app
 from core.config import settings
 from modules.ai.extract.di import provider as extract_provider
@@ -13,15 +17,22 @@ from modules.cv.di import cv_file_provider
 from modules.cv.presentation.api import cv_list_router, cv_upload_router
 from modules.users.di import provider as users_provider
 from modules.users.presentation.api import router as users_router
+from modules.email_cv.di import provider as gmail_provider
+from modules.email_cv.api import router as gmail_router
 
 app = create_default_app(
     providers=[
+        jobs_provider,
+        gmail_provider,
         auth_provider,
         extract_provider,
         users_provider,
         cv_file_provider,
     ],
     routers=[
+        jobs_router,
+        hr_manager_jobs_router,
+        gmail_router,
         auth_router,
         users_router,
         cv_upload_router,
@@ -38,3 +49,5 @@ if __name__ == '__main__':
         reload=settings.server.is_dev,
         forwarded_allow_ips='*' if settings.server.behind_proxy else None,
     )
+
+
