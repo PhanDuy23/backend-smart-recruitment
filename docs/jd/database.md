@@ -22,6 +22,8 @@ Model: `src/modules/jobs/models.py`. Migration: `bc43ea02f783_jobs_and_recruitme
 
 ## recruitment_sessions
 
+> Xem đặc tả chi tiết các endpoint tại: [API Phiên tuyển dụng](../recruitment-sessions/api.md).
+
 | Cột | PostgreSQL | Cho phép NULL | Ý nghĩa |
 | --- | --- | --- | --- |
 | id | UUID | Không | Khóa chính, tự sinh |

@@ -1,4 +1,4 @@
-﻿# Chức năng tạo và hoàn thiện JD
+# Chức năng tạo và hoàn thiện JD
 
 - [Nghiệp vụ JD-FLOW-001](business.md): luồng hiện hành HM → HR Manager bổ sung; 6 API phía HM đã triển khai.
 - [Cấu trúc database](database.md): các bảng JD, phiên tuyển dụng và lịch sử phê duyệt.
@@ -9,3 +9,4 @@
 
 
 - [API HR Manager](hr-manager-api.md): 5 endpoint nhận, bổ sung, hoàn thiện và xem lịch sử JD đã triển khai ở BE; FE chưa tích hợp.
+- [API Phiên tuyển dụng](../recruitment-sessions/api.md): Đặc tả API quản lý đợt/phiên tuyển dụng (`recruitment_sessions`).

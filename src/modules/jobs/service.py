@@ -79,7 +79,7 @@ class JdService:
         query = select(JobDescriptionModel).where(
             JobDescriptionModel.id == identity, JobDescriptionModel.created_by == actor
         )
-        if lock:
+        if lock and session.bind.dialect.name != "sqlite":
             query = query.with_for_update()
         jd = (await session.execute(query)).scalar_one_or_none()
         if jd is None:
@@ -93,10 +93,10 @@ class JdService:
     async def update(self, actor: UUID, identity: UUID, dto: UpdateJd) -> JdResponse:
         async with self.conn.async_sessionmaker() as session, session.begin():
             jd = await self.owned(session, actor, identity, lock=True)
-            if jd.status != 'DRAFT':
+            if jd.status not in ('DRAFT', 'REQUESTED_CHANGES'):
                 raise JdError(
                     409,
-                    'Chỉ được sửa JD đang nháp. JD đã gửi HR Manager bị khóa chỉnh sửa.',
+                    'Chỉ được sửa JD đang nháp hoặc có yêu cầu chỉnh sửa. JD đã gửi HR Manager bị khóa chỉnh sửa.',
                 )
             for key, value in dto.model_dump(exclude_unset=True).items():
                 setattr(jd, key, value)
@@ -110,8 +110,8 @@ class JdService:
             jd = await self.owned(session, actor, identity, lock=True)
             if jd.status == 'PENDING_COMPLETION':
                 return JdResponse.model_validate(jd)
-            if jd.status != 'DRAFT':
-                raise JdError(409, 'Chỉ được gửi JD đang nháp.')
+            if jd.status not in ('DRAFT', 'REQUESTED_CHANGES'):
+                raise JdError(409, 'Chỉ được gửi JD đang nháp hoặc có yêu cầu chỉnh sửa.')
             if (
                 not all(
                     str(getattr(jd, field)).strip()

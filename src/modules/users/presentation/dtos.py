@@ -17,13 +17,13 @@ class CreateUserRequestDTO(RequestDTO):
     model_config = ConfigDict(populate_by_name=True, extra='forbid')
 
     username: str = Field(
-        min_length=5,
+        min_length=3,
         max_length=15,
         pattern=r'^[A-Za-z0-9_.-]+$',
         description='Unique username; initial password is username + 123456',
     )
     fullname: str = Field(
-        min_length=5, max_length=50, description='Full name of the user'
+        min_length=2, max_length=50, description='Full name of the user'
     )
     email: EmailStr = Field(..., description='Email address of the user')
     gender: Gender = Field(..., description='Gender of the user')
@@ -51,9 +51,9 @@ class PartialUpdateUserRequestDTO(RequestDTO):
     model_config = ConfigDict(extra='forbid')
 
     username: str | None = Field(
-        None, min_length=5, max_length=15, pattern=r'^[A-Za-z0-9_.-]+$'
+        None, min_length=3, max_length=15, pattern=r'^[A-Za-z0-9_.-]+$'
     )
-    fullname: str | None = Field(None, min_length=5, max_length=50)
+    fullname: str | None = Field(None, min_length=2, max_length=50)
     email: EmailStr | None = None
     gender: Gender | None = None
     role: Role | None = None

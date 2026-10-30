@@ -1,4 +1,4 @@
-﻿import uvicorn
+import uvicorn
 
 import modules.cv.infrastructure.persistence.models
 import modules.jobs.models  # noqa: F401
@@ -8,6 +8,7 @@ import modules.users.infrastructure.persistence.models  # noqa: F401
 from modules.jobs.di import provider as jobs_provider
 from modules.jobs.api import router as jobs_router
 from modules.jobs.hr_manager_api import router as hr_manager_jobs_router
+from modules.jobs.sessions_api import router as sessions_router
 from core.app import create_default_app
 from core.config import settings
 from modules.ai.extract.di import provider as extract_provider
@@ -32,6 +33,7 @@ app = create_default_app(
     routers=[
         jobs_router,
         hr_manager_jobs_router,
+        sessions_router,
         gmail_router,
         auth_router,
         users_router,
@@ -49,5 +51,3 @@ if __name__ == '__main__':
         reload=settings.server.is_dev,
         forwarded_allow_ips='*' if settings.server.behind_proxy else None,
     )
-
-

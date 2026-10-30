@@ -7,8 +7,8 @@ from shared.domain.bases.entity import Entity
 
 
 class User(Entity):
-    username: str = Field(min_length=5, max_length=15)
-    fullname: str = Field(min_length=5, max_length=50)
+    username: str = Field(min_length=3, max_length=15)
+    fullname: str = Field(min_length=2, max_length=50)
     email: EmailStr
     gender: Gender
     role: Role

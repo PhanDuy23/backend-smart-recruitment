@@ -168,7 +168,7 @@ class GmailIntakeService:
                     )
                     .where(
                         RecruitmentSessionModel.status == 'OPEN',
-                        JobDescriptionModel.status == 'APPROVED',
+                        JobDescriptionModel.status.in_(('APPROVED', 'COMPLETED')),
                         or_(
                             RecruitmentSessionModel.application_deadline.is_(None),
                             RecruitmentSessionModel.application_deadline
@@ -233,7 +233,7 @@ class GmailIntakeService:
                 if (
                     row is None
                     or row[0].status != 'OPEN'
-                    or row[1] != 'APPROVED'
+                    or row[1] not in ('APPROVED', 'COMPLETED')
                     or (deadline and deadline <= datetime.now(UTC))
                 ):
                     raise GmailOAuthError(

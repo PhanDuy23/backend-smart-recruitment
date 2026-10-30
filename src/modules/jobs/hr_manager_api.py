@@ -6,7 +6,13 @@ from fastapi import APIRouter, Depends, Query
 from modules.auth.presentation.dependencies import require_hr_manager
 from modules.users.domain.entities import User
 from modules.jobs.api import run
-from modules.jobs.dtos import JdResponse, RecruitmentInfoUpdate
+from modules.jobs.dtos import (
+    ApproveJdRequest,
+    JdResponse,
+    RecruitmentInfoUpdate,
+    RejectJdRequest,
+    RequestChangesJdRequest,
+)
 from modules.jobs.hr_manager_service import HrManagerJdService
 from shared.presentation.responses import DataResponse, data_response
 
@@ -21,7 +27,7 @@ async def list_jds(
     service: FromDishka[HrManagerJdService],
     page: Annotated[int, Query(ge=1)] = 1,
     page_size: Annotated[int, Query(ge=1, le=100)] = 20,
-    status: Literal['PENDING_COMPLETION', 'COMPLETED'] | None = None,
+    status: Literal['PENDING_COMPLETION', 'COMPLETED', 'APPROVED', 'REJECTED', 'REQUESTED_CHANGES'] | None = None,
     search: Annotated[str, Query(max_length=200)] = '',
 ) -> dict:
     return {
@@ -58,6 +64,37 @@ async def complete(
     service: FromDishka[HrManagerJdService],
 ) -> DataResponse[JdResponse]:
     return data_response(await run(service.complete(actor.id, identity)))
+
+@router.post('/{identity}/approve')
+async def approve(
+    identity: UUID,
+    actor: Annotated[User, Depends(require_hr_manager)],
+    service: FromDishka[HrManagerJdService],
+    dto: ApproveJdRequest | None = None,
+) -> DataResponse[JdResponse]:
+    reason = dto.reason if dto else None
+    return data_response(await run(service.approve(actor.id, identity, reason)))
+
+
+@router.post('/{identity}/reject')
+async def reject(
+    identity: UUID,
+    dto: RejectJdRequest,
+    actor: Annotated[User, Depends(require_hr_manager)],
+    service: FromDishka[HrManagerJdService],
+) -> DataResponse[JdResponse]:
+    return data_response(await run(service.reject(actor.id, identity, dto.reason)))
+
+
+@router.post('/{identity}/request-changes')
+async def request_changes(
+    identity: UUID,
+    dto: RequestChangesJdRequest,
+    actor: Annotated[User, Depends(require_hr_manager)],
+    service: FromDishka[HrManagerJdService],
+) -> DataResponse[JdResponse]:
+    return data_response(await run(service.request_changes(actor.id, identity, dto.reason)))
+
 
 
 @router.get('/{identity}/history')

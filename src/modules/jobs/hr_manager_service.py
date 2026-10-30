@@ -10,7 +10,7 @@ from modules.jobs.models import JobDescriptionModel, JdApprovalEventModel
 from modules.jobs.service import JdError, JdService
 from modules.users.infrastructure.persistence.models.orm import UserModel
 
-VISIBLE = ('PENDING_COMPLETION', 'COMPLETED')
+VISIBLE = ('PENDING_COMPLETION', 'COMPLETED', 'APPROVED', 'REJECTED', 'REQUESTED_CHANGES')
 
 
 class HrManagerJdService(JdService):
@@ -18,7 +18,7 @@ class HrManagerJdService(JdService):
         query = select(JobDescriptionModel).where(
             JobDescriptionModel.id == identity, JobDescriptionModel.status.in_(VISIBLE)
         )
-        if lock:
+        if lock and session.bind.dialect.name != "sqlite":
             query = query.with_for_update()
         jd = (await session.execute(query)).scalar_one_or_none()
         if jd is None:
@@ -30,7 +30,12 @@ class HrManagerJdService(JdService):
     ):
         conditions = [JobDescriptionModel.status.in_(VISIBLE)]
         if status:
-            conditions.append(JobDescriptionModel.status == status)
+            if status == 'COMPLETED':
+                conditions.append(
+                    JobDescriptionModel.status.in_(('COMPLETED', 'APPROVED'))
+                )
+            else:
+                conditions.append(JobDescriptionModel.status == status)
         if search:
             pattern = (
                 '%'
@@ -165,6 +170,87 @@ class HrManagerJdService(JdService):
                     actor_id=actor,
                     action='COMPLETED',
                     reason='HR Manager xác nhận hoàn thiện nội dung JD.',
+                    created_at=now,
+                )
+            )
+            await session.flush()
+            await session.refresh(jd)
+            return JdResponse.model_validate(jd)
+
+
+    async def approve(self, actor: UUID, identity: UUID, reason: str | None = None) -> JdResponse:
+        async with self.conn.async_sessionmaker() as session, session.begin():
+            jd = await self.submitted(session, identity, lock=True)
+            if jd.status == 'APPROVED':
+                return JdResponse.model_validate(jd)
+            if jd.status != 'COMPLETED':
+                raise JdError(
+                    409,
+                    f'Chỉ được phê duyệt JD đã hoàn thiện (COMPLETED). Trạng thái hiện tại: {jd.status}.',
+                )
+            now = datetime.now(UTC)
+            jd.status = 'APPROVED'
+            jd.updated_at = now
+            session.add(
+                JdApprovalEventModel(
+                    jd_id=identity,
+                    actor_id=actor,
+                    action='APPROVED',
+                    reason=reason or 'HR Manager phê duyệt JD.',
+                    created_at=now,
+                )
+            )
+            await session.flush()
+            await session.refresh(jd)
+            return JdResponse.model_validate(jd)
+
+    async def reject(self, actor: UUID, identity: UUID, reason: str) -> JdResponse:
+        async with self.conn.async_sessionmaker() as session, session.begin():
+            jd = await self.submitted(session, identity, lock=True)
+            if jd.status not in ('PENDING_COMPLETION', 'COMPLETED'):
+                raise JdError(
+                    409,
+                    f'Chỉ được từ chối JD đang chờ bổ sung hoặc đã hoàn thiện. Trạng thái hiện tại: {jd.status}.',
+                )
+            clean_reason = reason.strip()
+            if not clean_reason:
+                raise JdError(422, 'Lý do từ chối không được để trống.')
+            now = datetime.now(UTC)
+            jd.status = 'REJECTED'
+            jd.updated_at = now
+            session.add(
+                JdApprovalEventModel(
+                    jd_id=identity,
+                    actor_id=actor,
+                    action='REJECTED',
+                    reason=clean_reason,
+                    created_at=now,
+                )
+            )
+            await session.flush()
+            await session.refresh(jd)
+            return JdResponse.model_validate(jd)
+
+    async def request_changes(self, actor: UUID, identity: UUID, reason: str) -> JdResponse:
+        async with self.conn.async_sessionmaker() as session, session.begin():
+            jd = await self.submitted(session, identity, lock=True)
+            if jd.status not in ('PENDING_COMPLETION', 'COMPLETED'):
+                raise JdError(
+                    409,
+                    f'Chỉ được yêu cầu chỉnh sửa JD đang chờ bổ sung hoặc đã hoàn thiện. Trạng thái hiện tại: {jd.status}.',
+                )
+            clean_reason = reason.strip()
+            if not clean_reason:
+                raise JdError(422, 'Nội dung yêu cầu chỉnh sửa không được để trống.')
+            now = datetime.now(UTC)
+            jd.status = 'REQUESTED_CHANGES'
+            jd.updated_at = now
+            session.add(
+                JdApprovalEventModel(
+                    jd_id=identity,
+                    actor_id=actor,
+                    action='REQUESTED_CHANGES',
+                    reason=clean_reason,
                     created_at=now,
                 )
             )

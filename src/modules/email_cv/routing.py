@@ -95,7 +95,7 @@ async def resolve_route(session: AsyncSession, hint: RoutingHint) -> IntakeRoute
         deadline = deadline.replace(tzinfo=UTC)
     if (
         recruitment.status != 'OPEN'
-        or jd_status != 'APPROVED'
+        or jd_status not in ('APPROVED', 'COMPLETED')
         or (deadline and deadline <= datetime.now(UTC))
     ):
         return IntakeRoute(None, None, 'UNCLASSIFIED', 'SESSION_NOT_ACCEPTING')
