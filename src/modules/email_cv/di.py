@@ -22,6 +22,10 @@ def get_sync_service(oauth: GmailOAuthService) -> GmailCvSyncService:
 
 provider.provide(get_sync_service)
 
+from modules.email_cv.auto_sync import GmailAutoSyncService
+
+provider.provide(GmailAutoSyncService)
+
 from modules.email_cv.intake import GmailIntakeService
 
 

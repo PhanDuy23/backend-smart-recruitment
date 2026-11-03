@@ -11,7 +11,7 @@ from sqlalchemy import delete, update
 
 from core.config import GmailConfig
 from modules.email_cv.google_client import SCOPE, GmailOAuthError, GoogleGmailClient
-from modules.email_cv.models import GmailConnection, OAuthState
+from modules.email_cv.models import GmailConnection, GmailSyncState, OAuthState
 from modules.users.domain.enums import Role
 from modules.users.infrastructure.persistence.models.orm import UserModel
 
@@ -211,6 +211,15 @@ class GmailOAuthService:
             stmt = insert(GmailConnection).values(**values)
             await session.execute(
                 stmt.on_conflict_do_update(index_elements=['id'], set_=values)
+            )
+            await session.execute(
+                update(GmailSyncState)
+                .where(GmailSyncState.id == 'recruitment')
+                .values(
+                    next_poll_at=None,
+                    consecutive_failures=0,
+                    last_error=None,
+                )
             )
         return mailbox
 

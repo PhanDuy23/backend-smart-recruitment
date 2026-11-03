@@ -1,4 +1,4 @@
-"""HR Manager intake queue. Assignment-based HR access will be added separately."""
+"""HR Manager routing exceptions and read-only intake history."""
 
 import json
 from datetime import UTC, datetime
@@ -12,6 +12,7 @@ from modules.email_cv.models import GmailCvImport, GmailIntakeEvent
 from modules.email_cv.storage import S3CvStorage
 from modules.jobs.models import JobDescriptionModel, RecruitmentSessionModel
 from modules.users.infrastructure.persistence.models.orm import UserModel
+from modules.users.domain.enums import Role
 
 FINAL = {'ACCEPTED', 'INVALID'}
 
@@ -39,8 +40,22 @@ class GmailIntakeService:
     def __init__(self, conn: DBConnection, storage: S3CvStorage):
         self.conn, self.storage = conn, storage
 
-    async def listing(self, page: int, page_size: int, status: str | None, search: str):
-        conditions = []
+    async def listing(
+        self,
+        page: int,
+        page_size: int,
+        status: str | None,
+        search: str,
+        view: str = 'needs_attention',
+    ):
+        groups = {
+            'needs_attention': ('UNCLASSIFIED', 'UNASSIGNED'),
+            'routed': ('PENDING_REVIEW', 'ACCEPTED'),
+            'discarded': ('INVALID',),
+        }
+        if view not in groups:
+            raise GmailOAuthError('Nhóm tiếp nhận không hợp lệ.', 422)
+        conditions = [GmailCvImport.intake_status.in_(groups[view])]
         if status:
             conditions.append(GmailCvImport.intake_status == status)
         if search:
@@ -161,13 +176,21 @@ class GmailIntakeService:
                         RecruitmentSessionModel.id,
                         JobDescriptionModel.role,
                         RecruitmentSessionModel.intake_code,
+                        UserModel.email.label('hr_email'),
                     )
                     .join(
                         JobDescriptionModel,
                         JobDescriptionModel.id == RecruitmentSessionModel.jd_id,
                     )
+                    .join(
+                        UserModel,
+                        UserModel.id == RecruitmentSessionModel.assigned_hr_id,
+                    )
                     .where(
                         RecruitmentSessionModel.status == 'OPEN',
+                        UserModel.role == Role.HR,
+                        UserModel.is_active.is_(True),
+                        UserModel.deleted_at.is_(None),
                         JobDescriptionModel.status.in_(('APPROVED', 'COMPLETED')),
                         or_(
                             RecruitmentSessionModel.application_deadline.is_(None),
@@ -179,7 +202,12 @@ class GmailIntakeService:
                 )
             ).all()
             return [
-                dict(id=str(r.id), position=r.role, intake_code=r.intake_code)
+                dict(
+                    id=str(r.id),
+                    position=r.role,
+                    intake_code=r.intake_code,
+                    hr_email=r.hr_email,
+                )
                 for r in rows
             ]
 
@@ -201,17 +229,27 @@ class GmailIntakeService:
             ).scalar_one_or_none()
             if item is None:
                 raise GmailOAuthError('Không tìm thấy CV tiếp nhận.', 404)
-            target = {'accept': 'ACCEPTED', 'reject': 'INVALID'}.get(action)
+            target = {'reject': 'INVALID'}.get(action)
             if item.intake_status in FINAL:
                 if target == item.intake_status:
                     return  # Repeated clicks do not duplicate decisions/history.
                 raise GmailOAuthError(
                     'CV đã được xử lý; không thể đổi phiên hoặc quyết định.', 409
                 )
-            if action == 'assign' or action == 'accept':
-                chosen = (
-                    session_id if action == 'assign' else item.recruitment_session_id
+            if action not in ('assign', 'reject'):
+                raise GmailOAuthError(
+                    'Tiếp nhận hoặc từ chối nội dung CV được thực hiện bởi HR trong phiên tuyển dụng.',
+                    409,
                 )
+            if item.intake_status not in ('UNCLASSIFIED', 'UNASSIGNED'):
+                raise GmailOAuthError(
+                    'CV đã chuyển vào phiên. HR phụ trách xử lý hồ sơ tại phiên tuyển dụng.',
+                    409,
+                )
+            if action == 'reject' and not reason.strip():
+                raise GmailOAuthError('Nhập lý do loại file.', 422)
+            if action == 'assign':
+                chosen = session_id
                 row = (
                     (
                         await session.execute(
@@ -241,6 +279,21 @@ class GmailIntakeService:
                         409,
                     )
                 if action == 'assign':
+                    hr = (
+                        await session.get(UserModel, row[0].assigned_hr_id)
+                        if row[0].assigned_hr_id
+                        else None
+                    )
+                    if (
+                        not hr
+                        or hr.role != Role.HR
+                        or not hr.is_active
+                        or hr.deleted_at
+                    ):
+                        raise GmailOAuthError(
+                            'Phiên chưa có HR phụ trách hợp lệ. Phân công HR trước khi chuyển CV.',
+                            409,
+                        )
                     item.recruitment_session_id = chosen
                     item.routing_reason = 'MANUAL_ASSIGNMENT'
                     item.intake_status = 'PENDING_REVIEW'

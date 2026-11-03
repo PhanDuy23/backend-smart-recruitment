@@ -286,3 +286,8 @@ Dựa trên cấu trúc bảng cơ sở dữ liệu thực tế:
 - Khóa bản ghi phiên trong transaction.
 - Kiểm tra ràng buộc tham chiếu: Nếu phiên đã có dữ liệu tham chiếu trong `gmail_cv_imports` (hàng chờ CV tiếp nhận từ Gmail), `gmail_intake_events` hoặc các bảng ứng viên / hồ sơ ứng tuyển, hệ thống từ chối xóa và trả về `409 Conflict`.
 - Nếu hoàn toàn chưa có dữ liệu tham chiếu, tiến hành xóa vật lý bản ghi.
+
+
+## Cập nhật email và PDF theo phiên — 03/11/2026
+
+POST tạo phiên không gửi mã thủ công; BE tự sinh mã và trả thêm `application_email` trong các phản hồi phiên. PATCH không đổi mã/email. GET `/{id}/jd/pdf` xuất JD đăng tuyển cho phiên còn nhận hồ sơ, áp dụng quyền xem phiên hiện có. Xem [đặc tả chi tiết](application-email.md).

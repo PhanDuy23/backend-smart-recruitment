@@ -79,3 +79,8 @@ Nguồn chính thức để đọc lại:
 - [Gmail API — Usage limits](https://developers.google.com/workspace/gmail/api/reference/quota): hạn mức theo phút, ngưỡng theo ngày và quota từng phương thức.
 - [Google Workspace standardized model for agent tools and APIs](https://developers.google.com/workspace/tools-safety): thay đổi quota, kế hoạch billing và thời gian thông báo.
 - [Gmail API — Resolve errors](https://developers.google.com/workspace/gmail/api/guides/handle-errors): xử lý lỗi hạn mức và thử lại.
+
+
+## Bổ sung tự động nhận CV
+
+Hệ thống tự lấy thay đổi Gmail khi BE chạy, không cần bấm nhận CV. Lần đầu đồng bộ bù Inbox rồi chuyển sang history.list. Không tự extract/duyệt. Chi tiết tại [auto-sync.md](auto-sync.md).

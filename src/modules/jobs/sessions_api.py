@@ -16,6 +16,9 @@ from modules.jobs.sessions_service import RecruitmentSessionService
 from modules.users.domain.entities import User
 from modules.users.domain.enums import Role
 from shared.presentation.responses import DataResponse, data_response
+from fastapi.responses import Response
+from modules.email_cv.intake import GmailIntakeService
+from modules.email_cv.google_client import GmailOAuthError
 
 
 async def require_session_viewer(
@@ -106,6 +109,58 @@ async def list_session_cvs(
     }
 
 
+@router.get('/{identity}/jd/pdf')
+async def export_session_pdf(
+    identity: UUID,
+    actor: Annotated[User, Depends(require_session_viewer)],
+    service: FromDishka[RecruitmentSessionService],
+) -> Response:
+    from modules.jobs.pdf import export_session_jd
+
+    jd, detail = await run(service.publication(actor, identity))
+    content = await run(
+        export_session_jd(
+            jd,
+            detail.application_email,
+            detail.application_deadline,
+            detail.intake_code,
+        )
+    )
+    return Response(
+        content,
+        media_type='application/pdf',
+        headers={
+            'Cache-Control': 'no-store',
+            'Content-Disposition': f'inline; filename="JD-{detail.intake_code}.pdf"',
+        },
+    )
+
+
+@router.get('/{identity}/cvs/{import_id}/file')
+async def get_session_cv_file(
+    identity: UUID,
+    import_id: str,
+    actor: Annotated[User, Depends(require_session_viewer)],
+    service: FromDishka[RecruitmentSessionService],
+    intake: FromDishka[GmailIntakeService],
+) -> Response:
+    await run(service.detail(actor, identity))
+    try:
+        item = await intake.detail(import_id)
+        if item['recruitment_session_id'] != str(identity):
+            raise HTTPException(404, 'Không tìm thấy CV trong phiên này.')
+        content, filename = await intake.file(import_id)
+    except GmailOAuthError as error:
+        raise HTTPException(error.status, str(error)) from error
+    return Response(
+        content=content,
+        media_type='application/pdf'
+        if filename.lower().endswith('.pdf')
+        else 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        headers={'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff'},
+    )
+
+
 @router.post('/{identity}/cvs/{import_id}/decision')
 async def decide_session_cv(
     identity: UUID,
@@ -167,4 +222,3 @@ async def delete_session(
         'success': True,
         'message': 'Đã xóa phiên tuyển dụng thành công.',
     }
-

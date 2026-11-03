@@ -1,24 +1,89 @@
 """HR Manager completion of JDs submitted by Hiring Managers."""
 
 import json
-from pydantic import ValidationError
 from datetime import UTC, datetime
 from uuid import UUID
-from sqlalchemy import func, or_, select
+
+from pydantic import ValidationError
+from sqlalchemy import case, func, or_, select
+
 from modules.jobs.dtos import JdResponse, RecruitmentInfoUpdate
-from modules.jobs.models import JobDescriptionModel, JdApprovalEventModel
+from modules.jobs.models import (
+    JdApprovalEventModel,
+    JobDescriptionModel,
+    RecruitmentSessionModel,
+)
 from modules.jobs.service import JdError, JdService
 from modules.users.infrastructure.persistence.models.orm import UserModel
 
-VISIBLE = ('PENDING_COMPLETION', 'COMPLETED', 'APPROVED', 'REJECTED', 'REQUESTED_CHANGES')
+VISIBLE = (
+    'PENDING_COMPLETION',
+    'COMPLETED',
+    'APPROVED',
+    'REJECTED',
+    'REQUESTED_CHANGES',
+)
 
 
 class HrManagerJdService(JdService):
+    async def session_summaries(self, jd_ids: list[UUID]) -> list[dict[str, object]]:
+        if not jd_ids:
+            return []
+        # One query for the visible JD page, independent of session history size.
+        model = RecruitmentSessionModel
+        ranked = (
+            select(
+                model.jd_id,
+                model.id,
+                model.status,
+                model.intake_code,
+                model.assigned_hr_id,
+                model.application_deadline,
+                UserModel.fullname.label('assigned_hr_name'),
+                UserModel.email.label('assigned_hr_email'),
+                func.count().over(partition_by=model.jd_id).label('total'),
+                func.row_number()
+                .over(
+                    partition_by=model.jd_id,
+                    order_by=(
+                        case((model.status == 'OPEN', 0), else_=1),
+                        model.created_at.desc(),
+                        model.id.desc(),
+                    ),
+                )
+                .label('rank'),
+            )
+            .outerjoin(UserModel, UserModel.id == model.assigned_hr_id)
+            .where(model.jd_id.in_(jd_ids))
+            .subquery()
+        )
+        async with self.conn.async_sessionmaker() as session:
+            rows = (
+                (await session.execute(select(ranked).where(ranked.c.rank == 1)))
+                .mappings()
+                .all()
+            )
+            found = {row['jd_id']: row for row in rows}
+            return [
+                dict(
+                    jd_id=identity,
+                    total=found[identity]['total'] if identity in found else 0,
+                    session={
+                        key: value
+                        for key, value in found[identity].items()
+                        if key not in ('jd_id', 'total', 'rank')
+                    }
+                    if identity in found
+                    else None,
+                )
+                for identity in dict.fromkeys(jd_ids)
+            ]
+
     async def submitted(self, session, identity: UUID, lock=False):
         query = select(JobDescriptionModel).where(
             JobDescriptionModel.id == identity, JobDescriptionModel.status.in_(VISIBLE)
         )
-        if lock and session.bind.dialect.name != "sqlite":
+        if lock and session.bind.dialect.name != 'sqlite':
             query = query.with_for_update()
         jd = (await session.execute(query)).scalar_one_or_none()
         if jd is None:
@@ -177,8 +242,9 @@ class HrManagerJdService(JdService):
             await session.refresh(jd)
             return JdResponse.model_validate(jd)
 
-
-    async def approve(self, actor: UUID, identity: UUID, reason: str | None = None) -> JdResponse:
+    async def approve(
+        self, actor: UUID, identity: UUID, reason: str | None = None
+    ) -> JdResponse:
         async with self.conn.async_sessionmaker() as session, session.begin():
             jd = await self.submitted(session, identity, lock=True)
             if jd.status == 'APPROVED':
@@ -231,7 +297,9 @@ class HrManagerJdService(JdService):
             await session.refresh(jd)
             return JdResponse.model_validate(jd)
 
-    async def request_changes(self, actor: UUID, identity: UUID, reason: str) -> JdResponse:
+    async def request_changes(
+        self, actor: UUID, identity: UUID, reason: str
+    ) -> JdResponse:
         async with self.conn.async_sessionmaker() as session, session.begin():
             jd = await self.submitted(session, identity, lock=True)
             if jd.status not in ('PENDING_COMPLETION', 'COMPLETED'):

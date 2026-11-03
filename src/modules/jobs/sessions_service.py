@@ -2,9 +2,11 @@
 
 from datetime import UTC, datetime
 from uuid import UUID, uuid4
+
+from sqlactive import DBConnection
 from sqlalchemy import exists, func, or_, select
 from sqlalchemy.exc import IntegrityError
-from sqlactive import DBConnection
+
 from modules.jobs.dtos import (
     CreateSessionRequest,
     SessionCvItemResponse,
@@ -23,7 +25,7 @@ from modules.users.infrastructure.persistence.models.orm import UserModel
 
 def _format_experience(months: int | None) -> str:
     if not months or months <= 0:
-        return '1 năm'
+        return 'Chưa có dữ liệu kinh nghiệm'
     if months < 12:
         return f'{months} tháng'
     years = months / 12
@@ -35,17 +37,41 @@ def _format_experience(months: int | None) -> str:
 def _map_intake_status(intake_status: str | None) -> tuple[str, str]:
     st = (intake_status or '').upper()
     if st == 'ACCEPTED':
-        return 'APPROVED', 'Đã duyệt'
+        return 'APPROVED', 'Đã tiếp nhận'
     if st == 'INVALID':
         return 'REJECTED', 'Từ chối'
-    return 'PENDING', 'Chờ duyệt'
+    return 'PENDING', 'Chờ kiểm tra'
 
 
 class RecruitmentSessionService:
     def __init__(self, conn: DBConnection):
         self.conn = conn
 
-    async def _compute_counts(self, session, session_ids: list[UUID]) -> dict[UUID, dict[str, int]]:
+    async def publication(self, actor: User, identity: UUID):
+        from modules.jobs.dtos import JdResponse
+
+        detail = await self.detail(actor, identity)
+        deadline = detail.application_deadline
+        if deadline and deadline.tzinfo is None:
+            deadline = deadline.replace(tzinfo=UTC)
+        if detail.status != 'OPEN' or (deadline and deadline <= datetime.now(UTC)):
+            raise JdError(
+                409, 'Phiên đã đóng hoặc hết hạn; không xuất bản đăng nhận CV mới.'
+            )
+        if not detail.application_email:
+            raise JdError(
+                409,
+                'Phiên chưa có email nhận CV. Cần bổ sung cấu hình Gmail và cập nhật dữ liệu phiên cũ.',
+            )
+        async with self.conn.async_sessionmaker() as session:
+            jd = await session.get(JobDescriptionModel, detail.jd_id)
+            if jd is None or jd.status not in ('APPROVED', 'COMPLETED'):
+                raise JdError(409, 'JD chưa sẵn sàng để đăng tuyển.')
+            return JdResponse.model_validate(jd), detail
+
+    async def _compute_counts(
+        self, session, session_ids: list[UUID]
+    ) -> dict[UUID, dict[str, int]]:
         if not session_ids:
             return {}
         from modules.email_cv.models import GmailCvImport
@@ -58,7 +84,9 @@ class RecruitmentSessionService:
                     func.count().label('cnt'),
                 )
                 .where(GmailCvImport.recruitment_session_id.in_(session_ids))
-                .group_by(GmailCvImport.recruitment_session_id, GmailCvImport.intake_status)
+                .group_by(
+                    GmailCvImport.recruitment_session_id, GmailCvImport.intake_status
+                )
             )
         ).all()
 
@@ -81,7 +109,7 @@ class RecruitmentSessionService:
         query = select(RecruitmentSessionModel).where(
             RecruitmentSessionModel.id == identity
         )
-        if lock and session.bind.dialect.name != "sqlite":
+        if lock and session.bind.dialect.name != 'sqlite':
             query = query.with_for_update()
         rec_session = (await session.execute(query)).scalar_one_or_none()
         if rec_session is None:
@@ -91,13 +119,12 @@ class RecruitmentSessionService:
     async def create(self, dto: CreateSessionRequest) -> SessionResponse:
         async with self.conn.async_sessionmaker() as session, session.begin():
             # 1. Validate JD
-            jd = (
-                await session.execute(
-                    select(JobDescriptionModel).where(
-                        JobDescriptionModel.id == dto.jd_id
-                    )
-                )
-            ).scalar_one_or_none()
+            jd_query = select(JobDescriptionModel).where(
+                JobDescriptionModel.id == dto.jd_id
+            )
+            if session.bind.dialect.name != 'sqlite':
+                jd_query = jd_query.with_for_update()
+            jd = (await session.execute(jd_query)).scalar_one_or_none()
             if jd is None:
                 raise JdError(404, 'Không tìm thấy JD tương ứng.')
             if jd.status not in ('APPROVED', 'COMPLETED'):
@@ -106,34 +133,59 @@ class RecruitmentSessionService:
                     f'Chỉ được mở phiên tuyển dụng cho JD đã được duyệt hoặc hoàn thiện. Trạng thái JD hiện tại: {jd.status}.',
                 )
 
+            # Serialize creation per JD so concurrent API requests cannot open two sessions.
+            has_open = (
+                await session.execute(
+                    select(
+                        exists().where(
+                            RecruitmentSessionModel.jd_id == dto.jd_id,
+                            RecruitmentSessionModel.status == 'OPEN',
+                        )
+                    )
+                )
+            ).scalar_one()
+            if has_open:
+                raise JdError(
+                    409,
+                    'JD đã có phiên đang mở. Xem phiên hiện tại hoặc đóng phiên trước khi mở đợt mới.',
+                )
+
             # 2. Validate HM
             hm_id = dto.hiring_manager_id or jd.created_by
             hm = await session.get(UserModel, hm_id)
             if hm is None or not hm.is_active:
-                raise JdError(400, 'Tài khoản Hiring Manager không hợp lệ hoặc đã bị khóa.')
+                raise JdError(
+                    400, 'Tài khoản Hiring Manager không hợp lệ hoặc đã bị khóa.'
+                )
             role_val = getattr(hm.role, 'value', hm.role)
             if str(role_val).lower() != Role.HIRING_MANAGER.value:
-                raise JdError(400, 'Người phụ trách chuyên môn phải có vai trò HIRING_MANAGER.')
+                raise JdError(
+                    400, 'Người phụ trách chuyên môn phải có vai trò HIRING_MANAGER.'
+                )
 
-            # 3. Validate HR (if provided)
+            if not dto.assigned_hr_id:
+                raise JdError(422, 'Chọn HR phụ trách trước khi mở phiên.')
+            # 3. Validate HR
             hr = None
             if dto.assigned_hr_id:
                 hr = await session.get(UserModel, dto.assigned_hr_id)
-                if hr is None or not hr.is_active:
-                    raise JdError(400, 'Tài khoản HR được phân công không hợp lệ hoặc đã bị khóa.')
+                if hr is None or not hr.is_active or hr.deleted_at is not None:
+                    raise JdError(
+                        400, 'Tài khoản HR được phân công không hợp lệ hoặc đã bị khóa.'
+                    )
                 hr_role_val = getattr(hr.role, 'value', hr.role)
                 if str(hr_role_val).lower() != Role.HR.value:
-                    raise JdError(400, 'Người được phân công phụ trách phiên phải có vai trò HR.')
-
-            # 4. Validate intake_code uniqueness
-            if dto.intake_code:
-                existing_code = (
-                    await session.execute(
-                        select(exists().where(RecruitmentSessionModel.intake_code == dto.intake_code))
+                    raise JdError(
+                        400, 'Người được phân công phụ trách phiên phải có vai trò HR.'
                     )
-                ).scalar_one()
-                if existing_code:
-                    raise JdError(409, f'Mã tiếp nhận hồ sơ "{dto.intake_code}" đã được sử dụng ở phiên khác.')
+
+            from core.config import settings
+            from modules.jobs.application_email import build_application_email
+
+            if dto.intake_code is not None:
+                raise JdError(422, 'Mã phiên do hệ thống tự sinh, không nhập thủ công.')
+            code = 'cv-' + uuid4().hex[:12]
+            application_email = build_application_email(settings.gmail.mailbox, code)
 
             now = datetime.now(UTC)
             new_session = RecruitmentSessionModel(
@@ -142,7 +194,8 @@ class RecruitmentSessionService:
                 hiring_manager_id=hm_id,
                 assigned_hr_id=dto.assigned_hr_id,
                 department_id=dto.department_id,
-                intake_code=dto.intake_code,
+                intake_code=code,
+                application_email=application_email,
                 headcount=dto.headcount,
                 salary_min=dto.salary_min,
                 salary_max=dto.salary_max,
@@ -169,6 +222,7 @@ class RecruitmentSessionService:
                 assigned_hr_name=hr.fullname if hr else None,
                 department_id=new_session.department_id,
                 intake_code=new_session.intake_code,
+                application_email=new_session.application_email,
                 headcount=new_session.headcount,
                 hired_count=0,
                 pending_cv_count=0,
@@ -218,7 +272,9 @@ class RecruitmentSessionService:
         if assigned_hr_id:
             conditions.append(RecruitmentSessionModel.assigned_hr_id == assigned_hr_id)
         if intake_code:
-            conditions.append(RecruitmentSessionModel.intake_code == intake_code.strip().lower())
+            conditions.append(
+                RecruitmentSessionModel.intake_code == intake_code.strip().lower()
+            )
         if search:
             pattern = (
                 '%'
@@ -236,7 +292,10 @@ class RecruitmentSessionService:
             count_query = (
                 select(func.count())
                 .select_from(RecruitmentSessionModel)
-                .join(JobDescriptionModel, JobDescriptionModel.id == RecruitmentSessionModel.jd_id)
+                .join(
+                    JobDescriptionModel,
+                    JobDescriptionModel.id == RecruitmentSessionModel.jd_id,
+                )
                 .where(*conditions)
             )
             total = (await session.execute(count_query)).scalar_one()
@@ -244,6 +303,7 @@ class RecruitmentSessionService:
             # Aliases for HM and HR users
             hm_alias = UserModel
             from sqlalchemy.orm import aliased
+
             hr_user = aliased(UserModel)
 
             query = (
@@ -255,11 +315,21 @@ class RecruitmentSessionService:
                     hm_alias.fullname.label('hm_name'),
                     hr_user.fullname.label('hr_name'),
                 )
-                .join(JobDescriptionModel, JobDescriptionModel.id == RecruitmentSessionModel.jd_id)
-                .join(hm_alias, hm_alias.id == RecruitmentSessionModel.hiring_manager_id)
-                .outerjoin(hr_user, hr_user.id == RecruitmentSessionModel.assigned_hr_id)
+                .join(
+                    JobDescriptionModel,
+                    JobDescriptionModel.id == RecruitmentSessionModel.jd_id,
+                )
+                .join(
+                    hm_alias, hm_alias.id == RecruitmentSessionModel.hiring_manager_id
+                )
+                .outerjoin(
+                    hr_user, hr_user.id == RecruitmentSessionModel.assigned_hr_id
+                )
                 .where(*conditions)
-                .order_by(RecruitmentSessionModel.created_at.desc(), RecruitmentSessionModel.id)
+                .order_by(
+                    RecruitmentSessionModel.created_at.desc(),
+                    RecruitmentSessionModel.id,
+                )
                 .offset((page - 1) * page_size)
                 .limit(page_size)
             )
@@ -279,6 +349,7 @@ class RecruitmentSessionService:
                     assigned_hr_name=hr_name,
                     department_id=rec.department_id,
                     intake_code=rec.intake_code,
+                    application_email=rec.application_email,
                     headcount=rec.headcount,
                     hired_count=counts_map.get(rec.id, {}).get('hired', 0),
                     pending_cv_count=counts_map.get(rec.id, {}).get('pending', 0),
@@ -298,6 +369,7 @@ class RecruitmentSessionService:
 
     async def detail(self, actor: User, identity: UUID) -> SessionDetailResponse:
         from sqlalchemy.orm import aliased
+
         hr_user = aliased(UserModel)
 
         async with self.conn.async_sessionmaker() as session:
@@ -308,9 +380,16 @@ class RecruitmentSessionService:
                     UserModel,
                     hr_user,
                 )
-                .join(JobDescriptionModel, JobDescriptionModel.id == RecruitmentSessionModel.jd_id)
-                .join(UserModel, UserModel.id == RecruitmentSessionModel.hiring_manager_id)
-                .outerjoin(hr_user, hr_user.id == RecruitmentSessionModel.assigned_hr_id)
+                .join(
+                    JobDescriptionModel,
+                    JobDescriptionModel.id == RecruitmentSessionModel.jd_id,
+                )
+                .join(
+                    UserModel, UserModel.id == RecruitmentSessionModel.hiring_manager_id
+                )
+                .outerjoin(
+                    hr_user, hr_user.id == RecruitmentSessionModel.assigned_hr_id
+                )
                 .where(RecruitmentSessionModel.id == identity)
             )
             row = (await session.execute(query)).first()
@@ -345,6 +424,7 @@ class RecruitmentSessionService:
                 assigned_hr_name=hr.fullname if hr else None,
                 department_id=rec.department_id,
                 intake_code=rec.intake_code,
+                application_email=rec.application_email,
                 headcount=rec.headcount,
                 hired_count=c_info.get('hired', 0),
                 pending_cv_count=c_info.get('pending', 0),
@@ -371,15 +451,21 @@ class RecruitmentSessionService:
                     id=hm.id,
                     fullname=hm.fullname,
                     email=hm.email,
-                ) if hm else None,
+                )
+                if hm
+                else None,
                 assigned_hr=SessionUserSummary(
                     id=hr.id,
                     fullname=hr.fullname,
                     email=hr.email,
-                ) if hr else None,
+                )
+                if hr
+                else None,
             )
 
-    async def update(self, identity: UUID, dto: UpdateSessionRequest) -> SessionResponse:
+    async def update(
+        self, identity: UUID, dto: UpdateSessionRequest
+    ) -> SessionResponse:
         async with self.conn.async_sessionmaker() as session, session.begin():
             rec = await self._get_session(session, identity, lock=True)
             if rec.status == 'CLOSED':
@@ -390,25 +476,22 @@ class RecruitmentSessionService:
             if dto.assigned_hr_id is not None:
                 hr_user = await session.get(UserModel, dto.assigned_hr_id)
                 if hr_user is None or not hr_user.is_active:
-                    raise JdError(400, 'Tài khoản HR được phân công không hợp lệ hoặc đã bị khóa.')
+                    raise JdError(
+                        400, 'Tài khoản HR được phân công không hợp lệ hoặc đã bị khóa.'
+                    )
                 hr_role_val = getattr(hr_user.role, 'value', hr_user.role)
                 if str(hr_role_val).lower() != Role.HR.value:
-                    raise JdError(400, 'Người được phân công phụ trách phiên phải có vai trò HR.')
-
-            # Validate intake_code if changed
-            if dto.intake_code is not None and dto.intake_code != rec.intake_code:
-                existing_code = (
-                    await session.execute(
-                        select(
-                            exists().where(
-                                RecruitmentSessionModel.intake_code == dto.intake_code,
-                                RecruitmentSessionModel.id != identity,
-                            )
-                        )
+                    raise JdError(
+                        400, 'Người được phân công phụ trách phiên phải có vai trò HR.'
                     )
-                ).scalar_one()
-                if existing_code:
-                    raise JdError(409, f'Mã tiếp nhận hồ sơ "{dto.intake_code}" đã được sử dụng ở phiên khác.')
+
+            if (
+                'intake_code' in dto.model_fields_set
+                and dto.intake_code != rec.intake_code
+            ):
+                raise JdError(
+                    409, 'Không được đổi mã phiên hoặc địa chỉ đã dùng đăng tuyển.'
+                )
 
             # Apply fields
             for key, value in dto.model_dump(exclude_unset=True).items():
@@ -420,7 +503,11 @@ class RecruitmentSessionService:
 
             jd = await session.get(JobDescriptionModel, rec.jd_id)
             hm = await session.get(UserModel, rec.hiring_manager_id)
-            hr = await session.get(UserModel, rec.assigned_hr_id) if rec.assigned_hr_id else None
+            hr = (
+                await session.get(UserModel, rec.assigned_hr_id)
+                if rec.assigned_hr_id
+                else None
+            )
             counts_map = await self._compute_counts(session, [rec.id])
             c_info = counts_map.get(rec.id, {})
 
@@ -436,6 +523,7 @@ class RecruitmentSessionService:
                 assigned_hr_name=hr.fullname if hr else None,
                 department_id=rec.department_id,
                 intake_code=rec.intake_code,
+                application_email=rec.application_email,
                 headcount=rec.headcount,
                 hired_count=c_info.get('hired', 0),
                 pending_cv_count=c_info.get('pending', 0),
@@ -461,7 +549,11 @@ class RecruitmentSessionService:
 
             jd = await session.get(JobDescriptionModel, rec.jd_id)
             hm = await session.get(UserModel, rec.hiring_manager_id)
-            hr = await session.get(UserModel, rec.assigned_hr_id) if rec.assigned_hr_id else None
+            hr = (
+                await session.get(UserModel, rec.assigned_hr_id)
+                if rec.assigned_hr_id
+                else None
+            )
             counts_map = await self._compute_counts(session, [rec.id])
             c_info = counts_map.get(rec.id, {})
 
@@ -477,6 +569,7 @@ class RecruitmentSessionService:
                 assigned_hr_name=hr.fullname if hr else None,
                 department_id=rec.department_id,
                 intake_code=rec.intake_code,
+                application_email=rec.application_email,
                 headcount=rec.headcount,
                 hired_count=c_info.get('hired', 0),
                 pending_cv_count=c_info.get('pending', 0),
@@ -494,20 +587,30 @@ class RecruitmentSessionService:
     async def form_options(self, actor: User) -> dict:
         async with self.conn.async_sessionmaker() as session:
             jd_rows = (
-                await session.execute(
-                    select(JobDescriptionModel)
-                    .where(JobDescriptionModel.status.in_(('APPROVED', 'COMPLETED')))
-                    .order_by(JobDescriptionModel.updated_at.desc())
+                (
+                    await session.execute(
+                        select(JobDescriptionModel)
+                        .where(
+                            JobDescriptionModel.status.in_(('APPROVED', 'COMPLETED'))
+                        )
+                        .order_by(JobDescriptionModel.updated_at.desc())
+                    )
                 )
-            ).scalars().all()
+                .scalars()
+                .all()
+            )
 
             hr_rows = (
-                await session.execute(
-                    select(UserModel)
-                    .where(UserModel.is_active == True)  # noqa: E712
-                    .order_by(UserModel.fullname)
+                (
+                    await session.execute(
+                        select(UserModel)
+                        .where(UserModel.is_active == True)  # noqa: E712
+                        .order_by(UserModel.fullname)
+                    )
                 )
-            ).scalars().all()
+                .scalars()
+                .all()
+            )
 
             hrs = [
                 {
@@ -537,10 +640,17 @@ class RecruitmentSessionService:
         status: str | None = None,
         search: str = '',
     ) -> dict:
-        from modules.cv.infrastructure.persistence.models.tables.candidate import CandidateModel
+        from modules.cv.infrastructure.persistence.models.tables.candidate import (
+            CandidateModel,
+        )
         from modules.cv.infrastructure.persistence.models.tables.cv import CvModel
-        from modules.cv.infrastructure.persistence.models.tables.education import EducationModel
-        from modules.cv.infrastructure.persistence.models.tables.skill import CvSkillModel, SkillModel
+        from modules.cv.infrastructure.persistence.models.tables.education import (
+            EducationModel,
+        )
+        from modules.cv.infrastructure.persistence.models.tables.skill import (
+            CvSkillModel,
+            SkillModel,
+        )
         from modules.email_cv.models import GmailCvImport
 
         # Verify session exists & actor has permission
@@ -552,7 +662,12 @@ class RecruitmentSessionService:
                     select(GmailCvImport, CvModel, CandidateModel)
                     .join(CvModel, CvModel.id == GmailCvImport.cv_id)
                     .join(CandidateModel, CandidateModel.id == CvModel.candidate_id)
-                    .where(GmailCvImport.recruitment_session_id == identity)
+                    .where(
+                        GmailCvImport.recruitment_session_id == identity,
+                        GmailCvImport.intake_status.in_(
+                            ('PENDING_REVIEW', 'ACCEPTED', 'INVALID')
+                        ),
+                    )
                     .order_by(GmailCvImport.imported_at.desc(), GmailCvImport.id)
                 )
             ).all()
@@ -574,20 +689,30 @@ class RecruitmentSessionService:
                 skills_by_cv.setdefault(cid, []).append(sname)
 
             edu_rows = (
-                await session.execute(
-                    select(EducationModel).where(EducationModel.cv_id.in_(cv_ids))
+                (
+                    await session.execute(
+                        select(EducationModel).where(EducationModel.cv_id.in_(cv_ids))
+                    )
                 )
-            ).scalars().all()
+                .scalars()
+                .all()
+            )
             edu_by_cv: dict[UUID, str] = {}
             for edu in edu_rows:
                 if edu.cv_id not in edu_by_cv:
-                    parts = [p for p in (edu.institution, edu.degree, edu.field_of_study) if p]
+                    parts = [
+                        p
+                        for p in (edu.institution, edu.degree, edu.field_of_study)
+                        if p
+                    ]
                     if parts:
                         edu_by_cv[edu.cv_id] = ' - '.join(parts)
 
             items: list[SessionCvItemResponse] = []
             search_q = search.strip().lower()
-            status_filter = status.strip().upper() if status and status.upper() != 'ALL' else None
+            status_filter = (
+                status.strip().upper() if status and status.upper() != 'ALL' else None
+            )
 
             for imp, cv, cand in rows:
                 mapped_status, mapped_label = _map_intake_status(imp.intake_status)
@@ -615,11 +740,14 @@ class RecruitmentSessionService:
                         phone=phone,
                         title=cv.title,
                         total_months_of_experience=cv.total_months_of_experience,
-                        experience_label=_format_experience(cv.total_months_of_experience),
+                        experience_label=_format_experience(
+                            cv.total_months_of_experience
+                        ),
                         skills=cv_skills,
-                        education=edu_by_cv.get(cv.id, 'Đại học chuyên ngành Công nghệ thông tin'),
-                        summary=cv.summary or 'Ứng viên đáp ứng các tiêu chí kỹ thuật của vị trí tuyển dụng.',
-                        file_name=imp.filename or f'CV_{full_name.replace(" ", "_")}.pdf',
+                        education=edu_by_cv.get(cv.id, 'Chưa có dữ liệu học vấn'),
+                        summary=cv.summary or 'Chưa có dữ liệu trích xuất.',
+                        file_name=imp.filename
+                        or f'CV_{full_name.replace(" ", "_")}.pdf',
                         status=mapped_status,  # type: ignore[arg-type]
                         status_label=mapped_label,
                         imported_at=imp.imported_at,
@@ -642,18 +770,41 @@ class RecruitmentSessionService:
         await self.detail(actor, identity)
 
         async with self.conn.async_sessionmaker() as session, session.begin():
+            recruitment = await self._get_session(session, identity, lock=True)
+            if actor.role != Role.HR or recruitment.assigned_hr_id != actor.id:
+                raise JdError(
+                    403,
+                    'Chỉ HR được phân công cho phiên mới được tiếp nhận hoặc từ chối CV.',
+                )
+            if recruitment.status != 'OPEN':
+                raise JdError(409, 'Phiên đã đóng, không thể xử lý thêm CV.')
             imp = (
                 await session.execute(
-                    select(GmailCvImport).where(
+                    select(GmailCvImport)
+                    .where(
                         GmailCvImport.id == import_id,
                         GmailCvImport.recruitment_session_id == identity,
                     )
+                    .with_for_update()
                 )
             ).scalar_one_or_none()
             if imp is None:
                 raise JdError(404, 'Không tìm thấy hồ sơ ứng tuyển trong phiên này.')
 
             act = action.strip().lower()
+            if act not in ('approve', 'reject'):
+                raise JdError(422, 'Thao tác không hợp lệ.')
+            target = 'ACCEPTED' if act == 'approve' else 'INVALID'
+            if (
+                imp.intake_status in ('ACCEPTED', 'INVALID')
+                and imp.intake_status != target
+            ):
+                raise JdError(409, 'CV đã xử lý; không thể đổi quyết định tiếp nhận.')
+            if imp.intake_status not in ('PENDING_REVIEW', target):
+                raise JdError(
+                    409, 'CV chưa được điều phối tới HR. HR Manager cần xử lý trước.'
+                )
+            unchanged = imp.intake_status == target
             if act == 'approve':
                 imp.intake_status = 'ACCEPTED'
                 event_action = 'accept'
@@ -663,17 +814,18 @@ class RecruitmentSessionService:
                 event_action = 'reject'
                 default_reason = 'Từ chối hồ sơ ứng viên trong phiên tuyển dụng'
 
-            session.add(
-                GmailIntakeEvent(
-                    id=uuid4(),
-                    import_id=imp.id,
-                    actor_id=actor.id,
-                    action=event_action,
-                    reason=reason.strip() or default_reason,
-                    session_id=identity,
-                    created_at=datetime.now(UTC),
+            if not unchanged:
+                session.add(
+                    GmailIntakeEvent(
+                        id=uuid4(),
+                        import_id=imp.id,
+                        actor_id=actor.id,
+                        action=event_action,
+                        reason=reason.strip() or default_reason,
+                        session_id=identity,
+                        created_at=datetime.now(UTC),
+                    )
                 )
-            )
             await session.flush()
 
             counts_map = await self._compute_counts(session, [identity])
@@ -712,5 +864,6 @@ class RecruitmentSessionService:
                 await session.delete(rec)
                 await session.flush()
         except IntegrityError:
-            raise JdError(409, 'Phiên tuyển dụng có dữ liệu liên quan, không thể xóa.') from None
-
+            raise JdError(
+                409, 'Phiên tuyển dụng có dữ liệu liên quan, không thể xóa.'
+            ) from None

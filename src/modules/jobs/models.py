@@ -97,6 +97,7 @@ class RecruitmentSessionModel(Base):
         primary_key=True, default=uuid4, server_default=text('gen_random_uuid()')
     )
     intake_code: Mapped[str | None] = mapped_column(String(40), unique=True)
+    application_email: Mapped[str | None] = mapped_column(String(255), unique=True)
     jd_id: Mapped[UUID] = mapped_column(
         ForeignKey('job_descriptions.id', ondelete='RESTRICT'),
         index=True,

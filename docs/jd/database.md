@@ -142,3 +142,10 @@ DB hiện tại đã áp dụng riêng bằng `python scripts/apply_jd_recruitme
 ## API HR Manager đã sử dụng schema
 
 5 API trong [hr-manager-api.md](hr-manager-api.md) đã triển khai; lần này không thêm bảng/cột/migration. Bảng JD lưu 7 trường bổ sung. Bảng jd_approval_events lưu before/after vào reason JSON của RECRUITMENT_INFO_UPDATED; event COMPLETED lưu người và thời điểm hoàn thiện. Các ghi chú API chưa triển khai ở phần lịch sử migration phía trên không còn là hiện trạng mới nhất. FE HR Manager chưa tích hợp.
+
+Liên kết JD–phiên trên FE: không thêm bảng/cột hoặc migration. Tạo phiên khóa JD và kiểm tra OPEN ở service; tóm tắt phiên được đọc từ recruitment_sessions/users hiện có.
+
+
+## Email nhận CV của phiên — 03/11/2026
+
+Cập nhật bảng `recruitment_sessions`: thêm `application_email VARCHAR(255) NULL UNIQUE`, lưu email `Gmail chung+mã phiên`. Không thêm bảng. Giữ `job_descriptions.contact_email` làm email liên hệ, không phải khóa routing. `intake_code` do BE sinh cho phiên mới và không sửa sau khi phát hành. Đã bổ sung email cho 7 phiên cũ, không đổi mã/các CV. Migration `ce12ad34bf56`, script `scripts/apply_session_application_email.py` hỗ trợ DB legacy và backfill; xem [chi tiết API, dữ liệu và vận hành](../recruitment-sessions/application-email.md).

@@ -170,7 +170,9 @@ class CreateSessionRequest(BaseModel):
         if not cleaned:
             return None
         if not re.fullmatch(r'^[a-z0-9_-]{2,40}$', cleaned):
-            raise ValueError('Intake code must be 2-40 lowercase alphanumeric characters, hyphens or underscores.')
+            raise ValueError(
+                'Intake code must be 2-40 lowercase alphanumeric characters, hyphens or underscores.'
+            )
         return cleaned
 
     @field_validator('currency')
@@ -180,16 +182,24 @@ class CreateSessionRequest(BaseModel):
             return None
         cleaned = value.strip().upper()
         if len(cleaned) != 3 or not cleaned.isalpha():
-            raise ValueError('Currency code must be 3 uppercase letters (e.g. VND, USD).')
+            raise ValueError(
+                'Currency code must be 3 uppercase letters (e.g. VND, USD).'
+            )
         return cleaned
 
     @model_validator(mode='after')
     def validate_salary_and_currency(self):
         if self.salary_min is not None and self.salary_max is not None:
             if self.salary_max < self.salary_min:
-                raise ValueError('salary_max must be greater than or equal to salary_min.')
-        if (self.salary_min is not None or self.salary_max is not None) and not self.currency:
-            raise ValueError('Currency is required when salary_min or salary_max is set.')
+                raise ValueError(
+                    'salary_max must be greater than or equal to salary_min.'
+                )
+        if (
+            self.salary_min is not None or self.salary_max is not None
+        ) and not self.currency:
+            raise ValueError(
+                'Currency is required when salary_min or salary_max is set.'
+            )
         return self
 
 
@@ -221,9 +231,15 @@ class UpdateSessionRequest(BaseModel):
             raise ValueError('Provide at least one field to update.')
         if self.salary_min is not None and self.salary_max is not None:
             if self.salary_max < self.salary_min:
-                raise ValueError('salary_max must be greater than or equal to salary_min.')
-        if (self.salary_min is not None or self.salary_max is not None) and not self.currency:
-            raise ValueError('Currency is required when salary_min or salary_max is set.')
+                raise ValueError(
+                    'salary_max must be greater than or equal to salary_min.'
+                )
+        if (
+            self.salary_min is not None or self.salary_max is not None
+        ) and not self.currency:
+            raise ValueError(
+                'Currency is required when salary_min or salary_max is set.'
+            )
         return self
 
 
@@ -259,6 +275,7 @@ class SessionResponse(BaseModel):
     assigned_hr_name: str | None = None
     department_id: UUID | None = None
     intake_code: str | None = None
+    application_email: str | None = None
     headcount: int
     hired_count: int = 0
     pending_cv_count: int = 0
@@ -301,4 +318,3 @@ class SessionCvDecisionRequest(BaseModel):
     model_config = ConfigDict(extra='forbid', str_strip_whitespace=True)
     action: Literal['approve', 'reject']
     reason: str = Field(default='', max_length=2000)
-

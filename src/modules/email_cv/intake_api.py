@@ -15,7 +15,7 @@ router = APIRouter(prefix='/intake', route_class=DishkaRoute)
 
 
 class IntakeDecision(BaseModel):
-    action: Literal['assign', 'accept', 'reject']
+    action: Literal['assign', 'reject']
     session_id: UUID | None = None
     reason: str = Field(default='', max_length=2000)
 
@@ -60,11 +60,14 @@ async def listing(
     ]
     | None = None,
     search: Annotated[str, Query(max_length=200)] = '',
+    view: Literal['needs_attention', 'routed', 'discarded'] = 'needs_attention',
 ) -> dict:
     response.headers['Cache-Control'] = 'no-store'
     return {
         'success': True,
-        'data': await result(service.listing(page, page_size, status, search.strip())),
+        'data': await result(
+            service.listing(page, page_size, status, search.strip(), view)
+        ),
     }
 
 

@@ -125,3 +125,8 @@ CV email chưa ACCEPTED không hiện ở CV Hub. Sau ACCEPTED có thể hiện 
 FE gọi `/api/v1/email-cv` cùng origin, Vite proxy tới `VITE_APP_API_URL`. Khởi động lại Vite sau khi sửa cấu hình. Trên production cần reverse proxy đường dẫn này tới BE. OAuth callback phải dùng cùng hostname với FE để nhận cookie (local: dùng `localhost` nhất quán, tránh trộn `127.0.0.1`). Khi deploy khác domain, đặt callback qua origin/proxy của FE và đăng ký URI tương ứng ở Google. Google trả kết quả JSON tại callback; đóng cửa sổ Google rồi kiểm tra lại kết nối trên FE.
 
 Kiểm thử bổ sung: `python -m pytest tests/email_cv tests/cv/list_filter_test.py -q`; FE `vitest run src/test/unit/gmail-intake.test.tsx`.
+
+
+## Đồng bộ tự động
+
+Đã bổ sung worker 60 giây dùng historyId, checkpoint DB, lock và backoff. Luồng nhập thủ công trong tài liệu này vẫn được giữ. Xem [EMAIL-AUTO-001](auto-sync.md) để biết cấu hình, migration, các trường DB và hành vi phục hồi.

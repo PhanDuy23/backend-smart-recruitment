@@ -109,3 +109,11 @@ Chi tiết trả `{ "success": true, "data": { ...JD... } }`, gồm thông tin c
 - Nhận `page`/`page_size` như danh sách. Response `items`/`total`/`page`/`page_size`.
 - Mỗi item gồm: `id`, `jd_id`, `actor_id`, `actor_name`, `action`, `reason`, `changes`, `created_at`; sắp xếp thời gian giảm dần và `id`.
 - Bao gồm đầy đủ các sự kiện: `SUBMITTED`, `RECRUITMENT_INFO_UPDATED`, `COMPLETED`, `APPROVED`, `REJECTED`, `REQUESTED_CHANGES`. Không sửa/xóa lịch sử.
+
+## Tóm tắt phiên của các JD
+
+GET /api/v1/hr-manager/jds/session-summaries?jd_ids=<uuid>&jd_ids=<uuid> — chỉ HR Manager, Bearer token như các endpoint JD hiện có. Bắt buộc 1–100 UUID; sai định dạng/quá giới hạn trả 422.
+
+Response success=true, data là mảng {jd_id, total, session}. total đếm tất cả phiên của JD; session ưu tiên OPEN, không có OPEN thì lấy mới nhất theo created_at DESC, id DESC. Chưa có phiên: total=0, session=null. session gồm id, status, intake_code, assigned_hr_id, assigned_hr_name, assigned_hr_email và application_deadline. Gộp các JD trong một query để dùng trên trang danh sách.
+
+Không thêm bảng/cột DB. API mở phiên trả 409 nếu JD đã có phiên OPEN; phải đóng phiên trước khi tạo đợt mới. Kiểm tra này dùng khóa JD trong transaction, không thay đổi constraint DB.

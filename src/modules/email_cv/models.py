@@ -33,6 +33,23 @@ class GmailConnection(Base):
     requires_reconnect: Mapped[bool] = mapped_column(Boolean, default=False)
 
 
+class GmailSyncState(Base):
+    __tablename__ = 'gmail_sync_states'
+
+    id: Mapped[str] = mapped_column(String(20), primary_key=True)
+    mailbox: Mapped[str] = mapped_column(String(255))
+    history_id: Mapped[str | None] = mapped_column(String(255))
+    bootstrap_history_id: Mapped[str | None] = mapped_column(String(255))
+    bootstrap_page_token: Mapped[str | None] = mapped_column(Text)
+    history_page_token: Mapped[str | None] = mapped_column(Text)
+    pending_batch: Mapped[str | None] = mapped_column(Text)
+    last_checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_success_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    next_poll_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_error: Mapped[str | None] = mapped_column(Text)
+    consecutive_failures: Mapped[int] = mapped_column(default=0, server_default='0')
+
+
 from modules.jobs.models import RecruitmentSessionModel
 from modules.users.infrastructure.persistence.models.orm import UserModel
 

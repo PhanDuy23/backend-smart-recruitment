@@ -31,6 +31,10 @@ class GoogleGmailClient:
                 raise GmailOAuthError(
                     'Gmail permission or quota limit. Retry later.', 503
                 )
+            if response.status_code == 404:
+                raise GmailOAuthError(
+                    'Gmail message or history is no longer available.', 404
+                )
             if response.status_code >= 400:
                 raise GmailOAuthError(
                     'Cannot read this Gmail message or attachment.', 502
@@ -47,6 +51,22 @@ class GoogleGmailClient:
         if page:
             params['pageToken'] = page
         return await self.get(token, 'messages', params)
+
+    async def profile(self, token: str) -> dict:
+        return await self.get(token, 'profile')
+
+    async def history(
+        self, token: str, history_id: str, limit: int, page: str | None
+    ) -> dict:
+        params = {
+            'startHistoryId': history_id,
+            'maxResults': limit,
+            'historyTypes': ['messageAdded', 'labelAdded'],
+            'labelId': 'INBOX',
+        }
+        if page:
+            params['pageToken'] = page
+        return await self.get(token, 'history', params)
 
     async def message(self, token: str, message_id: str) -> dict:
         return await self.get(

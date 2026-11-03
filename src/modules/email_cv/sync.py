@@ -4,6 +4,7 @@ import binascii
 import io
 import json
 import zipfile
+from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from pathlib import PurePosixPath
 from uuid import NAMESPACE_URL, UUID, uuid5
@@ -42,10 +43,31 @@ class GmailCvSyncService:
         self.storage = storage
         self.lock = asyncio.Lock()
 
-    async def sync(self, actor_id: UUID, limit: int, page: str | None) -> dict:
+    @asynccontextmanager
+    async def exclusive(self):
         if self.lock.locked():
-            raise GmailOAuthError('A Gmail sync is already running. Retry later.', 409)
+            yield False
+            return
         async with self.lock:
+            engine = self.oauth.conn.async_engine
+            if engine.dialect.name != 'postgresql':
+                yield True
+                return
+            # Transaction-scoped lock is released even on cancellation/process exit.
+            async with engine.begin() as connection:
+                acquired = (
+                    await connection.execute(
+                        text('SELECT pg_try_advisory_xact_lock(7182643930231231)')
+                    )
+                ).scalar_one()
+                yield acquired
+
+    async def sync(self, actor_id: UUID, limit: int, page: str | None) -> dict:
+        async with self.exclusive() as acquired:
+            if not acquired:
+                raise GmailOAuthError(
+                    'A Gmail sync is already running. Retry later.', 409
+                )
             self.storage.configured()
             token = await self.oauth.access_token()
             listing = await self.oauth.google.messages(token, limit, page)

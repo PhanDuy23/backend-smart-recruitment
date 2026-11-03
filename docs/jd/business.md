@@ -59,4 +59,15 @@ HR Manager xem JD đã gửi, lưu 7 trường bổ sung theo whitelist, xem l�
 
 ## FE đã tích hợp
 
-Mục Yêu cầu & JD đã có giao diện riêng cho HR Manager để nhận JD, lưu bổ sung, xác nhận hoàn thiện và xem lịch sử. HM xem được bản đầy đủ/COMPLETED. Xem [tài liệu FE](../../../frontend-smart-recruitment/docs/jd/hr-manager.md). Lần tích hợp này không thay đổi BE/schema DB; chưa gồm xuất PDF hoặc đăng tuyển.
+### Liên kết JD và phiên tuyển dụng
+
+JD chứa nội dung công việc; phiên là từng đợt tuyển sử dụng JD. Một JD có thể có nhiều phiên theo thời gian, nhưng API chỉ cho phép một phiên OPEN tại một thời điểm. Tạo phiên khóa bản ghi JD và kiểm tra OPEN trong cùng transaction để chặn hai request tạo đồng thời. Phiên hết hạn vẫn OPEN cho tới khi được đóng.
+
+FE HR Manager đã có cột mã/trạng thái phiên, HR phụ trách và tab lịch sử phiên trong chi tiết JD. Mở thành công hiển thị ngay phiên vừa tạo; link hồ sơ chuyển trực tiếp vào phiên đó. Các phiên/CV lịch sử giữ nguyên. Không thêm hoặc sửa bảng/cột DB cho lần tích hợp này. Xem [hướng dẫn FE](../../../frontend-smart-recruitment/docs/jd/sessions.md).
+
+Mục Yêu cầu & JD có giao diện riêng cho HR Manager để nhận JD, lưu bổ sung, hoàn thiện, mở phiên và xem lịch sử. HM xem được bản đầy đủ; chức năng xuất PDF đã có. Các ghi chú “chưa triển khai” ở những mục trước là mốc triển khai cũ. Xem [tài liệu FE](../../../frontend-smart-recruitment/docs/jd/hr-manager.md) và [luồng JD–phiên hiện tại](../../../frontend-smart-recruitment/docs/jd/sessions.md). Mở phiên trong ATS chưa có nghĩa là tự đăng tin lên các website tuyển dụng bên ngoài.
+
+
+## JD gốc và bản đăng tuyển theo phiên — 03/11/2026
+
+JD giữ email liên hệ và yêu cầu hồ sơ; HR Manager mở phiên với HR phụ trách, BE tự sinh email nhận CV riêng. HR sao chép thông tin và xuất PDF từ phiên để đăng tuyển. PDF chèn địa chỉ nhận CV, hạn nộp, mailto ứng tuyển; không ghi đè JD gốc. CV nhận đúng email phiên đi thẳng vào hàng chờ của HR phụ trách. Xem [nghiệp vụ và API](../recruitment-sessions/application-email.md).

@@ -38,6 +38,7 @@ async def intake():
         await connection.run_sync(GmailBase.metadata.create_all)
     factory = async_sessionmaker(engine, expire_on_commit=False)
     actor_id, jd_id, session_id = uuid4(), uuid4(), uuid4()
+    hr_id = uuid4()
     async with factory() as session, session.begin():
         session.add(
             UserModel(
@@ -48,6 +49,18 @@ async def intake():
                 password='not-a-real-password',
                 gender='MALE',
                 role='HR_MANAGER',
+            )
+        )
+        session.add(
+            UserModel(
+                id=hr_id,
+                username='hr',
+                fullname='HR',
+                email='hr@example.invalid',
+                password='test',
+                gender='MALE',
+                role='HR',
+                is_active=True,
             )
         )
         await session.flush()
@@ -70,6 +83,7 @@ async def intake():
                 jd_id=jd_id,
                 hiring_manager_id=actor_id,
                 status='OPEN',
+                assigned_hr_id=hr_id,
                 intake_code='be001',
             )
         )
@@ -102,25 +116,23 @@ async def intake():
 
 
 @pytest.mark.asyncio
-async def test_review_queue_assignment_and_idempotent_accept(intake):
+async def test_assignment_transfers_to_hr_and_manager_cannot_review(intake):
     service, factory, actor, session_id = intake
     identity = 'a' * 64
     await service.change(identity, actor, 'assign', 'Correct position', session_id)
     item = await service.detail(identity)
     assert item['position'] == 'Backend'
     assert item['intake_status'] == 'PENDING_REVIEW'
-    await service.change(identity, actor, 'accept', 'CV valid', None)
-    await service.change(identity, actor, 'accept', 'Repeated request', None)
-    item = await service.detail(identity)
-    assert item['intake_status'] == 'ACCEPTED'
-    assert len(item['history']) == 2
     with pytest.raises(GmailOAuthError) as error:
-        await service.change(identity, actor, 'reject', 'No longer valid', None)
+        await service.change(identity, actor, 'accept', 'CV valid', None)
     assert error.value.status == 409
-    async with factory() as session:
-        assert (
-            await session.execute(select(func.count()).select_from(GmailIntakeEvent))
-        ).scalar_one() == 2
+    with pytest.raises(GmailOAuthError):
+        await service.change(identity, actor, 'reject', 'Cannot override HR', None)
+    assert (await service.listing(1, 20, None, ''))['total'] == 1
+    routed = await service.listing(1, 20, None, '', view='routed')
+    assert routed['total'] == 1
+    assert routed['items'][0]['intake_status'] == 'PENDING_REVIEW'
+    assert len((await service.detail(identity))['history']) == 1
 
 
 @pytest.mark.asyncio
@@ -165,6 +177,56 @@ def test_reject_requires_nonblank_reason():
         IntakeDecision(action='reject', reason='  ')
     with pytest.raises(ValueError):
         IntakeDecision(action='assign')
+
+
+@pytest.mark.asyncio
+async def test_only_assigned_hr_can_review_once_in_open_session(intake):
+    from modules.jobs.sessions_service import RecruitmentSessionService
+    from modules.jobs.service import JdError
+    from modules.users.domain.enums import Role
+
+    service, factory, manager_id, session_id = intake
+    identity = 'a' * 64
+    await service.change(identity, manager_id, 'assign', '', session_id)
+    sessions = RecruitmentSessionService(SimpleNamespace(async_sessionmaker=factory))
+    # Session visibility is covered separately; exercise the write permission here.
+    sessions.detail = AsyncMock()
+    async with factory() as db:
+        recruitment = await db.get(RecruitmentSessionModel, session_id)
+        hr_id = recruitment.assigned_hr_id
+    for actor in (
+        SimpleNamespace(id=manager_id, role=Role.HR_MANAGER),
+        SimpleNamespace(id=uuid4(), role=Role.HR),
+    ):
+        with pytest.raises(JdError) as error:
+            await sessions.decide_session_cv(actor, session_id, identity, 'approve')
+        assert error.value.status == 403
+    hr = SimpleNamespace(id=hr_id, role=Role.HR)
+    result = await sessions.decide_session_cv(hr, session_id, identity, 'approve')
+    assert result['status'] == 'APPROVED'
+    await sessions.decide_session_cv(hr, session_id, identity, 'approve')
+    assert len((await service.detail(identity))['history']) == 2
+    with pytest.raises(JdError):
+        await sessions.decide_session_cv(hr, session_id, identity, 'reject')
+    async with factory() as db, db.begin():
+        recruitment = await db.get(RecruitmentSessionModel, session_id)
+        recruitment.status = 'CLOSED'
+    with pytest.raises(JdError) as error:
+        await sessions.decide_session_cv(hr, session_id, identity, 'approve')
+    assert error.value.status == 409
+
+
+@pytest.mark.asyncio
+async def test_assign_requires_active_hr_and_reject_requires_reason(intake):
+    service, factory, manager_id, session_id = intake
+    async with factory() as db, db.begin():
+        recruitment = await db.get(RecruitmentSessionModel, session_id)
+        recruitment.assigned_hr_id = None
+    with pytest.raises(GmailOAuthError) as error:
+        await service.change('a' * 64, manager_id, 'assign', '', session_id)
+    assert error.value.status == 409
+    with pytest.raises(GmailOAuthError):
+        await service.change('a' * 64, manager_id, 'reject', ' ', None)
 
 
 @pytest.mark.asyncio

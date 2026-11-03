@@ -10,6 +10,7 @@ from modules.auth.presentation.dependencies import require_hr, require_hr_manage
 from modules.email_cv.google_client import GmailOAuthError
 from modules.email_cv.service import GmailOAuthService
 from modules.email_cv.sync import GmailCvSyncService
+from modules.email_cv.auto_sync import GmailAutoSyncService
 from modules.users.domain.entities import User
 
 router = APIRouter(prefix='/email-cv', tags=['email-cv'], route_class=DishkaRoute)
@@ -101,13 +102,17 @@ async def connection_status(
     response: Response,
     actor: Annotated[User, Depends(require_hr_manager)],
     service: FromDishka[GmailOAuthService],
+    auto_sync: FromDishka[GmailAutoSyncService],
 ) -> dict:
     try:
         data = await service.status()
+        data['auto_sync'] = await auto_sync.status()
     except GmailOAuthError as error:
         raise HTTPException(error.status, error.detail) from None
     response.headers['Cache-Control'] = 'no-store'
     return {'success': True, 'data': data}
 
+
 from modules.email_cv.intake_api import router as intake_router
+
 router.include_router(intake_router)

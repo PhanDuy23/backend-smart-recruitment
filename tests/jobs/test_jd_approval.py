@@ -133,7 +133,7 @@ async def test_reject_jd():
         await service.reject(actor_id, jd_id, reason='  ')
     assert exc_info.value.status == 422
 
-    rejected = await service.reject(hr_manager_id=actor_id, identity=jd_id, reason='No budget.')
+    rejected = await service.reject(actor=actor_id, identity=jd_id, reason='No budget.')
     assert rejected.status == 'REJECTED'
     assert added_events[0].action == 'REJECTED'
 
@@ -180,7 +180,10 @@ async def test_request_changes_and_resubmit():
 
 
 @pytest.mark.asyncio
-async def test_session_lifecycle():
+async def test_session_lifecycle(monkeypatch):
+    from core.config import settings
+
+    monkeypatch.setattr(settings.gmail, 'mailbox', 'recruitment@gmail.com')
     jd_id = uuid4()
     hm_id = uuid4()
     hr_id = uuid4()
@@ -197,7 +200,9 @@ async def test_session_lifecycle():
         created_at=datetime.now(UTC),
         updated_at=datetime.now(UTC),
     )
-    hm_user = UserModel(id=hm_id, fullname='HM User', role='HIRING_MANAGER', is_active=True)
+    hm_user = UserModel(
+        id=hm_id, fullname='HM User', role='HIRING_MANAGER', is_active=True
+    )
     hr_user = UserModel(id=hr_id, fullname='HR User', role='HR', is_active=True)
 
     added_sessions = []
@@ -205,6 +210,7 @@ async def test_session_lifecycle():
         execute=AsyncMock(
             side_effect=[
                 Mock(scalar_one_or_none=Mock(return_value=jd)),
+                Mock(scalar_one=Mock(return_value=False)),
                 Mock(scalar_one=Mock(return_value=False)),
             ]
         ),
@@ -218,7 +224,6 @@ async def test_session_lifecycle():
     dto = CreateSessionRequest(
         jd_id=jd_id,
         assigned_hr_id=hr_id,
-        intake_code='fe001',
         headcount=2,
         salary_min=Decimal('10000000'),
         salary_max=Decimal('20000000'),
@@ -226,7 +231,8 @@ async def test_session_lifecycle():
     )
     res = await service.create(dto)
     assert res.status == 'OPEN'
-    assert res.intake_code == 'fe001'
+    assert res.intake_code.startswith('cv-')
+    assert res.application_email == f'recruitment+{res.intake_code}@gmail.com'
     assert res.headcount == 2
     assert res.assigned_hr_name == 'HR User'
     assert res.hiring_manager_name == 'HM User'
@@ -260,7 +266,9 @@ async def test_session_listing_for_three_roles():
     await service.listing(hm_actor, 1, 20, None, None, None, None, '')
     hm_params = executed_queries[0].compile().params
     assert hm_actor.id in hm_params.values()
-    assert 'hiring_manager_id' in str(executed_queries[0]) or 'created_by' in str(executed_queries[0])
+    assert 'hiring_manager_id' in str(executed_queries[0]) or 'created_by' in str(
+        executed_queries[0]
+    )
 
     # 3. HR Manager: see all sessions without personal filter
     executed_queries.clear()

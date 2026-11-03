@@ -54,6 +54,10 @@ class AuthConfig(BaseModel):
 
 
 class GmailConfig(BaseModel):
+    auto_sync_enabled: bool = True
+    sync_interval_seconds: int = Field(default=60, ge=60, le=3600)
+    sync_batch_size: int = Field(default=10, ge=1, le=20)
+    sync_max_backoff_seconds: int = Field(default=3600, ge=60, le=86400)
     client_id: str = ''
     client_secret: Secret[str] = Secret('')
     redirect_uri: str = 'http://localhost:8000/api/v1/email-cv/oauth/callback'

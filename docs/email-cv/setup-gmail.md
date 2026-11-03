@@ -124,3 +124,8 @@ URL deploy trên chỉ là ví dụ. Khi có tên miền thật, thêm URL vào 
 - [Gmail API scopes](https://developers.google.com/workspace/gmail/api/auth/scopes): phạm vi truy cập và phân loại quyền.
 - [Manage OAuth Clients](https://support.google.com/cloud/answer/15549257): cấu hình client và tùy chọn AI agent.
 - [Gmail API usage limits](https://developers.google.com/workspace/gmail/api/reference/quota): quota và ngưỡng sử dụng.
+
+
+## Chạy đồng bộ nền
+
+Áp dụng migration gmail_sync_states trước khi bật worker. Mặc định GMAIL__AUTO_SYNC_ENABLED=true, chu kỳ 60 giây, batch 10. Kết nối OAuth bằng HR Manager như cũ; worker tự chạy theo lifespan BE. Xem [hướng dẫn cấu hình và DB](auto-sync.md).

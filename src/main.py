@@ -1,4 +1,6 @@
 import uvicorn
+import asyncio
+from contextlib import asynccontextmanager, suppress
 
 import modules.cv.infrastructure.persistence.models
 import modules.jobs.models  # noqa: F401
@@ -41,6 +43,43 @@ app = create_default_app(
         cv_list_router,
     ],
 )
+
+# Run only inside the serving process lifespan (not the reload supervisor).
+original_lifespan = app.router.lifespan_context
+
+
+@asynccontextmanager
+async def application_lifespan(application):
+    async with original_lifespan(application):
+        task = None
+        if settings.gmail.auto_sync_enabled:
+
+            async def run_gmail():
+                from modules.email_cv.auto_sync import GmailAutoSyncService
+
+                while True:
+                    try:
+                        worker = await application.state.dishka_container.get(
+                            GmailAutoSyncService
+                        )
+                        await worker.run()
+                    except Exception as error:
+                        application.state.logger.error(
+                            'Cannot start Gmail worker', error_type=type(error).__name__
+                        )
+                        await asyncio.sleep(settings.gmail.sync_interval_seconds)
+
+            task = asyncio.create_task(run_gmail(), name='gmail-auto-sync')
+        try:
+            yield
+        finally:
+            if task:
+                task.cancel()
+                with suppress(asyncio.CancelledError):
+                    await task
+
+
+app.router.lifespan_context = application_lifespan
 
 if __name__ == '__main__':
     uvicorn.run(
