@@ -311,6 +311,10 @@ class SessionCvItemResponse(BaseModel):
     file_name: str | None = None
     status: Literal['PENDING', 'APPROVED', 'REJECTED']
     status_label: str
+    screening_result: Literal['PENDING', 'PASSED', 'REJECTED'] = 'PENDING'
+    screening_note: str | None = None
+    screened_by: UUID | None = None
+    screened_at: datetime | None = None
     imported_at: datetime | None = None
 
 

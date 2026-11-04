@@ -10,7 +10,12 @@ from sqlactive import DBConnection
 from sqlalchemy import delete, update
 
 from core.config import GmailConfig
-from modules.email_cv.google_client import SCOPE, GmailOAuthError, GoogleGmailClient
+from modules.email_cv.google_client import (
+    SCOPE,
+    OAUTH_SCOPES,
+    GmailOAuthError,
+    GoogleGmailClient,
+)
 from modules.email_cv.models import GmailConnection, GmailSyncState, OAuthState
 from modules.users.domain.enums import Role
 from modules.users.infrastructure.persistence.models.orm import UserModel
@@ -101,7 +106,7 @@ class GmailOAuthService:
                 'client_id': self.config.client_id,
                 'redirect_uri': self.config.redirect_uri,
                 'response_type': 'code',
-                'scope': SCOPE,
+                'scope': OAUTH_SCOPES,
                 'access_type': 'offline',
                 'prompt': 'consent',
                 'state': state,
@@ -164,9 +169,10 @@ class GmailOAuthService:
                 'code_verifier': verifier,
             }
         )
-        if SCOPE not in str(body.get('scope', '')).split():
+        if not set(OAUTH_SCOPES.split()) <= set(str(body.get('scope', '')).split()):
             raise GmailOAuthError(
-                'Gmail read-only permission was not granted. Connect again.', 409
+                'Cần cấp quyền đọc và gửi Gmail. Kết nối lại và chấp thuận cả hai quyền.',
+                409,
             )
         mailbox = await self.google.mailbox(body['access_token'])
         if mailbox != self.config.mailbox.strip().lower():

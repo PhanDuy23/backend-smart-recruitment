@@ -54,6 +54,14 @@ class AuthConfig(BaseModel):
 
 
 class GmailConfig(BaseModel):
+    sender_name: str = Field(
+        default='Bộ phận tuyển dụng',
+        min_length=1,
+        max_length=100,
+        pattern=r'^[^\r\n]+$',
+    )
+    outbound_enabled: bool = True
+    outbound_interval_seconds: int = Field(default=5, ge=2, le=300)
     auto_sync_enabled: bool = True
     sync_interval_seconds: int = Field(default=60, ge=60, le=3600)
     sync_batch_size: int = Field(default=10, ge=1, le=20)

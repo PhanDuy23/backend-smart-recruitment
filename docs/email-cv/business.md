@@ -84,3 +84,8 @@ Nguồn chính thức để đọc lại:
 ## Bổ sung tự động nhận CV
 
 Hệ thống tự lấy thay đổi Gmail khi BE chạy, không cần bấm nhận CV. Lần đầu đồng bộ bù Inbox rồi chuyển sang history.list. Không tự extract/duyệt. Chi tiết tại [auto-sync.md](auto-sync.md).
+
+
+## Thông báo đạt vòng CV — 03/11/2026
+
+BE đã tách kết quả sàng lọc PASSED/REJECTED khỏi trạng thái tiếp nhận ACCEPTED. Chỉ HR phụ trách phiên OPEN xác nhận kết quả và yêu cầu gửi; kết quả PASSED không tự gửi mail. Gmail chung gửi từ hàng chờ, HR xem trước/chỉnh nội dung và xác nhận người nhận; lưu lịch sử và lỗi. HR Manager chỉ xem theo dõi. Thêm 4 cột screening vào gmail_cv_imports và một bảng candidate_emails; không thêm bảng applications. Chưa triển khai đặt lịch phỏng vấn hoặc đọc phản hồi. Xem [API, schema và cách kiểm thử](candidate-emails.md).
