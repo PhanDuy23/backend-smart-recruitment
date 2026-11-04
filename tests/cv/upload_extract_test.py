@@ -1,5 +1,6 @@
 from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock
+from uuid import uuid4
 
 import pytest
 from dishka import Provider, Scope, make_async_container
@@ -36,11 +37,21 @@ from modules.cv.infrastructure.persistence.repositories.mock import (
     MockWorkExperienceRepository,
 )
 from modules.cv.presentation.api import cv_upload_router
+from tests.cv.upload_helpers import mock_s3_storage
+
+SESSION_ID = str(uuid4())
 
 
 @pytest.fixture
 def pipeline(tmp_path, monkeypatch, mock_profile_extractor):
-    monkeypatch.setattr(settings.upload, 'upload_dir', str(tmp_path))
+    monkeypatch.setattr(
+        'modules.cv.application.use_cases.upload_and_extract_cv.ensure_session_accepts_manual_upload',
+        AsyncMock(),
+    )
+    monkeypatch.setattr(
+        'modules.cv.application.use_cases.upload_and_extract_cv.record_manual_cv_import',
+        AsyncMock(),
+    )
     candidates = MockCandidateRepository()
     cvs = MockCvRepository()
     files = MockCvFileRepository()
@@ -57,8 +68,9 @@ def pipeline(tmp_path, monkeypatch, mock_profile_extractor):
         MockLanguageRepository(),
         MockCvLanguageRepository(),
     )
+    storage = mock_s3_storage()
     handler = UploadAndExtractCvHandler(
-        UploadCvFileHandler(candidates, cvs, files),
+        UploadCvFileHandler(candidates, cvs, files, storage),
         ExtractCVHandler(CVFileParser(), mock_profile_extractor),
         details,
         cvs,
@@ -79,6 +91,7 @@ def test_upload_extracts_real_cv_before_returning(pipeline, filename):
     sample = Path(__file__).parents[1] / 'fixtures' / 'cv' / filename
     response = client.post(
         '/api/v1/cvs/upload',
+        data={'recruitment_session_id': SESSION_ID},
         files={'file': (filename, sample.read_bytes())},
     )
     assert response.status_code == 201, response.text
@@ -94,21 +107,21 @@ def test_upload_extracts_real_cv_before_returning(pipeline, filename):
     stored_file = files.all_raw()[0]
     assert stored_file.extracted_text
     assert stored_file.file_name == filename
-    assert Path(stored_file.file_path).read_bytes() == sample.read_bytes()
+    assert stored_file.file_path.startswith('s3://')
     assert educations.all_raw()[0].institution == 'Test University'
     assert educations.all_raw()[0].description
 
 
-def test_corrupt_file_marks_cv_and_file_failed(pipeline):
+def test_corrupt_file_rejected_before_persist(pipeline):
     client, _, cvs, files, _, _ = pipeline
     response = client.post(
         '/api/v1/cvs/upload',
+        data={'recruitment_session_id': SESSION_ID},
         files={'file': ('broken.pdf', b'not a PDF')},
     )
     assert response.status_code == 422
-    assert cvs.all_raw()[0].processing_status == 'failed'
-    assert files.all_raw()[0].processing_status == 'failed'
-    assert Path(files.all_raw()[0].file_path).exists()
+    assert cvs.all_raw() == []
+    assert files.all_raw() == []
 
 
 def test_save_failure_does_not_return_success(pipeline, monkeypatch, caplog):
@@ -119,6 +132,7 @@ def test_save_failure_does_not_return_success(pipeline, monkeypatch, caplog):
     sample = Path(__file__).parents[1] / 'fixtures' / 'cv' / 'Sample CV.docx'
     response = client.post(
         '/api/v1/cvs/upload',
+        data={'recruitment_session_id': SESSION_ID},
         files={'file': ('cv.docx', sample.read_bytes())},
     )
     assert response.status_code == 500
@@ -158,6 +172,7 @@ def test_provider_failure_keeps_text_and_marks_failed(
     sample = Path(__file__).parents[1] / 'fixtures' / 'cv' / 'Sample CV.docx'
     response = client.post(
         '/api/v1/cvs/upload',
+        data={'recruitment_session_id': SESSION_ID},
         files={'file': ('cv.docx', sample.read_bytes())},
     )
     assert response.status_code == expected_status

@@ -1,6 +1,8 @@
+from uuid import UUID
+
 from dishka import FromDishka
 from dishka.integrations.fastapi import DishkaRoute
-from fastapi import APIRouter, HTTPException, UploadFile, status
+from fastapi import APIRouter, Form, HTTPException, UploadFile, status
 
 from core.config import settings
 from modules.ai.extract.domain.exceptions import (
@@ -23,6 +25,8 @@ from modules.cv.domain.constants import (
 )
 from modules.cv.presentation.dtos import UploadCvFileResponseDTO
 from modules.cv.presentation.endpoints import CV_PREFIX, CV_UPLOAD
+from modules.email_cv.google_client import GmailOAuthError
+from modules.jobs.manual_upload_session import ManualUploadSessionError
 from shared.presentation.responses import DataResponse, data_response
 
 router = APIRouter(
@@ -38,17 +42,16 @@ router = APIRouter(
     summary=f'Upload and extract a CV (PDF / DOCX, max {MAX_CV_FILE_SIZE_MB} MB)',
 )
 async def upload_cv_file(
-    file: UploadFile,
     handler: FromDishka[UploadAndExtractCvHandler],
+    file: UploadFile,
+    recruitment_session_id: UUID = Form(...),
 ) -> DataResponse[UploadCvFileResponseDTO]:
-    # Presentation chỉ đọc bytes và build command — không validate gì
     content = await file.read()
 
     command = UploadCvFileCommand(
         original_filename=file.filename or 'upload',
         file_content=content,
-        upload_dir=settings.upload.upload_dir,
-        # max_file_size_bytes lấy từ config nếu override, mặc định từ domain constant
+        recruitment_session_id=recruitment_session_id,
         max_file_size_bytes=settings.upload.max_file_size_bytes,
     )
     result = await handler.handle(command)
@@ -56,6 +59,10 @@ async def upload_cv_file(
     if not result:
         exc = result.unwrap_error()
         msg = str(exc)
+        if isinstance(exc, ManualUploadSessionError):
+            raise HTTPException(exc.status_code, detail=msg)
+        if isinstance(exc, GmailOAuthError):
+            raise HTTPException(exc.status, detail=exc.detail)
         if isinstance(exc, ExtractionTimeoutError):
             raise HTTPException(status.HTTP_504_GATEWAY_TIMEOUT, detail=msg)
         if isinstance(exc, (ExtractionConfigError, ExtractionUnavailableError)):

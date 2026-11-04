@@ -1,5 +1,6 @@
 from dishka import Provider, Scope
 
+from core.config import settings
 from modules.cv.application.use_cases.list_cvs import ListCvsHandler
 from modules.cv.application.use_cases.upload_and_extract_cv import (
     UploadAndExtractCvHandler,
@@ -55,8 +56,14 @@ from modules.cv.infrastructure.persistence.repositories.skill_repository import 
 from modules.cv.infrastructure.persistence.repositories.work_experience_repository import (
     SQLWorkExperienceRepository,
 )
+from modules.email_cv.storage import S3CvStorage
+
+def get_cv_s3_storage() -> S3CvStorage:
+    return S3CvStorage(settings.s3)
+
 
 cv_file_provider = Provider(scope=Scope.APP)
+cv_file_provider.provide(get_cv_s3_storage)
 cv_file_provider.provide(UploadCvFileHandler)
 cv_file_provider.provide(UpsertCvDetailHandler)
 cv_file_provider.provide(UploadAndExtractCvHandler)

@@ -1,5 +1,6 @@
 from importlib import import_module
 from pathlib import Path
+from unittest.mock import AsyncMock
 from uuid import uuid4
 
 import pytest
@@ -36,9 +37,26 @@ async def test_real_sql_repositories_upload_extract_and_query(
     monkeypatch,
     mock_profile_extractor,
 ) -> None:
+    session_id = uuid4()
     monkeypatch.setattr(
         'modules.ai.extract.di.GeminiProfileExtractor',
         lambda _config: mock_profile_extractor,
+    )
+    monkeypatch.setattr(
+        'modules.cv.application.use_cases.upload_and_extract_cv.ensure_session_accepts_manual_upload',
+        AsyncMock(),
+    )
+    monkeypatch.setattr(
+        'modules.cv.application.use_cases.upload_and_extract_cv.record_manual_cv_import',
+        AsyncMock(),
+    )
+    monkeypatch.setattr(
+        'modules.cv.application.use_cases.upload_cv_file.S3CvStorage.put',
+        AsyncMock(),
+    )
+    monkeypatch.setattr(
+        'modules.cv.application.use_cases.upload_cv_file.S3CvStorage.configured',
+        lambda self: None,
     )
     conn = DBConnection('sqlite+aiosqlite:///:memory:')
     await conn.init_db(BaseModel)
@@ -53,7 +71,7 @@ async def test_real_sql_repositories_upload_extract_and_query(
             UploadCvFileCommand(
                 original_filename=sample.name,
                 file_content=sample.read_bytes(),
-                upload_dir=str(tmp_path),
+                recruitment_session_id=session_id,
             )
         )
         assert result, str(result.unwrap_error()) if not result else ''
@@ -87,7 +105,7 @@ async def test_real_sql_repositories_upload_extract_and_query(
             UploadCvFileCommand(
                 original_filename=sample.name,
                 file_content=sample.read_bytes(),
-                upload_dir=str(tmp_path),
+                recruitment_session_id=session_id,
             )
         )
         assert repeated, str(repeated.unwrap_error()) if not repeated else ''
@@ -115,7 +133,7 @@ async def test_real_sql_repositories_upload_extract_and_query(
             UploadCvFileCommand(
                 original_filename=sample.name,
                 file_content=sample.read_bytes(),
-                upload_dir=str(tmp_path),
+                recruitment_session_id=session_id,
             )
         )
         assert repeated, str(repeated.unwrap_error()) if not repeated else ''
