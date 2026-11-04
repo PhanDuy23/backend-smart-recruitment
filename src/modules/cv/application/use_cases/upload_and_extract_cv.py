@@ -1,5 +1,6 @@
 """Upload a CV and persist extracted information before returning to the client."""
 
+import tempfile
 from pathlib import Path
 
 from simple_result import Err, Ok, Result
@@ -10,6 +11,7 @@ from modules.ai.embed.embeding_main import build_embed_input, embedding_cv
 from modules.ai.extract.application.extract_cv import ExtractCVHandler
 from modules.ai.extract.domain.exceptions import ExtractionError
 from modules.cv.application.extracted_profile_mapper import map_extracted_profile
+from modules.cv.application.manual_cv_intake import record_manual_cv_import
 from modules.cv.application.use_cases.upload_cv_file import (
     UploadCvFileCommand,
     UploadCvFileHandler,
@@ -23,6 +25,10 @@ from modules.cv.domain.enums import CvProcessingStatus
 from modules.cv.domain.interfaces.candidate_repository import CandidateRepositoryABC
 from modules.cv.domain.interfaces.cv_file_repository import CvFileRepositoryABC
 from modules.cv.domain.interfaces.cv_repository import CvRepositoryABC
+from modules.jobs.manual_upload_session import (
+    ManualUploadSessionError,
+    ensure_session_accepts_manual_upload,
+)
 
 logger = get_app_logger('cv.upload')
 
@@ -42,6 +48,14 @@ def _unwrap[T](result: Result[T, Exception], error_type: type[Exception]) -> T:
             raise error
         raise error_type(str(error)) from error
     return result.unwrap_value()
+
+
+def _parse_path(command: UploadCvFileCommand) -> Path:
+    suffix = Path(command.original_filename).suffix.lower()
+    temp = tempfile.NamedTemporaryFile(suffix=suffix, delete=False)
+    temp.write(command.file_content)
+    temp.close()
+    return Path(temp.name)
 
 
 class UploadAndExtractCvHandler:
@@ -67,6 +81,13 @@ class UploadAndExtractCvHandler:
         self,
         command: UploadCvFileCommand,
     ) -> Result[UploadCvFileResult, Exception]:
+        try:
+            await ensure_session_accepts_manual_upload(
+                self._db_conn, command.recruitment_session_id
+            )
+        except ManualUploadSessionError as error:
+            return Err(error)
+
         uploaded = await self._upload.handle(command)
         if not uploaded:
             error = uploaded.unwrap_error()
@@ -77,14 +98,31 @@ class UploadAndExtractCvHandler:
             )
             return Err(error)
         result = uploaded.unwrap_value()
+        try:
+            await record_manual_cv_import(
+                self._db_conn,
+                cv_id=result.cv.id,
+                cv_file_id=result.cv_file.id,
+                filename=result.cv_file.file_name,
+                s3_key=result.s3_key,
+                recruitment_session_id=result.recruitment_session_id,
+            )
+        except Exception as error:
+            logger.exception(
+                'Could not link manual upload to recruitment session',
+                cv_id=str(result.cv.id),
+            )
+            return Err(CvPersistenceError(str(error)))
+
+        parse_path: Path | None = None
         step = 'set_processing_status'
         try:
+            parse_path = _parse_path(command)
             await self._set_status(result, CvProcessingStatus.PROCESSING)
             step = 'parse'
-            parsed = await self._extract.parse(Path(result.cv_file.file_path))
+            parsed = await self._extract.parse(parse_path)
             text = _unwrap(parsed, CvExtractionError)
             result.cv_file.extracted_text = text
-            # Preserve parsed text even when Gemini or detail persistence fails.
             step = 'save_extracted_text'
             await self._update_file(result)
             step = 'extract'
@@ -152,6 +190,9 @@ class UploadAndExtractCvHandler:
             ):
                 return Err(error)
             return Err(CvPersistenceError(str(error)))
+        finally:
+            if parse_path is not None:
+                parse_path.unlink(missing_ok=True)
         return Ok(result)
 
     async def _update_file(self, result: UploadCvFileResult) -> None:
