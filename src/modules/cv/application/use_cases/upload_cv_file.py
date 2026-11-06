@@ -7,7 +7,11 @@ from uuid import UUID
 
 from simple_result import Err, Ok, Result
 
-from modules.cv.domain.constants import ALLOWED_CV_EXTENSIONS, MAX_CV_FILE_SIZE_BYTES
+from modules.cv.domain.constants import (
+    ALLOWED_CV_EXTENSIONS,
+    MANUAL_CV_S3_PREFIX,
+    MAX_CV_FILE_SIZE_BYTES,
+)
 from modules.cv.domain.entities.candidate import Candidate
 from modules.cv.domain.entities.cv import Cv
 from modules.cv.domain.entities.cv_file import CvFile
@@ -110,9 +114,7 @@ class UploadCvFileHandler:
             return Err(error)
 
         file_id = uuid.uuid4()
-        key = (
-            f'{self._storage.config.prefix.strip("/")}/manual/{file_id}{suffix}'
-        ).lstrip('/')
+        key = f'{MANUAL_CV_S3_PREFIX.strip("/")}/{file_id}{suffix}'.lstrip('/')
         mime = _mime_type(suffix)
 
         try:

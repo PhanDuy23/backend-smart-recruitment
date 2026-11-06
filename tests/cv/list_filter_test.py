@@ -1,14 +1,16 @@
+import json
 import pytest
 from datetime import UTC, datetime
 from uuid import uuid4
-from modules.email_cv.models import Base as GmailBase, GmailCvImport
-from sqlalchemy import update
+from core.persistence.orm import AppBase
+from modules.email_cv.models import GmailCvImport
+from sqlalchemy import event, update
 from sqlactive import DBConnection
 
 import modules.cv.infrastructure.persistence.models  # noqa: F401
+import modules.email_cv.models  # noqa: F401
 from modules.cv.application.use_cases.list_cvs import ListCvsCommand, ListCvsHandler
 from modules.cv.domain.enums import CvProcessingStatus, CvStatus, SkillType
-from modules.cv.infrastructure.persistence.models.orm import BaseModel
 from modules.cv.infrastructure.persistence.models.tables.candidate import CandidateModel
 from modules.cv.infrastructure.persistence.models.tables.cv import CvModel
 from modules.cv.infrastructure.persistence.models.tables.skill import (
@@ -29,9 +31,16 @@ from modules.cv.presentation.dtos.list_cv_filter import (
 @pytest.mark.asyncio
 async def test_list_cvs_filter_by_skill_and_search() -> None:
     conn = DBConnection('sqlite+aiosqlite:///:memory:')
-    await conn.init_db(BaseModel)
-    async with conn.async_sessionmaker() as session, session.begin():
-        await session.run_sync(lambda s: GmailBase.metadata.create_all(s.connection()))
+    event.listen(
+        conn.async_engine.sync_engine,
+        'connect',
+        lambda c, _: c.create_function(
+            'jsonb_typeof',
+            1,
+            lambda s: 'array' if isinstance(json.loads(s), list) else 'object',
+        ),
+    )
+    await conn.init_db(AppBase)
     try:
         candidate = CandidateModel(
             full_name='Nguyen Van Test',

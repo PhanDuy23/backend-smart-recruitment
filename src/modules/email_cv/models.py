@@ -4,12 +4,22 @@ from uuid import UUID
 from sqlalchemy import Boolean, DateTime, ForeignKey, String, Text, func
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
+from core.persistence.orm import AppBase
+from modules.jobs.models import RecruitmentSessionModel
+from modules.users.infrastructure.persistence.models.orm import UserModel
 
-class Base(DeclarativeBase):
-    pass
+
+class GmailTableBase(DeclarativeBase):
+    """Gmail ORM tables share AppBase.metadata but must not use sqlactive TimestampMixin.
+
+    ActiveRecordBaseModel adds created_at/updated_at; legacy gmail_* tables have no such columns.
+    """
+
+    __abstract__ = True
+    metadata = AppBase.metadata
 
 
-class OAuthState(Base):
+class OAuthState(GmailTableBase):
     __tablename__ = 'gmail_oauth_states'
 
     state_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
@@ -19,7 +29,7 @@ class OAuthState(Base):
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
-class GmailConnection(Base):
+class GmailConnection(GmailTableBase):
     __tablename__ = 'gmail_connections'
 
     id: Mapped[str] = mapped_column(String(20), primary_key=True)
@@ -33,7 +43,7 @@ class GmailConnection(Base):
     requires_reconnect: Mapped[bool] = mapped_column(Boolean, default=False)
 
 
-class GmailSyncState(Base):
+class GmailSyncState(GmailTableBase):
     __tablename__ = 'gmail_sync_states'
 
     id: Mapped[str] = mapped_column(String(20), primary_key=True)
@@ -50,11 +60,7 @@ class GmailSyncState(Base):
     consecutive_failures: Mapped[int] = mapped_column(default=0, server_default='0')
 
 
-from modules.jobs.models import RecruitmentSessionModel
-from modules.users.infrastructure.persistence.models.orm import UserModel
-
-
-class GmailCvImport(Base):
+class GmailCvImport(GmailTableBase):
     __tablename__ = 'gmail_cv_imports'
 
     id: Mapped[str] = mapped_column(String(64), primary_key=True)
@@ -78,7 +84,7 @@ class GmailCvImport(Base):
     imported_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
-class GmailIntakeEvent(Base):
+class GmailIntakeEvent(GmailTableBase):
     __tablename__ = 'gmail_intake_events'
 
     id: Mapped[UUID] = mapped_column(primary_key=True)
@@ -96,3 +102,7 @@ class GmailIntakeEvent(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
+
+
+# Backwards compat: tests and older imports use `Base` from this module
+Base = GmailTableBase

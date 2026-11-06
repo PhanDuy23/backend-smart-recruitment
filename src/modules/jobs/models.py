@@ -6,7 +6,6 @@ from sqlalchemy import (
     CheckConstraint,
     DateTime,
     ForeignKey,
-    MetaData,
     Integer,
     Numeric,
     String,
@@ -17,14 +16,18 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
+from core.persistence.orm import AppBase
 from modules.users.infrastructure.persistence.models.orm import UserModel
 
 
-class Base(DeclarativeBase):
-    metadata = MetaData(naming_convention=UserModel.metadata.naming_convention)
+class JobsAuxTableBase(DeclarativeBase):
+    """Use AppBase.metadata but not sqlactive TimestampMixin (some JD tables have no updated_at)."""
+
+    __abstract__ = True
+    metadata = AppBase.metadata
 
 
-class JobDescriptionModel(Base):
+class JobDescriptionModel(AppBase):
     __tablename__ = 'job_descriptions'
     __table_args__ = (
         CheckConstraint(
@@ -78,7 +81,7 @@ class JobDescriptionModel(Base):
     )
 
 
-class RecruitmentSessionModel(Base):
+class RecruitmentSessionModel(AppBase):
     __tablename__ = 'recruitment_sessions'
     __table_args__ = (
         CheckConstraint("status IN ('OPEN', 'CLOSED')", name='session_status'),
@@ -130,7 +133,7 @@ class RecruitmentSessionModel(Base):
     )
 
 
-class JdApprovalEventModel(Base):
+class JdApprovalEventModel(JobsAuxTableBase):
     __tablename__ = 'jd_approval_events'
     __table_args__ = (
         CheckConstraint(
@@ -152,3 +155,7 @@ class JdApprovalEventModel(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
+
+
+# Backwards compat (migrations/tests): old `DeclarativeBase` was named Base
+Base = AppBase

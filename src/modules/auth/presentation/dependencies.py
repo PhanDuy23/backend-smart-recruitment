@@ -82,3 +82,14 @@ async def require_hr(
             status_code=403, detail='HR or HR Manager permission required.'
         )
     return user
+
+
+async def require_session_viewer(
+    user: Annotated[User, Depends(get_current_user)],
+) -> User:
+    if user.role not in (Role.HR_MANAGER, Role.HR, Role.HIRING_MANAGER):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail='Chức năng dành cho HR Manager, HR hoặc Hiring Manager.',
+        )
+    return user

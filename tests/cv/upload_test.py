@@ -15,6 +15,7 @@ import io
 import uuid
 from collections.abc import Generator
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, Mock
 
 import pytest
@@ -53,8 +54,10 @@ from modules.cv.infrastructure.persistence.repositories.mock import (
     MockSkillRepository,
     MockWorkExperienceRepository,
 )
+from modules.auth.presentation.dependencies import require_session_viewer
 from modules.cv.presentation.api import cv_upload_router
 from modules.cv.presentation.endpoints import CV_PREFIX, CV_UPLOAD
+from modules.users.domain.enums import Role
 from tests.cv.upload_helpers import mock_s3_storage
 
 # ── Constants ──────────────────────────────────────────────────────────────────
@@ -142,6 +145,10 @@ def client(
 ) -> Generator[TestClient]:
     app = create_app(container=container, routers=[cv_upload_router])
     register_middlewares(app, include_rate_limit=False)
+    app.dependency_overrides[require_session_viewer] = lambda: SimpleNamespace(
+        id=uuid.uuid4(),
+        role=Role.HR,
+    )
 
     # Override upload_dir để ghi vào tmp directory trong test
     from core.config import settings
@@ -192,6 +199,16 @@ def _upload(
 
 
 # ── Success tests ──────────────────────────────────────────────────────────────
+
+
+def test_upload_without_token_returns_401(
+    container: AsyncContainer,
+    tmp_path_factory,
+) -> None:
+    app = create_app(container=container, routers=[cv_upload_router])
+    register_middlewares(app, include_rate_limit=False)
+    with TestClient(app) as unauthenticated:
+        assert _upload(unauthenticated).status_code == 401
 
 
 def test_upload_pdf_returns_201(client: TestClient) -> None:

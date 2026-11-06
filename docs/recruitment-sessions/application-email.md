@@ -20,7 +20,7 @@ Không dùng semantic để quyết định đích nhận. Không tự extract t
 
 ## API
 
-- POST `/api/v1/recruitment-sessions`: không nhập `intake_code`; BE tự sinh. Gửi mã thủ công trả 422. Thiếu HR trả 422. Gmail cấu hình sai trả 409.
+- POST `/api/v1/recruitment-sessions`: BE luôn tự sinh `intake_code` (`cv-` + hex); giá trị `intake_code` client gửi (nếu có) bị bỏ qua. Thiếu HR trả 422. Gmail cấu hình sai trả 409.
 - GET danh sách, GET chi tiết, POST tạo/đóng và PATCH phiên trả thêm `application_email: string | null` (chỉ đọc).
 - PATCH phiên: thay đổi/xóa mã đã phát hành trả 409; không nhận trường `application_email` từ client.
 - GET `/api/v1/recruitment-sessions/{id}/jd/pdf`: kiểm tra quyền xem phiên (HR được phân công, HM liên quan, HR Manager); phiên phải OPEN và chưa quá hạn, có email, JD sẵn sàng. PDF dùng nội dung JD đã lưu, bổ sung email nhận CV, email liên hệ, hạn nộp theo giờ Việt Nam, mã phiên và mailto có tiêu đề. Header `Cache-Control: no-store`.

@@ -345,12 +345,17 @@ Khi có kết quả từ AI extraction, gọi `UpsertCvDetailHandler`:
 
 **Relationship không tạo migration** — chỉ thay đổi schema DB mới cần migrate.
 
-`migrations/env.py` phải import **tất cả** module models và merge metadata:
+`migrations/env.py` phải import **tất cả** module models; dùng **một** metadata chung:
 ```python
+from core.persistence.orm import AppBase
+
 import modules.users.infrastructure.persistence.models  # noqa: F401
 import modules.cv.infrastructure.persistence.models    # noqa: F401
+import modules.jobs.models  # noqa: F401
+import modules.email_cv.models  # noqa: F401
+import modules.ai.embed.persistence.entity  # noqa: F401
 
-target_metadata = [UsersBaseModel.metadata, CvBaseModel.metadata]
+target_metadata = AppBase.metadata
 ```
 
 ---

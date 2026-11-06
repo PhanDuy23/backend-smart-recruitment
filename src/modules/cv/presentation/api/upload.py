@@ -1,8 +1,12 @@
+from typing import Annotated
 from uuid import UUID
 
 from dishka import FromDishka
 from dishka.integrations.fastapi import DishkaRoute
-from fastapi import APIRouter, Form, HTTPException, UploadFile, status
+from fastapi import APIRouter, Depends, Form, HTTPException, UploadFile, status
+
+from modules.auth.presentation.dependencies import require_session_viewer
+from modules.users.domain.entities import User
 
 from core.config import settings
 from modules.ai.extract.domain.exceptions import (
@@ -42,6 +46,7 @@ router = APIRouter(
     summary=f'Upload and extract a CV (PDF / DOCX, max {MAX_CV_FILE_SIZE_MB} MB)',
 )
 async def upload_cv_file(
+    actor: Annotated[User, Depends(require_session_viewer)],
     handler: FromDishka[UploadAndExtractCvHandler],
     file: UploadFile,
     recruitment_session_id: UUID = Form(...),
@@ -53,6 +58,7 @@ async def upload_cv_file(
         file_content=content,
         recruitment_session_id=recruitment_session_id,
         max_file_size_bytes=settings.upload.max_file_size_bytes,
+        created_by=actor.id,
     )
     result = await handler.handle(command)
 

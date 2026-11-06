@@ -1,7 +1,7 @@
 from datetime import UTC, datetime
 from decimal import Decimal
 from types import SimpleNamespace
-from unittest.mock import AsyncMock, Mock
+from unittest.mock import AsyncMock, Mock, patch
 from uuid import uuid4
 import pytest
 
@@ -175,7 +175,8 @@ async def test_request_changes_and_resubmit():
     )
     assert 'Terraform' in updated.skills
 
-    resubmitted = await hm_service.submit(hm_id, jd_id)
+    with patch('modules.jobs.service.embedding_jd', new_callable=AsyncMock):
+        resubmitted = await hm_service.submit(hm_id, jd_id)
     assert resubmitted.status == 'PENDING_COMPLETION'
 
 

@@ -1,9 +1,30 @@
+import asyncio
 from datetime import UTC, datetime
+from typing import Any
 from uuid import UUID
+
 from sqlalchemy import func, or_, select
 from sqlactive import DBConnection
-from modules.jobs.models import JobDescriptionModel, JdApprovalEventModel
-from modules.jobs.dtos import CreateJd, UpdateJd, JdResponse
+
+from core.logger import get_app_logger
+from modules.ai.embed.dto.jd_embed_input import JdEmbedInputDTO
+from modules.ai.embed.jd_embedding_main import build_jd_embed_input, embedding_jd
+from modules.jobs.dtos import CreateJd, JdResponse, UpdateJd
+from modules.jobs.models import JdApprovalEventModel, JobDescriptionModel
+
+logger = get_app_logger('jobs')
+
+
+async def _run_jd_embed_after_submit(
+    conn: DBConnection, embed_input: JdEmbedInputDTO
+) -> None:
+    try:
+        await embedding_jd(embed_input, conn)
+    except Exception:
+        logger.exception(
+            'JD embedding failed after HM submit (background); search index may be stale',
+            jd_id=str(embed_input.jd_id),
+        )
 
 
 class JdError(Exception):
@@ -105,7 +126,14 @@ class JdService:
             await session.refresh(jd)
             return JdResponse.model_validate(jd)
 
-    async def submit(self, actor: UUID, identity: UUID) -> JdResponse:
+    async def submit(
+        self,
+        actor: UUID,
+        identity: UUID,
+        *,
+        background_tasks: Any | None = None,
+    ) -> JdResponse:
+        embed_input = None
         async with self.conn.async_sessionmaker() as session, session.begin():
             jd = await self.owned(session, actor, identity, lock=True)
             if jd.status == 'PENDING_COMPLETION':
@@ -137,7 +165,15 @@ class JdService:
             )
             await session.flush()
             await session.refresh(jd)
-            return JdResponse.model_validate(jd)
+            embed_input = build_jd_embed_input(jd)
+            response = JdResponse.model_validate(jd)
+
+        if embed_input is not None:
+            if background_tasks is not None:
+                background_tasks.add_task(_run_jd_embed_after_submit, self.conn, embed_input)
+            else:
+                asyncio.create_task(_run_jd_embed_after_submit(self.conn, embed_input))
+        return response
 
     async def delete_draft(self, actor: UUID, identity: UUID) -> None:
         from sqlalchemy import exists
