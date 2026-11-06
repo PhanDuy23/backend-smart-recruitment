@@ -1,4 +1,5 @@
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
 from uuid import uuid4
 
@@ -36,7 +37,9 @@ from modules.cv.infrastructure.persistence.repositories.mock import (
     MockSkillRepository,
     MockWorkExperienceRepository,
 )
+from modules.auth.presentation.dependencies import require_session_viewer
 from modules.cv.presentation.api import cv_upload_router
+from modules.users.domain.enums import Role
 from tests.cv.upload_helpers import mock_s3_storage
 
 SESSION_ID = str(uuid4())
@@ -81,7 +84,12 @@ def pipeline(tmp_path, monkeypatch, mock_profile_extractor):
     provider = Provider(scope=Scope.APP)
     provider.provide(lambda: handler, provides=UploadAndExtractCvHandler)
     container = make_async_container(provider, FastapiProvider())
-    with TestClient(create_app(container, routers=[cv_upload_router])) as client:
+    app = create_app(container, routers=[cv_upload_router])
+    app.dependency_overrides[require_session_viewer] = lambda: SimpleNamespace(
+        id=uuid4(),
+        role=Role.HR,
+    )
+    with TestClient(app) as client:
         yield client, candidates, cvs, files, educations, details
 
 

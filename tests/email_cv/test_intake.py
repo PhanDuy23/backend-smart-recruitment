@@ -10,13 +10,10 @@ from sqlalchemy import event, select, func
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from modules.email_cv.intake import GmailIntakeService
 from modules.email_cv.intake_api import IntakeDecision
-from modules.email_cv.models import Base as GmailBase, GmailCvImport, GmailIntakeEvent
+from core.persistence.orm import AppBase
+from modules.email_cv.models import GmailCvImport, GmailIntakeEvent
 from modules.email_cv.google_client import GmailOAuthError
-from modules.jobs.models import (
-    Base as JobsBase,
-    JobDescriptionModel,
-    RecruitmentSessionModel,
-)
+from modules.jobs.models import JobDescriptionModel, RecruitmentSessionModel
 from modules.users.infrastructure.persistence.models.orm import UserModel
 
 
@@ -33,9 +30,7 @@ async def intake():
         ),
     )
     async with engine.begin() as connection:
-        await connection.run_sync(UserModel.metadata.create_all)
-        await connection.run_sync(JobsBase.metadata.create_all)
-        await connection.run_sync(GmailBase.metadata.create_all)
+        await connection.run_sync(AppBase.metadata.create_all)
     factory = async_sessionmaker(engine, expire_on_commit=False)
     actor_id, jd_id, session_id = uuid4(), uuid4(), uuid4()
     hr_id = uuid4()

@@ -4,9 +4,11 @@ from contextlib import asynccontextmanager, suppress
 
 import modules.cv.infrastructure.persistence.models
 import modules.jobs.models  # noqa: F401
+import modules.email_cv.models  # noqa: F401
 
 # Đăng ký DB models của từng module để init_db() tạo bảng khi khởi động
 import modules.users.infrastructure.persistence.models  # noqa: F401
+import modules.ai.embed.persistence.entity  # noqa: F401
 from modules.jobs.di import provider as jobs_provider
 from modules.jobs.api import router as jobs_router
 from modules.jobs.hr_manager_api import router as hr_manager_jobs_router

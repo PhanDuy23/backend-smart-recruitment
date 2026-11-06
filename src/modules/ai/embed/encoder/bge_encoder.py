@@ -38,8 +38,12 @@ def bge_embed(text: str) -> EmbedResultDTO:
     Returns:
         EmbedResultDTO chứa vector, tên model và số chiều.
     """
+    import numpy as np
+
     model = _get_model()
     output = model.encode(text, batch_size=1, max_length=512)
-    raw = output['dense_vecs'][0]
-    vector: list[float] = raw.tolist() if hasattr(raw, 'tolist') else list(raw)
+    dense = np.asarray(output['dense_vecs'], dtype=np.float32)
+    # batch_size=1 may return shape (1024,) or (1, 1024); [0] on 1-D is wrong.
+    row = dense[0] if dense.ndim > 1 else dense
+    vector: list[float] = row.tolist()
     return EmbedResultDTO(vector=vector, model=_MODEL_NAME, dim=_DIM)
