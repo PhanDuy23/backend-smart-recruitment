@@ -137,6 +137,7 @@ class UploadCvFileHandler:
         cv = (
             Cv.Builder()
             .with_candidate_id(candidate.id)
+            .with_recruitment_session_id(command.recruitment_session_id)
             .with_title(stem)
             .with_status(CvStatus.DRAFT)
             .with_created_by(command.created_by)

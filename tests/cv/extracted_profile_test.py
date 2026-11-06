@@ -2,7 +2,7 @@ from datetime import UTC, date, datetime
 from uuid import uuid4
 
 import pytest
-from sqlalchemy import create_engine, select
+from sqlalchemy import create_engine, select, text
 from sqlalchemy.orm import Session
 
 from modules.ai.extract.domain.cv_profile import (
@@ -46,12 +46,18 @@ from modules.cv.infrastructure.persistence.repositories.mock import (
     MockWorkExperienceRepository,
 )
 
+RECRUITMENT_SESSION_ID = uuid4()
+
 
 @pytest.mark.asyncio
 async def test_partial_profile_can_be_saved() -> None:
 
     candidate = Candidate(full_name='Uploaded CV')
-    cv = Cv(candidate_id=candidate.id, title='Uploaded CV')
+    cv = Cv(
+        candidate_id=candidate.id,
+        title='Uploaded CV',
+        recruitment_session_id=RECRUITMENT_SESSION_ID,
+    )
     profile = CVProfile(
         educations=[Education(description='Education section')],
         work_experiences=[WorkExperience(description='Experience section')],
@@ -105,9 +111,31 @@ def _assert_sql_sections(saved: UpsertCvDetailResult) -> None:
     # Verify real SQL tables accept description-only sections.
     engine = create_engine('sqlite:///:memory:')
     try:
-        BaseModel.metadata.create_all(engine)
+        # FK target must exist before create_all builds cvs (avoid clobbering real ORM table in metadata).
+        with engine.begin() as conn:
+            conn.execute(
+                text(
+                    'CREATE TABLE recruitment_sessions (id TEXT NOT NULL PRIMARY KEY)'
+                )
+            )
+        # Only CV section tables — full metadata may include jobs (jsonb_typeof) from other test imports.
+        BaseModel.metadata.create_all(
+            engine,
+            tables=[
+                CandidateModel.__table__,
+                CvModel.__table__,
+                EducationModel.__table__,
+                WorkExperienceModel.__table__,
+                ProjectModel.__table__,
+                CertificateModel.__table__,
+            ],
+        )
         with Session(engine) as session:
             session.add(CandidateModel.from_entity(saved.candidate))
+            session.execute(
+                text('INSERT INTO recruitment_sessions (id) VALUES (:id)'),
+                {'id': str(saved.cv.recruitment_session_id)},
+            )
             session.add(CvModel.from_entity(saved.cv))
             session.add(EducationModel.from_entity(saved.educations[0]))
             session.add(WorkExperienceModel.from_entity(saved.work_experiences[0]))
@@ -133,7 +161,11 @@ def _assert_sql_sections(saved: UpsertCvDetailResult) -> None:
 
 def test_empty_profile_preserves_upload_identity_and_names() -> None:
     candidate = Candidate(full_name='Original filename')
-    cv = Cv(candidate_id=candidate.id, title='CV title')
+    cv = Cv(
+        candidate_id=candidate.id,
+        title='CV title',
+        recruitment_session_id=RECRUITMENT_SESSION_ID,
+    )
     profile = CVProfile(id=uuid4(), candidate_id=uuid4())
     dto = map_extracted_profile(profile, candidate=candidate, cv=cv)
     assert dto.id == str(cv.id)

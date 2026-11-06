@@ -1,11 +1,12 @@
 from uuid import UUID
 
-from sqlalchemy import select, exists
+from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 from sqlactive import DBConnection, execute
-from modules.email_cv.models import GmailCvImport
+from modules.jobs.models import RecruitmentSessionModel
 
-from modules.cv.application.queries.list_cvs_criteria import ListCvsCriteria
+from modules.cv.application.exceptions import JdCvSimilaritySortError
+from modules.cv.application.queries.list_cvs_criteria import CvListSortField, ListCvsCriteria
 from modules.cv.infrastructure.persistence.models.tables.candidate import CandidateModel
 from modules.cv.infrastructure.persistence.models.tables.cv import CvModel
 from modules.cv.infrastructure.persistence.models.tables.cv_level import CvLevelModel
@@ -16,6 +17,7 @@ from modules.cv.infrastructure.persistence.queries.cv_list_query import (
     build_count_query,
     build_cv_list_id_query,
 )
+from modules.cv.presentation.dtos.jd_cv_match import JdCvMatchDTO
 
 
 class SQLCvListRepository:
@@ -25,30 +27,71 @@ class SQLCvListRepository:
     async def list_filtered(
         self,
         criteria: ListCvsCriteria,
-    ) -> tuple[list[CvModel], dict[UUID, CvLevelModel | None], int]:
-        id_query = build_cv_list_id_query(criteria).where(
-            ~exists().where(
-                GmailCvImport.cv_id == CvModel.id,
-                GmailCvImport.intake_status != 'ACCEPTED',
-            )
-        )
+    ) -> tuple[
+        list[CvModel],
+        dict[UUID, CvLevelModel | None],
+        int,
+        dict[UUID, JdCvMatchDTO],
+    ]:
+        id_query = build_cv_list_id_query(criteria)
         count_result = await execute(self._session, build_count_query(id_query))
         total = int(count_result.scalar_one())
 
         if total == 0:
-            return [], {}, 0
+            return [], {}, 0, {}
+
+        jd_id: UUID | None = None
+        if criteria.sort.field == CvListSortField.JD_CV_SIMILARITY:
+            async with self._session() as session:
+                dialect = session.bind.dialect.name
+            if dialect != 'postgresql':
+                raise JdCvSimilaritySortError(
+                    'JD–CV similarity sort requires PostgreSQL with the pgvector extension.',
+                    status_code=501,
+                )
+            sess_result = await execute(
+                self._session,
+                select(RecruitmentSessionModel.jd_id).where(
+                    RecruitmentSessionModel.id == criteria.recruitment_session_id
+                ),
+            )
+            row = sess_result.one_or_none()
+            if row is None:
+                raise JdCvSimilaritySortError(
+                    'Recruitment session not found.', status_code=404
+                )
+            jd_id = row[0]
 
         page_ids_stmt = apply_sort(
             select(CvModel.id)
             .join(CandidateModel, CvModel.candidate_id == CandidateModel.id)
             .where(CvModel.id.in_(id_query)),
             criteria,
+            jd_id=jd_id,
+            allowed_cv_ids=id_query,
         )
         page_ids_stmt = page_ids_stmt.offset(criteria.skip).limit(criteria.page_size)
         ids_result = await execute(self._session, page_ids_stmt)
-        cv_ids = list(ids_result.scalars().all())
+        cv_rows = ids_result.all()
+        cv_ids = [r[0] for r in cv_rows]
+        jd_match_by_id: dict[UUID, JdCvMatchDTO] = {}
+        if criteria.sort.field == CvListSortField.JD_CV_SIMILARITY:
+            assert jd_id is not None
+            agg = criteria.jd_cv_match_aggregate.value
+            for row in cv_rows:
+                cv_id = row[0]
+                pair_count = int(row[2] or 0) if len(row) > 2 else 0
+                raw_score = row[1]
+                score = float(raw_score) if raw_score is not None else None
+                jd_match_by_id[cv_id] = JdCvMatchDTO(
+                    jd_id=str(jd_id),
+                    recruitment_session_id=str(criteria.recruitment_session_id),
+                    aggregate=agg,
+                    pair_count=pair_count,
+                    score=score,
+                )
         if not cv_ids:
-            return [], {}, total
+            return [], {}, total, jd_match_by_id
 
         load_stmt = (
             select(CvModel)
@@ -75,4 +118,4 @@ class SQLCvListRepository:
         for level_id in level_ids:
             levels[level_id] = await CvLevelModel.get(level_id)
 
-        return ordered, levels, total
+        return ordered, levels, total, jd_match_by_id

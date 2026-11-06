@@ -16,6 +16,7 @@ from shared.infrastructure.persistence.repositories.mock import MockRepository
 class _MockCvModel(BaseModel):
     id: UUID
     candidate_id: UUID
+    recruitment_session_id: UUID
     cv_level_id: UUID | None = None
     title: str
     summary: str | None = None
@@ -35,6 +36,7 @@ class _MockCvModel(BaseModel):
         return Cv(
             id=self.id,
             candidate_id=self.candidate_id,
+            recruitment_session_id=self.recruitment_session_id,
             cv_level_id=self.cv_level_id,
             title=self.title,
             summary=self.summary,
@@ -56,6 +58,7 @@ class _MockCvModel(BaseModel):
         return cls(
             id=entity.id,
             candidate_id=entity.candidate_id,
+            recruitment_session_id=entity.recruitment_session_id,
             cv_level_id=entity.cv_level_id,
             title=entity.title,
             summary=entity.summary,

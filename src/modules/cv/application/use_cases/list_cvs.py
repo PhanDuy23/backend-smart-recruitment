@@ -41,7 +41,7 @@ class ListCvsHandler:
         criteria = to_list_cvs_criteria(command.filter)
 
         try:
-            models, levels, total = await self._cv_list_repo.list_filtered(
+            models, levels, total, jd_match_by_id = await self._cv_list_repo.list_filtered(
                 criteria,
             )
         except Exception as error:
@@ -51,10 +51,16 @@ class ListCvsHandler:
         expand = criteria.expand
         if expand == CvListExpand.FULL:
             items: list[CvDetailDTO | CvListSummaryDTO] = [
-                to_cv_detail_dto(cv, levels) for cv in models
+                to_cv_detail_dto(cv, levels, jd_match=jd_match_by_id.get(cv.id))
+                for cv in models
             ]
         else:
-            items = [to_cv_list_summary_dto(cv, levels) for cv in models]
+            items = [
+                to_cv_list_summary_dto(
+                    cv, levels, jd_match=jd_match_by_id.get(cv.id)
+                )
+                for cv in models
+            ]
 
         result = ListCvsResult(
             items=items,

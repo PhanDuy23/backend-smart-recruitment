@@ -20,6 +20,7 @@ class SQLCvRepository(
 
     def _apply_update(self, model: CvModel, entity: Cv) -> None:  # type: ignore[override]
         model.candidate_id = entity.candidate_id
+        model.recruitment_session_id = entity.recruitment_session_id
         model.title = entity.title
         model.summary = entity.summary
         model.total_months_of_experience = entity.total_months_of_experience
