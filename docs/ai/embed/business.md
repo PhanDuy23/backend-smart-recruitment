@@ -20,7 +20,7 @@ Sau khi CV được upload và AI extract xong thông tin có cấu trúc, hệ 
 1. System nhận `CvEmbedInputDTO` chứa `cv_id`, toàn bộ nội dung CV đã extract.
 2. Với mỗi section có dữ liệu, system tạo DTO tương ứng và gọi service embed.
 3. Mỗi service: validate nội dung → encode thành vector → lưu vào `cv_embeddings`.
-4. Toàn bộ pipeline commit một lần — nếu bất kỳ bước nào lỗi, rollback toàn bộ.
+4. `embedding_cv()` commit **một lần** sau các section đã gọi. **Lỗi embedding sau upload thủ công** được bắt ở use case (log + tiếp tục) — không rollback CV đã lưu; có thể bổ sung re-embed sau.
 
 ### Luồng thay thế — Re-embed
 
@@ -40,10 +40,10 @@ Nếu nội dung một section rỗng hoặc chỉ có khoảng trắng, section
 |---|---|---|---|
 | `SUMMARY` | Tóm tắt CV 2–3 câu do AI tạo | 1 chunk / CV | ✅ Hoàn thành |
 | `PROFILE` | Tổng số năm kinh nghiệm + summary | 1 chunk / CV | 🔲 Chưa triển khai |
-| `SKILLS` | Toàn bộ kỹ năng gộp lại | 1 chunk / CV | 🔲 Chưa triển khai |
+| `SKILLS` | Toàn bộ kỹ năng gộp lại | 1 chunk / CV | ✅ Hoàn thành (`skill_embed.py`) |
 | `EXPERIENCE` | Mỗi vị trí làm việc | 1 chunk / công ty | 🔲 Chưa triển khai |
 | `EDUCATION` | Toàn bộ học vấn | 1 chunk / CV | 🔲 Chưa triển khai |
-| `PROJECT` | Mỗi dự án | 1 chunk / project | 🔲 Chưa triển khai |
+| `PROJECT` | Mỗi dự án | 1 chunk / CV (gộp danh sách) | ✅ Hoàn thành (`project_embed.py`) |
 | `CERTIFICATE` | Toàn bộ chứng chỉ | 1 chunk / CV | 🔲 Chưa triển khai |
 
 ---

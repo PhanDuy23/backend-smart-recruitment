@@ -2,10 +2,12 @@ from __future__ import annotations
 
 from datetime import datetime
 from decimal import Decimal
+from uuid import UUID
 
 from modules.cv.presentation.dtos.candidate import CandidateDTO
 from modules.cv.presentation.dtos.cv_file import CvFileDTO
 from modules.cv.presentation.dtos.cv_level import CvLevelDTO
+from modules.cv.presentation.dtos.jd_cv_match import JdCvMatchDTO
 from modules.cv.presentation.dtos.work_experience import WorkExperienceDTO
 from shared.presentation.dtos import EntityResponseDTO, ResponseDTO
 
@@ -27,6 +29,7 @@ class CvListCountsDTO(ResponseDTO):
 
 
 class CvListSummaryDTO(EntityResponseDTO):
+    recruitment_session_id: UUID
     title: str
     summary: str | None
     total_months_of_experience: int | None
@@ -42,3 +45,4 @@ class CvListSummaryDTO(EntityResponseDTO):
     current_work: WorkExperienceDTO | None
     skills_preview: list[SkillPreviewDTO]
     counts: CvListCountsDTO
+    jd_match: JdCvMatchDTO | None = None

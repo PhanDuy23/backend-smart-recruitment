@@ -138,6 +138,7 @@ class UploadAndExtractCvHandler:
                     cv_detail=dto,
                     updated_by=command.created_by,
                     reuse_candidate_cv=True,
+                    recruitment_session_id=command.recruitment_session_id,
                 )
             )
             detail = _unwrap(saved, CvPersistenceError)
@@ -153,7 +154,7 @@ class UploadAndExtractCvHandler:
                 embed_dto = dto.model_copy(update={'id': str(detail.cv.id)})
                 await embedding_cv(build_embed_input(embed_dto), self._db_conn)
             except Exception:
-                logger.warning(
+                logger.exception(
                     'CV embedding failed, search index may be stale',
                     cv_id=str(result.cv.id),
                 )

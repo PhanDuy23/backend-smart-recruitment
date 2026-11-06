@@ -18,6 +18,11 @@ class CvModel(BaseModel):
     candidate_id: Mapped[UUID] = mapped_column(
         ForeignKey('candidates.id', ondelete='CASCADE'), nullable=False
     )
+    recruitment_session_id: Mapped[UUID] = mapped_column(
+        ForeignKey('recruitment_sessions.id', ondelete='RESTRICT'),
+        nullable=False,
+        index=True,
+    )
     cv_level_id: Mapped[UUID | None] = mapped_column(
         ForeignKey('cv_levels.id', ondelete='SET NULL'), nullable=True
     )
@@ -100,6 +105,7 @@ class CvModel(BaseModel):
         return Cv(
             id=self.id,
             candidate_id=self.candidate_id,
+            recruitment_session_id=self.recruitment_session_id,
             cv_level_id=self.cv_level_id,
             title=self.title,
             summary=self.summary,
@@ -123,6 +129,7 @@ class CvModel(BaseModel):
         return cls(
             id=entity.id,
             candidate_id=entity.candidate_id,
+            recruitment_session_id=entity.recruitment_session_id,
             cv_level_id=entity.cv_level_id,
             title=entity.title,
             summary=entity.summary,

@@ -63,6 +63,8 @@ class UpsertCvDetailCommand:
     cv_detail: CvDetailDTO
     updated_by: uuid.UUID | None = None
     reuse_candidate_cv: bool = False
+    """Gắn phiên tuyển dụng khi upsert (upload/extract); giữ khi merge DTO."""
+    recruitment_session_id: uuid.UUID | None = None
 
 
 # ── Result ─────────────────────────────────────────────────────────────────────
@@ -112,6 +114,10 @@ class UpsertCvDetailHandler:
         self, command: UpsertCvDetailCommand
     ) -> Result[UpsertCvDetailResult, Exception]:
         dto = command.cv_detail
+        if command.recruitment_session_id is not None:
+            dto = dto.model_copy(
+                update={'recruitment_session_id': command.recruitment_session_id}
+            )
         cv_id = uuid.UUID(dto.id)
 
         updated_by = command.updated_by
@@ -238,10 +244,12 @@ class UpsertCvDetailHandler:
         updated_by: uuid.UUID | None,
     ) -> Cv:
         existing = await self._cv_repo.get_by_id(cv_id)
+        rs_id = dto.recruitment_session_id
         entity = (
             Cv.Builder()
             .with_id(cv_id)
             .with_candidate_id(candidate_id)
+            .with_recruitment_session_id(rs_id)
             .with_title(dto.title)
             .with_summary(dto.summary)
             .with_total_months_of_experience(dto.total_months_of_experience)

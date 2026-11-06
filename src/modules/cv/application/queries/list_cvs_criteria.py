@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from enum import StrEnum
+from uuid import UUID
 
 
 class CvListExpand(StrEnum):
@@ -16,11 +17,19 @@ class CvListSortField(StrEnum):
     UPDATED_AT = 'updated_at'
     TOTAL_MONTHS_OF_EXPERIENCE = 'total_months_of_experience'
     CANDIDATE_FULL_NAME = 'candidate_full_name'
+    JD_CV_SIMILARITY = 'jd_cv_similarity'
 
 
 class SortOrder(StrEnum):
     ASC = 'asc'
     DESC = 'desc'
+
+
+class JdCvMatchAggregate(StrEnum):
+    """How to combine per-field cosine similarities (see docs/cv/filter-api.md)."""
+
+    MEAN = 'mean'
+    SUM = 'sum'
 
 
 @dataclass(frozen=True)
@@ -87,10 +96,14 @@ class LanguageFilterCriteria:
 
 @dataclass(frozen=True)
 class ListCvsCriteria:
+    """Phiên tuyển dụng (bắt buộc); khi sort theo JD–CV, repository resolve `jd_id` từ session."""
+    recruitment_session_id: UUID
     page: int = 1
     page_size: int = 20
     expand: CvListExpand = CvListExpand.SUMMARY
     sort: CvListSortCriteria = field(default_factory=CvListSortCriteria)
+    """Combine similarities: mean (default) or sum of cosine similarities."""
+    jd_cv_match_aggregate: JdCvMatchAggregate = JdCvMatchAggregate.MEAN
     search: str | None = None
     cv: CvFilterCriteria | None = None
     candidate: CandidateFilterCriteria | None = None

@@ -10,6 +10,7 @@ from shared.domain.bases.entity import Entity
 
 class Cv(Entity):
     candidate_id: UUID
+    recruitment_session_id: UUID
     cv_level_id: UUID | None = None
 
     title: str = Field(min_length=1, max_length=255)
@@ -40,6 +41,7 @@ class Cv(Entity):
             super().__init__()
 
             self._candidate_id = None
+            self._recruitment_session_id = None
             self._cv_level_id = None
             self._title = None
             self._summary = None
@@ -55,6 +57,10 @@ class Cv(Entity):
 
         def with_candidate_id(self, candidate_id: UUID) -> Self:
             self._candidate_id = candidate_id
+            return self
+
+        def with_recruitment_session_id(self, recruitment_session_id: UUID) -> Self:
+            self._recruitment_session_id = recruitment_session_id
             return self
 
         def with_cv_level_id(self, cv_level_id: UUID | None) -> Self:
@@ -114,6 +120,7 @@ class Cv(Entity):
                 {
                     'id': self._id,
                     'candidate_id': self._candidate_id,
+                    'recruitment_session_id': self._recruitment_session_id,
                     'cv_level_id': self._cv_level_id,
                     'title': self._title,
                     'summary': self._summary,

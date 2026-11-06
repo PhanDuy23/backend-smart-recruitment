@@ -1,7 +1,7 @@
 # API — Danh sách CV (filter, tìm kiếm, phân trang)
 
 > **Trạng thái:** Đặc tả contract cho frontend. Backend triển khai theo tài liệu này.  
-> **Phạm vi:** Tra cứu CV có cấu trúc trong hệ thống. **Không** bao gồm tìm kiếm semantic theo JD (module `search`).
+> **Phạm vi:** Tra cứu CV có cấu trúc trong hệ thống. Sort **theo độ khớp vector JD ↔ CV** (tùy chọn) dùng embedding đã lưu; cần **PostgreSQL + pgvector** và CV/JD đã chạy pipeline embed.
 
 ## Base URL
 
@@ -35,6 +35,8 @@ Object gốc. Các nhóm filter là object con; field không gửi hoặc `null`
 | `page_size` | integer | Không | `20` | Số CV mỗi trang. Tối đa `100` (cùng giới hạn `max_records_per_page` server). |
 | `expand` | string | Không | `summary` | `summary` — payload gọn cho list/card. `full` — đúng cấu trúc `CvDetailDTO`. |
 | `sort` | object | Không | `{ "field": "created_at", "order": "desc" }` | Sắp xếp. Xem [Trường sort được phép](#trường-sort-được-phép). |
+| `recruitment_session_id` | UUID string | **Có** | — | Phiên tuyển dụng: **lọc** `cvs.recruitment_session_id = …`; khi `sort.field` = `jd_cv_similarity` dùng thêm để lấy `jd_id` từ `recruitment_sessions`. |
+| `jd_cv_match_aggregate` | string | Không | `mean` | Chỉ áp dụng khi `sort.field` = `jd_cv_similarity`: `mean` — trung bình cosine similarity trên các **cặp** có đủ vector; `sum` — tổng các similarity. |
 
 **`sort`**
 
@@ -133,9 +135,22 @@ Match nếu **ít nhất một** bản ghi `languages` thỏa **tất cả** fie
 | `updated_at` | Cập nhật gần nhất. |
 | `total_months_of_experience` | Tổng số năm KN. |
 | `candidate_full_name` | Họ tên ứng viên. |
+| `jd_cv_similarity` | Độ tương đồng cosine giữa vector JD (`recruitment_session_id` → `jd_id`) và vector CV. `recruitment_session_id` luôn có trong body; cần session tồn tại. Chỉ hỗ trợ khi DB là **PostgreSQL** (pgvector). |
+
+**Cặp vector JD ↔ CV dùng cho `jd_cv_similarity`** (mỗi cặp: similarity = `1 - cosine_distance`; thiếu một trong hai vector thì cặp không tính vào `pair_count`):
+
+| JD (`jd_embeddings.embedding_type`) | CV (`cv_embeddings.embedding_type`) | Ghi chú |
+| --- | --- | --- |
+| `description` | `summary` | Mô tả JD vs tóm tắt CV. |
+| `skills` | `skills` | Kỹ năng yêu cầu vs kỹ năng ứng viên. |
+| `requirements` | `project` | Yêu cầu kinh nghiệm JD vs **dự án** CV (tạm thời: pipeline CV chưa embed `experience`; sau này có thể đổi sang `experience`). |
+
+`jd_cv_match_aggregate = mean`: điểm = trung bình các similarity của **các cặp có đủ cả hai vector** (0–3 cặp). `sum`: tổng các similarity đó. Response mỗi CV có thêm `jd_match` (xem dưới).
 
 ### Quy tắc kết hợp filter
 
+0. **`recruitment_session_id`:** Luôn áp dụng — chỉ trả CV thuộc phiên đó (cột `cvs.recruitment_session_id`, gán khi upload/intake vào phiên).
+   - Không lọc theo `gmail_cv_imports.intake_status`: CV nhập qua Gmail vẫn có trong kết quả nếu thuộc phiên và không bị loại bởi filter khác (xóa mềm, `search`, `cv.status`, v.v.).
 1. **Giữa các nhóm object** (`cv`, `candidate`, `skills`, …): **AND**.
 2. **`search`:** OR nội bộ (tên / email / SĐT); kết quả **AND** với các nhóm còn lại.
 3. **`skills.items`:** **AND** giữa từng phần tử.
@@ -145,6 +160,7 @@ Match nếu **ít nhất một** bản ghi `languages` thỏa **tất cả** fie
 
 ```json
 {
+  "recruitment_session_id": "660e8400-e29b-41d4-a716-446655440000",
   "page": 1,
   "page_size": 20,
   "expand": "summary",
@@ -190,10 +206,11 @@ Match nếu **ít nhất một** bản ghi `languages` thỏa **tất cả** fie
 }
 ```
 
-Body tối thiểu (chỉ phân trang):
+Body tối thiểu (chỉ phân trang — vẫn cần `recruitment_session_id`):
 
 ```json
 {
+  "recruitment_session_id": "660e8400-e29b-41d4-a716-446655440000",
   "page": 1,
   "page_size": 20
 }
@@ -215,6 +232,7 @@ HTTP `200 OK`. Wrapper thống nhất với các list API khác (`PaginatedRespo
   "data": [
     {
       "id": "550e8400-e29b-41d4-a716-446655440000",
+      "recruitment_session_id": "660e8400-e29b-41d4-a716-446655440001",
       "title": "Senior Backend Engineer",
       "summary": "8+ years building scalable APIs...",
       "total_months_of_experience": "8.50",
@@ -294,7 +312,8 @@ HTTP `200 OK`. Wrapper thống nhất với các list API khác (`PaginatedRespo
         "certificates": 1,
         "skills": 12,
         "languages": 2
-      }
+      },
+      "jd_match": null
     }
   ],
   "pagination": {
@@ -310,11 +329,13 @@ HTTP `200 OK`. Wrapper thống nhất với các list API khác (`PaginatedRespo
 
 | Trường | Mô tả |
 | --- | --- |
+| `recruitment_session_id` | Phiên tuyển dụng gắn với CV (`cvs.recruitment_session_id`). |
 | Các trường scalar CV + `candidate` + `cv_level` | Giống `CvDetailDTO`. |
 | `primary_file` | File `is_primary = true`, hoặc `null` nếu không có. |
 | `current_work` | Dòng `work_experiences` có `is_current = true`; nếu nhiều dòng, ưu tiên `start_date` mới nhất; không có thì `null`. |
 | `skills_preview` | Tối đa **5** skill, ưu tiên `months_of_experience` giảm dần (phục vụ card list). |
 | `counts` | Số phần tử từng collection (không trả full list). |
+| `jd_match` | `null` trừ khi request dùng `sort.field = jd_cv_similarity`. Khi có: `{ "jd_id", "recruitment_session_id", "aggregate", "pair_count", "score" }` — `score` là mean/sum cosine trên các cặp có vector; `null` nếu không có cặp nào (thiếu embed). |
 
 ### `expand=full`
 
@@ -326,6 +347,7 @@ Mỗi phần tử trong `data[]` là **`CvDetailDTO`** — cùng schema với [U
   "data": [
     {
       "id": "550e8400-e29b-41d4-a716-446655440000",
+      "recruitment_session_id": "660e8400-e29b-41d4-a716-446655440001",
       "title": "Senior Backend Engineer",
       "summary": "8+ years building scalable APIs...",
       "total_months_of_experience": "8.50",
@@ -344,7 +366,8 @@ Mỗi phần tử trong `data[]` là **`CvDetailDTO`** — cùng schema với [U
       "projects": [ { "...": "ProjectDTO[]" } ],
       "certificates": [ { "...": "CertificateDTO[]" } ],
       "skills": [ { "...": "SkillDetailDTO[]" } ],
-      "languages": [ { "...": "LanguageDetailDTO[]" } ]
+      "languages": [ { "...": "LanguageDetailDTO[]" } ],
+      "jd_match": null
     }
   ],
   "pagination": {
@@ -370,6 +393,23 @@ Authorization: Bearer <access_token>
 Content-Type: application/json
 
 {
+  "recruitment_session_id": "660e8400-e29b-41d4-a716-446655440000",
+  "page": 1,
+  "page_size": 20
+}
+```
+
+**Sort theo độ khớp vector với JD của một phiên tuyển dụng (PostgreSQL + embed):**
+
+```http
+POST /api/v1/cvs/filter HTTP/1.1
+Authorization: Bearer <access_token>
+Content-Type: application/json
+
+{
+  "recruitment_session_id": "660e8400-e29b-41d4-a716-446655440000",
+  "sort": { "field": "jd_cv_similarity", "order": "desc" },
+  "jd_cv_match_aggregate": "mean",
   "page": 1,
   "page_size": 20
 }
@@ -383,6 +423,7 @@ Authorization: Bearer <access_token>
 Content-Type: application/json
 
 {
+  "recruitment_session_id": "660e8400-e29b-41d4-a716-446655440000",
   "search": "nguyen",
   "cv": {
     "status": "active"
@@ -404,6 +445,7 @@ Authorization: Bearer <access_token>
 Content-Type: application/json
 
 {
+  "recruitment_session_id": "660e8400-e29b-41d4-a716-446655440000",
   "expand": "full",
   "sort": { "field": "updated_at", "order": "desc" },
   "cv": {
@@ -424,6 +466,7 @@ Authorization: Bearer <access_token>
 Content-Type: application/json
 
 {
+  "recruitment_session_id": "660e8400-e29b-41d4-a716-446655440000",
   "sort": { "field": "created_at", "order": "desc" },
   "cv": {
     "processing_status": "failed"
@@ -443,7 +486,9 @@ Body lỗi theo [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457). Header `X-Re
 | --- | --- | --- |
 | 401 | `AUTHENTICATION_ERROR` | Thiếu token, token hết hạn hoặc không hợp lệ. |
 | 403 | `AUTHORIZATION_ERROR` | Token hợp lệ nhưng không có quyền xem CV trong hệ thống. |
-| 422 | `VALIDATION_ERROR` | Body không hợp lệ (enum sai, `page` < 1, `page_size` > max, `expand` không thuộc `summary\|full`, `sort.field` / `sort.order` không hỗ trợ, …). |
+| 422 | `VALIDATION_ERROR` | Body không hợp lệ (enum sai, `page` < 1, `page_size` > max, `expand` không thuộc `summary\|full`, `sort.field` / `sort.order` không hỗ trợ, thiếu `recruitment_session_id`, …). |
+| 404 | — | `recruitment_session_id` không khớp bản ghi `recruitment_sessions` (vd. sort `jd_cv_similarity` cần resolve `jd_id`). |
+| 501 | — | `sort.field` = `jd_cv_similarity` nhưng DB không phải PostgreSQL (pgvector). |
 | 500 | `UNEXPECTED_ERROR` | Lỗi không mong đợi phía server. |
 
 ### Ví dụ — validation (422)
@@ -488,7 +533,7 @@ Body lỗi theo [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457). Header `X-Re
 | Request DTO | `ListCvsFilterRequestDTO` — map 1:1 các object trong tài liệu này. |
 | Response DTO | `CvListSummaryDTO` cho `expand=summary`; `CvDetailDTO` cho `expand=full`. |
 | Hiệu năng | Mục tiêu đồ án: filter có cấu trúc **< 1 giây** (NFR-01.2). Ưu tiên query SQL/index trên cột filter; `expand=full` nên eager-load collection tránh N+1. |
-| JD / semantic | Endpoint riêng trong module `search`; **không** gộp vào API này. |
+| JD / semantic sort | `sort.field = jd_cv_similarity` + `recruitment_session_id`: join `jd_embeddings` / `cv_embeddings`, cosine qua pgvector; xem [Trường sort được phép](#trường-sort-được-phép). |
 
 ---
 

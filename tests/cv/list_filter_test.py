@@ -4,7 +4,7 @@ from datetime import UTC, datetime
 from uuid import uuid4
 from core.persistence.orm import AppBase
 from modules.email_cv.models import GmailCvImport
-from sqlalchemy import event, update
+from sqlalchemy import event
 from sqlactive import DBConnection
 
 import modules.cv.infrastructure.persistence.models  # noqa: F401
@@ -49,8 +49,11 @@ async def test_list_cvs_filter_by_skill_and_search() -> None:
         )
         await candidate.save()
 
+        session_id = uuid4()
+
         cv = CvModel(
             candidate_id=candidate.id,
+            recruitment_session_id=session_id,
             title='Backend Developer',
             processing_status=CvProcessingStatus.COMPLETED,
             status=CvStatus.ACTIVE,
@@ -74,7 +77,10 @@ async def test_list_cvs_filter_by_skill_and_search() -> None:
 
         miss = await handler.handle(
             ListCvsCommand(
-                filter=ListCvsFilterRequestDTO(search='not-found'),
+                filter=ListCvsFilterRequestDTO(
+                    recruitment_session_id=session_id,
+                    search='not-found',
+                ),
             )
         )
         assert miss.unwrap_value().total == 0
@@ -82,6 +88,7 @@ async def test_list_cvs_filter_by_skill_and_search() -> None:
         hit = await handler.handle(
             ListCvsCommand(
                 filter=ListCvsFilterRequestDTO(
+                    recruitment_session_id=session_id,
                     search='nguyen',
                     cv=CvFilterRequestDTO(status=CvStatus.ACTIVE),
                     skills=SkillsFilterRequestDTO(
@@ -100,6 +107,7 @@ async def test_list_cvs_filter_by_skill_and_search() -> None:
         adv_hit = await handler.handle(
             ListCvsCommand(
                 filter=ListCvsFilterRequestDTO(
+                    recruitment_session_id=session_id,
                     cv=CvFilterRequestDTO(
                         title='Backend',
                         min_total_months=1,
@@ -129,15 +137,12 @@ async def test_list_cvs_filter_by_skill_and_search() -> None:
                     recipient_addresses='[]',
                 )
             )
-        pending = await handler.handle(ListCvsCommand(filter=ListCvsFilterRequestDTO()))
-        assert pending.unwrap_value().total == 0
-        async with conn.async_sessionmaker() as session, session.begin():
-            await session.execute(
-                update(GmailCvImport).values(intake_status='ACCEPTED')
+        with_gmail_import = await handler.handle(
+            ListCvsCommand(
+                filter=ListCvsFilterRequestDTO(recruitment_session_id=session_id)
             )
-        accepted = await handler.handle(
-            ListCvsCommand(filter=ListCvsFilterRequestDTO())
         )
-        assert accepted.unwrap_value().total == 1
+        # List is not filtered by Gmail intake_status; CV remains visible.
+        assert with_gmail_import.unwrap_value().total == 1
     finally:
         await conn.close()

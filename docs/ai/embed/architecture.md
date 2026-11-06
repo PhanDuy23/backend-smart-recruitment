@@ -26,7 +26,9 @@ src/modules/ai/embed/
 │   ├── main.py               # Facade — điểm truy cập duy nhất từ bên ngoài
 │   └── bge_encoder.py        # Implementation: BAAI/bge-m3
 ├── service/                  # Business logic per EmbeddingType
-│   └── summary_embed.py      # validate → encode → upsert DB
+│   ├── summary_embed.py      # SUMMARY
+│   ├── skill_embed.py        # SKILLS (gộp tên skill)
+│   └── project_embed.py      # PROJECT (gộp các dự án)
 └── persistence/              # ORM và domain entity
     └── entity/
         ├── cv_embedding.py        # Domain dataclass CvEmbedding
@@ -60,6 +62,12 @@ embedding_cv()           ← orchestrator (embeding_main.py)
       │       ├── DELETE record cũ  (manual upsert)
       │       ├── INSERT CvEmbeddingModel
       │       └── session.flush()
+      │
+      ├── skills có mục hợp lệ?
+      │       └── embed_skills() …
+      │
+      ├── projects có mục hợp lệ?
+      │       └── embed_projects() …
       │
       └── session.commit()       ← commit toàn bộ pipeline một lần
 ```
@@ -143,6 +151,8 @@ Mỗi record lưu `content_hash` (SHA-256 hex 64 ký tự) của text gốc. Dù
 
 **Index:** `embedding_type` — filter trước khi ANN search
 
+PostgreSQL enum **`embeddingtype`** (tạo trong `7963bb9c721b`): nhãn **viết hoa** (`PROFILE`, `SKILLS`, …). Giá trị **`SUMMARY`** được thêm bởi migration `b2c3d4e5f6a7_embeddingtype_add_summary.py` (StrEnum Python gửi tên thành viên → `SUMMARY`).
+
 ---
 
 ## Trạng thái triển khai
@@ -151,10 +161,10 @@ Mỗi record lưu `content_hash` (SHA-256 hex 64 ký tự) của text gốc. Dù
 |---|---|---|---|
 | `SUMMARY` | ✅ | ✅ `summary_embed.py` | ✅ |
 | `PROFILE` | ✅ | ❌ | ❌ |
-| `SKILLS` | ✅ | ❌ | ❌ |
+| `SKILLS` | ✅ | ✅ `skill_embed.py` | ✅ |
 | `EXPERIENCE` | ✅ | ❌ | ❌ |
 | `EDUCATION` | ✅ | ❌ | ❌ |
-| `PROJECT` | ✅ | ❌ | ❌ |
+| `PROJECT` | ✅ | ✅ `project_embed.py` | ✅ |
 | `CERTIFICATE` | ✅ | ❌ | ❌ |
 
 ---
@@ -164,6 +174,7 @@ Mỗi record lưu `content_hash` (SHA-256 hex 64 ký tự) của text gốc. Dù
 | File | Mô tả |
 |---|---|
 | `migrations/versions/7963bb9c721b_add_cv_embeddings_table.py` | Migration tạo bảng `cv_embeddings` và enable pgvector |
+| `migrations/versions/b2c3d4e5f6a7_embeddingtype_add_summary.py` | Thêm `SUMMARY` vào enum `embeddingtype` |
 | `src/modules/ai/embed/persistence/entity/cv_embedding_model.py` | ORM model |
 | `src/modules/ai/embed/encoder/bge_encoder.py` | BGE-M3 integration |
 | `docs/ai/business.md` | Business use cases |

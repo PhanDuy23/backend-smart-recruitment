@@ -21,6 +21,7 @@ from modules.cv.infrastructure.persistence.models.tables.work_experience import 
 from modules.cv.presentation.dtos.candidate import CandidateDTO
 from modules.cv.presentation.dtos.certificate import CertificateDTO
 from modules.cv.presentation.dtos.cv_detail import CvDetailDTO
+from modules.cv.presentation.dtos.jd_cv_match import JdCvMatchDTO
 from modules.cv.presentation.dtos.cv_file import CvFileDTO
 from modules.cv.presentation.dtos.cv_level import CvLevelDTO
 from modules.cv.presentation.dtos.cv_list_summary import (
@@ -215,7 +216,9 @@ def _primary_file(cv: CvModel) -> CvFileDTO | None:
 
 
 def to_cv_detail_dto(
-    cv: CvModel, levels: dict[UUID, CvLevelModel | None]
+    cv: CvModel,
+    levels: dict[UUID, CvLevelModel | None],
+    jd_match: JdCvMatchDTO | None = None,
 ) -> CvDetailDTO:
     if cv.candidate is None:
         msg = f'CV {cv.id} has no candidate loaded'
@@ -223,6 +226,7 @@ def to_cv_detail_dto(
 
     return CvDetailDTO(
         id=str(cv.id),
+        recruitment_session_id=cv.recruitment_session_id,
         title=cv.title,
         summary=cv.summary,
         total_months_of_experience=cv.total_months_of_experience,
@@ -242,15 +246,19 @@ def to_cv_detail_dto(
         certificates=[_certificate_dto(c) for c in cv.certificates],
         skills=_skills_detail(cv),
         languages=_languages_detail(cv),
+        jd_match=jd_match,
     )
 
 
 def to_cv_list_summary_dto(
-    cv: CvModel, levels: dict[UUID, CvLevelModel | None]
+    cv: CvModel,
+    levels: dict[UUID, CvLevelModel | None],
+    jd_match: JdCvMatchDTO | None = None,
 ) -> CvListSummaryDTO:
-    detail = to_cv_detail_dto(cv, levels)
+    detail = to_cv_detail_dto(cv, levels, jd_match=jd_match)
     return CvListSummaryDTO(
         id=detail.id,
+        recruitment_session_id=detail.recruitment_session_id,
         title=detail.title,
         summary=detail.summary,
         total_months_of_experience=detail.total_months_of_experience,
@@ -275,4 +283,5 @@ def to_cv_list_summary_dto(
             skills=len(cv.cv_skills),
             languages=len(cv.cv_languages),
         ),
+        jd_match=jd_match,
     )
