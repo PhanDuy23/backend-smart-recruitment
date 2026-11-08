@@ -1,7 +1,8 @@
-"""Upload a CV and persist extracted information before returning to the client."""
+"""Upload a CV to S3/DB, then extract and embed (sync or background)."""
 
 import tempfile
 from pathlib import Path
+from typing import Any
 
 from simple_result import Err, Ok, Result
 from sqlactive import DBConnection
@@ -80,6 +81,8 @@ class UploadAndExtractCvHandler:
     async def handle(
         self,
         command: UploadCvFileCommand,
+        *,
+        background_tasks: Any | None = None,
     ) -> Result[UploadCvFileResult, Exception]:
         try:
             await ensure_session_accepts_manual_upload(
@@ -114,6 +117,17 @@ class UploadAndExtractCvHandler:
             )
             return Err(CvPersistenceError(str(error)))
 
+        if background_tasks is not None:
+            background_tasks.add_task(self._process_after_upload, command, result)
+            return Ok(result)
+
+        return await self._process_after_upload(command, result)
+
+    async def _process_after_upload(
+        self,
+        command: UploadCvFileCommand,
+        result: UploadCvFileResult,
+    ) -> Result[UploadCvFileResult, Exception]:
         parse_path: Path | None = None
         step = 'set_processing_status'
         try:

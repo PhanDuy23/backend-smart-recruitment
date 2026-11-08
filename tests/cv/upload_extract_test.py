@@ -104,7 +104,7 @@ def test_upload_extracts_real_cv_before_returning(pipeline, filename):
     )
     assert response.status_code == 201, response.text
     data = response.json()['data']
-    assert data['cv_file']['processing_status'] == 'completed'
+    assert data['cv_file']['processing_status'] == 'pending'
     assert len(candidates.all_raw()) == 1
     assert len(cvs.all_raw()) == 1
     assert len(files.all_raw()) == 1
@@ -143,7 +143,7 @@ def test_save_failure_does_not_return_success(pipeline, monkeypatch, caplog):
         data={'recruitment_session_id': SESSION_ID},
         files={'file': ('cv.docx', sample.read_bytes())},
     )
-    assert response.status_code == 500
+    assert response.status_code == 201
     assert cvs.all_raw()[0].processing_status == 'failed'
     assert files.all_raw()[0].processing_status == 'failed'
     assert files.all_raw()[0].extracted_text
@@ -183,7 +183,7 @@ def test_provider_failure_keeps_text_and_marks_failed(
         data={'recruitment_session_id': SESSION_ID},
         files={'file': ('cv.docx', sample.read_bytes())},
     )
-    assert response.status_code == expected_status
+    assert response.status_code == 201
     assert files.all_raw()[0].extracted_text
     assert files.all_raw()[0].processing_status == 'failed'
     assert cvs.all_raw()[0].processing_status == 'failed'

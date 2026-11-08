@@ -19,7 +19,9 @@ async def require_hiring_manager(
     return user
 
 
-router = APIRouter(prefix='/jds', tags=['jds'], route_class=DishkaRoute)
+router = APIRouter(
+    prefix='/hiring-manager/jds', tags=['hiring-manager-jds'], route_class=DishkaRoute
+)
 
 
 async def run(operation):

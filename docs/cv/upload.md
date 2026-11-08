@@ -4,7 +4,7 @@ Cập nhật: 06/11/2026.
 
 ## Tổng quan
 
-`POST /api/v1/cvs/upload` nhận file CV (PDF / DOCX), validate kích thước và định dạng, **upload lên S3** (prefix manual upload), tạo bản ghi `candidates` / `cvs` / `cv_files`, gọi **trích xuất AI (Gemini)** và **upsert** chi tiết CV trong **cùng request** (handler `UploadAndExtractCvHandler`). Khi extract và lưu DB thành công, hệ thống cố gắng **embedding** (BGE-M3) vào `cv_embeddings`; lỗi embedding được **ghi log** nhưng vẫn trả `201` nếu phần lưu CV hoàn tất.
+`POST /api/v1/cvs/upload` nhận file CV (PDF / DOCX), validate kích thước và định dạng, **upload lên S3** (prefix manual upload), tạo bản ghi `candidates` / `cvs` / `cv_files`, rồi trả **`201` ngay** với `processing_status = pending`. **Trích xuất AI (Gemini)**, **upsert** chi tiết và **embedding** (BGE-M3) chạy **nền** (`BackgroundTasks`) sau khi phản hồi. Frontend nên poll chi tiết/danh sách CV theo `processing_status` (`processing` → `completed` / `failed`). Lỗi embedding được **ghi log** nhưng vẫn đánh dấu `completed` nếu phần extract/upsert thành công.
 
 Phiên tuyển dụng phải **OPEN** và chấp nhận upload thủ công (`ensure_session_accepts_manual_upload`); sai phiên trả lỗi tương ứng.
 
@@ -63,7 +63,7 @@ Ví dụ (minh họa):
       "file_path": "s3://your-bucket/manual-cv/….pdf",
       "file_type": "pdf",
       "file_size": 204800,
-      "processing_status": "completed",
+      "processing_status": "pending",
       "is_primary": true,
       "created_at": 1728123456.789,
       "updated_at": 1728123456.789
@@ -83,28 +83,29 @@ Ví dụ (minh họa):
 | 413 | File quá lớn (`ExtractionInputError` / validate size) |
 | 415 | Sai extension / unsupported type |
 | 422 | Validate file (PDF/DOCX magic), tên file quá dài, v.v. |
-| 502 | `ExtractionOutputError` — Gemini trả dữ liệu không parse được |
-| 503 | Cấu hình extract không sẵn sàng |
-| 504 | `ExtractionTimeoutError` |
-| 500 | `CvPersistenceError` — không lưu được sau extract |
+| 500 | `CvPersistenceError` — không liên kết được manual import / lỗi DB trước khi trả 201 |
+
+Lỗi extract (502/503/504/422 sau upload) **không** còn trả trên HTTP; CV chuyển `processing_status = failed` trong nền — client poll để biết.
 
 ---
 
-## Luồng xử lý (đồng bộ)
+## Luồng xử lý
 
 ```
 Client (multipart)
       ▼
-upload.py → UploadAndExtractCvHandler.handle()
+upload.py → UploadAndExtractCvHandler.handle(background_tasks=…)
       │
-      ├─ ensure_session_accepts_manual_upload(recruitment_session_id)
-      ├─ UploadCvFileHandler: validate → S3 put → INSERT candidate, cv, cv_file
-      ├─ record_manual_cv_import (liên kết Gmail intake / phiên)
+      ├─ [đồng bộ] ensure_session_accepts_manual_upload
+      ├─ [đồng bộ] UploadCvFileHandler: validate → S3 put → INSERT candidate, cv, cv_file
+      ├─ [đồng bộ] record_manual_cv_import
+      └─ 201 { processing_status: pending }
+            ▼ (BackgroundTasks)
+      ├─ processing_status → processing
       ├─ Parse PDF/DOCX → text; Gemini extract → CvDetailDTO
-      ├─ UpsertCvDetailHandler (lưu sections, skills, …)
-      ├─ embedding_cv (summary / skills / project nếu có dữ liệu) → cv_embeddings
-      │    └─ lỗi: log ERROR, không fail request
-      └─ processing_status = completed (hoặc failed nếu extract/upsert lỗi)
+      ├─ UpsertCvDetailHandler
+      ├─ embedding_cv (lỗi: log, vẫn completed nếu upsert OK)
+      └─ processing_status = completed | failed
 ```
 
 ---

@@ -234,7 +234,7 @@ def test_upload_cv_file_fields(client: TestClient) -> None:
     assert cv_file['file_name'] == 'nguyen_van_a.pdf'
     assert cv_file['file_type'] == 'pdf'
     assert cv_file['file_size'] == len(SMALL_PDF)
-    assert cv_file['processing_status'] == CvProcessingStatus.COMPLETED.value
+    assert cv_file['processing_status'] == CvProcessingStatus.PENDING.value
     assert cv_file['is_primary'] is True
 
 

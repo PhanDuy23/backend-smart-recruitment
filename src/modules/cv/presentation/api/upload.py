@@ -3,7 +3,15 @@ from uuid import UUID
 
 from dishka import FromDishka
 from dishka.integrations.fastapi import DishkaRoute
-from fastapi import APIRouter, Depends, Form, HTTPException, UploadFile, status
+from fastapi import (
+    APIRouter,
+    BackgroundTasks,
+    Depends,
+    Form,
+    HTTPException,
+    UploadFile,
+    status,
+)
 
 from modules.auth.presentation.dependencies import require_session_viewer
 from modules.users.domain.entities import User
@@ -48,6 +56,7 @@ router = APIRouter(
 async def upload_cv_file(
     actor: Annotated[User, Depends(require_session_viewer)],
     handler: FromDishka[UploadAndExtractCvHandler],
+    background_tasks: BackgroundTasks,
     file: UploadFile,
     recruitment_session_id: UUID = Form(...),
 ) -> DataResponse[UploadCvFileResponseDTO]:
@@ -60,7 +69,7 @@ async def upload_cv_file(
         max_file_size_bytes=settings.upload.max_file_size_bytes,
         created_by=actor.id,
     )
-    result = await handler.handle(command)
+    result = await handler.handle(command, background_tasks=background_tasks)
 
     if not result:
         exc = result.unwrap_error()
