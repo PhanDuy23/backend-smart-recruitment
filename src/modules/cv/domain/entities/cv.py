@@ -15,6 +15,7 @@ class Cv(Entity):
 
     title: str = Field(min_length=1, max_length=255)
     summary: str | None = None
+    note: str | None = None
 
     total_months_of_experience: int | None = None
     expected_salary: Decimal | None = None
@@ -45,6 +46,7 @@ class Cv(Entity):
             self._cv_level_id = None
             self._title = None
             self._summary = None
+            self._note = None
             self._total_months_of_experience = None
             self._expected_salary = None
             self._currency = None
@@ -73,6 +75,10 @@ class Cv(Entity):
 
         def with_summary(self, summary: str | None) -> Self:
             self._summary = summary
+            return self
+
+        def with_note(self, note: str | None) -> Self:
+            self._note = note
             return self
 
         def with_total_months_of_experience(
@@ -124,6 +130,7 @@ class Cv(Entity):
                     'cv_level_id': self._cv_level_id,
                     'title': self._title,
                     'summary': self._summary,
+                    'note': self._note,
                     'total_months_of_experience': self._total_months_of_experience,
                     'expected_salary': self._expected_salary,
                     'currency': self._currency,

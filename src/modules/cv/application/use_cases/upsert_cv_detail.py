@@ -65,6 +65,11 @@ class UpsertCvDetailCommand:
     reuse_candidate_cv: bool = False
     """Gắn phiên tuyển dụng khi upsert (upload/extract); giữ khi merge DTO."""
     recruitment_session_id: uuid.UUID | None = None
+    anchor_candidate_id: uuid.UUID | None = None
+    """Giữ đúng ứng viên của CV khi chỉnh sửa thủ công (không gộp theo email/phone)."""
+    cv_level_id: uuid.UUID | None = None
+    cv_level_id_set: bool = False
+    preserve_cv_note: bool = True
 
 
 # ── Result ─────────────────────────────────────────────────────────────────────
@@ -123,7 +128,9 @@ class UpsertCvDetailHandler:
         updated_by = command.updated_by
 
         try:
-            candidate = await self._upsert_candidate(dto, updated_by)
+            candidate = await self._upsert_candidate(
+                dto, updated_by, command.anchor_candidate_id
+            )
             if command.reuse_candidate_cv:
                 matches = [
                     item
@@ -141,7 +148,15 @@ class UpsertCvDetailHandler:
                             str(item.id),
                         ),
                     ).id
-            cv = await self._upsert_cv(dto, cv_id, candidate.id, updated_by)
+            cv = await self._upsert_cv(
+                dto,
+                cv_id,
+                candidate.id,
+                updated_by,
+                cv_level_id=command.cv_level_id,
+                cv_level_id_set=command.cv_level_id_set,
+                preserve_cv_note=command.preserve_cv_note,
+            )
             work_experiences = await self._upsert_list(
                 cv_id,
                 dto.work_experiences,
@@ -191,24 +206,34 @@ class UpsertCvDetailHandler:
     # ── Candidate ──────────────────────────────────────────────────────────────
 
     async def _upsert_candidate(
-        self, dto: CvDetailDTO, updated_by: uuid.UUID | None
+        self,
+        dto: CvDetailDTO,
+        updated_by: uuid.UUID | None,
+        anchor_candidate_id: uuid.UUID | None = None,
     ) -> Candidate:
         """Resolve contact matches without deleting candidates owning uploads."""
         c = dto.candidate
 
         placeholder_id = uuid.UUID(c.id)
 
-        # ── 1. Lookup theo email ───────────────────────────────────────────────
         existing: Candidate | None = None
-        if c.email:
-            existing = await self._candidate_repo.get_by_email(c.email)
+        if anchor_candidate_id is not None:
+            existing = await self._candidate_repo.get_by_id(anchor_candidate_id)
+            if existing is None:
+                msg = f'Candidate {anchor_candidate_id} not found for CV update.'
+                raise ValueError(msg)
+            resolved_id = anchor_candidate_id
+        else:
+            # ── 1. Lookup theo email ─────────────────────────────────────────
+            if c.email:
+                existing = await self._candidate_repo.get_by_email(c.email)
 
-        # ── 2. Lookup theo phone ───────────────────────────────────────────────
-        if existing is None and c.phone_number:
-            existing = await self._candidate_repo.get_by_phone(c.phone_number)
+            # ── 2. Lookup theo phone ─────────────────────────────────────────
+            if existing is None and c.phone_number:
+                existing = await self._candidate_repo.get_by_phone(c.phone_number)
 
-        # ── 3. Resolve id: dùng candidate thật nếu tìm thấy, không thì giữ placeholder
-        resolved_id = existing.id if existing else placeholder_id
+            # ── 3. Resolve id ─────────────────────────────────────────────────
+            resolved_id = existing.id if existing else placeholder_id
 
         entity = (
             Candidate.Builder()
@@ -242,16 +267,28 @@ class UpsertCvDetailHandler:
         cv_id: uuid.UUID,
         candidate_id: uuid.UUID,
         updated_by: uuid.UUID | None,
+        *,
+        cv_level_id: uuid.UUID | None = None,
+        cv_level_id_set: bool = False,
+        preserve_cv_note: bool = True,
     ) -> Cv:
         existing = await self._cv_repo.get_by_id(cv_id)
         rs_id = dto.recruitment_session_id
+        level_id = cv_level_id if cv_level_id_set else (
+            existing.cv_level_id if existing else None
+        )
+        note = dto.note
+        if preserve_cv_note and note is None and existing is not None:
+            note = existing.note
         entity = (
             Cv.Builder()
             .with_id(cv_id)
             .with_candidate_id(candidate_id)
             .with_recruitment_session_id(rs_id)
+            .with_cv_level_id(level_id)
             .with_title(dto.title)
             .with_summary(dto.summary)
+            .with_note(note)
             .with_total_months_of_experience(dto.total_months_of_experience)
             .with_expected_salary(dto.expected_salary)
             .with_currency(dto.currency)

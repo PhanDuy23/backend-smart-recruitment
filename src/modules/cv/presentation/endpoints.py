@@ -8,3 +8,7 @@ Import from here in routers and tests to avoid hardcoded strings.
 CV_PREFIX: str = '/cvs'
 CV_UPLOAD: str = '/upload'
 CV_FILTER: str = '/filter'
+CV_NOTE: str = '/{id_}/note'
+
+# ── Candidate router (profile PATCH) ───────────────────────────────────────────
+CANDIDATE_PREFIX: str = '/candidates'

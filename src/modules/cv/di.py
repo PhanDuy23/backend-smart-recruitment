@@ -2,6 +2,12 @@ from dishka import Provider, Scope
 
 from core.config import settings
 from modules.cv.application.use_cases.list_cvs import ListCvsHandler
+from modules.cv.application.use_cases.partial_update_candidate import (
+    PartialUpdateCandidateHandler,
+)
+from modules.cv.application.services.cv_detail_loader import RepositoryCvDetailLoader
+from modules.cv.application.use_cases.partial_update_cv import PartialUpdateCvHandler
+from modules.cv.application.use_cases.update_cv_note import UpdateCvNoteHandler
 from modules.cv.application.use_cases.upload_and_extract_cv import (
     UploadAndExtractCvHandler,
 )
@@ -69,6 +75,10 @@ cv_file_provider.provide(UpsertCvDetailHandler)
 cv_file_provider.provide(UploadAndExtractCvHandler)
 cv_file_provider.provide(SQLCvListRepository)
 cv_file_provider.provide(ListCvsHandler)
+cv_file_provider.provide(RepositoryCvDetailLoader)
+cv_file_provider.provide(PartialUpdateCandidateHandler)
+cv_file_provider.provide(PartialUpdateCvHandler)
+cv_file_provider.provide(UpdateCvNoteHandler)
 
 # ── Aggregate roots ────────────────────────────────────────────────────────────
 cv_file_provider.provide(SQLCandidateRepository, provides=CandidateRepositoryABC)

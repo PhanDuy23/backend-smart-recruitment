@@ -28,6 +28,7 @@ class CvModel(BaseModel):
     )
     title: Mapped[str] = mapped_column(String(255), nullable=False)
     summary: Mapped[str | None] = mapped_column(Text, nullable=True)
+    note: Mapped[str | None] = mapped_column(Text, nullable=True)
     total_months_of_experience: Mapped[int | None] = mapped_column(
         Integer, nullable=True
     )
@@ -109,6 +110,7 @@ class CvModel(BaseModel):
             cv_level_id=self.cv_level_id,
             title=self.title,
             summary=self.summary,
+            note=self.note,
             total_months_of_experience=self.total_months_of_experience,
             expected_salary=self.expected_salary,
             currency=self.currency,
@@ -133,6 +135,7 @@ class CvModel(BaseModel):
             cv_level_id=entity.cv_level_id,
             title=entity.title,
             summary=entity.summary,
+            note=entity.note,
             total_months_of_experience=entity.total_months_of_experience,
             expected_salary=entity.expected_salary,
             currency=entity.currency,

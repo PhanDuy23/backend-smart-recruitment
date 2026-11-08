@@ -20,6 +20,7 @@ class _MockCvModel(BaseModel):
     cv_level_id: UUID | None = None
     title: str
     summary: str | None = None
+    note: str | None = None
     total_months_of_experience: int | None = None
     expected_salary: Decimal | None = None
     currency: str | None = None
@@ -40,6 +41,7 @@ class _MockCvModel(BaseModel):
             cv_level_id=self.cv_level_id,
             title=self.title,
             summary=self.summary,
+            note=self.note,
             total_months_of_experience=self.total_months_of_experience,
             expected_salary=self.expected_salary,
             currency=self.currency,
@@ -62,6 +64,7 @@ class _MockCvModel(BaseModel):
             cv_level_id=entity.cv_level_id,
             title=entity.title,
             summary=entity.summary,
+            note=entity.note,
             total_months_of_experience=entity.total_months_of_experience,
             expected_salary=entity.expected_salary,
             currency=entity.currency,

@@ -23,6 +23,7 @@ class SQLCvRepository(
         model.recruitment_session_id = entity.recruitment_session_id
         model.title = entity.title
         model.summary = entity.summary
+        model.note = entity.note
         model.total_months_of_experience = entity.total_months_of_experience
         model.expected_salary = entity.expected_salary
         model.currency = entity.currency
