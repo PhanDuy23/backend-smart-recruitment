@@ -7,13 +7,8 @@ from uuid import UUID
 
 from sqlactive import DBConnection
 
-from modules.ai.embed.dto.jd_description import JdDescriptionEmbedInputDTO
 from modules.ai.embed.dto.jd_embed_input import JdEmbedInputDTO
-from modules.ai.embed.dto.jd_requirements import JdRequirementsEmbedInputDTO
-from modules.ai.embed.dto.jd_skills import JdSkillsEmbedInputDTO
-from modules.ai.embed.service.jd_description_embed import embed_jd_description
-from modules.ai.embed.service.jd_requirements_embed import embed_jd_requirements
-from modules.ai.embed.service.jd_skills_embed import embed_jd_skills
+from modules.ai.embed.service.jd_embed_batch import embed_jd_batch
 from modules.jobs.models import JobDescriptionModel
 
 logger = logging.getLogger(__name__)
@@ -52,34 +47,7 @@ async def embedding_jd(input: JdEmbedInputDTO, conn: DBConnection) -> None:
     logger.info('Starting JD embedding pipeline for jd_id=%s', input.jd_id)
 
     async with conn.async_sessionmaker() as session:
-        if input.skills:
-            await embed_jd_skills(
-                JdSkillsEmbedInputDTO(jd_id=input.jd_id, skills=input.skills),
-                session,
-            )
-
-        if input.description:
-            await embed_jd_description(
-                JdDescriptionEmbedInputDTO(
-                    jd_id=input.jd_id,
-                    description=input.description,
-                ),
-                session,
-            )
-
-        if input.required_experience or (
-            input.min_experience_months is not None
-            and input.min_experience_months > 0
-        ):
-            await embed_jd_requirements(
-                JdRequirementsEmbedInputDTO(
-                    jd_id=input.jd_id,
-                    required_experience=input.required_experience or '',
-                    min_experience_months=input.min_experience_months,
-                ),
-                session,
-            )
-
+        await embed_jd_batch(input, session)
         await session.commit()
 
     logger.info('JD embedding pipeline completed for jd_id=%s', input.jd_id)

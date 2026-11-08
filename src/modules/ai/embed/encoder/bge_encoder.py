@@ -29,21 +29,29 @@ def _get_model() -> BGEM3FlagModelType:
     return _model
 
 
-def bge_embed(text: str) -> EmbedResultDTO:
-    """Encode text thành vector.
-
-    Args:
-        text: Đoạn text cần encode.
-
-    Returns:
-        EmbedResultDTO chứa vector, tên model và số chiều.
-    """
+def _dense_rows_to_results(dense_vecs: object) -> list[EmbedResultDTO]:
     import numpy as np
 
+    dense = np.asarray(dense_vecs, dtype=np.float32)
+    if dense.ndim == 1:
+        dense = dense.reshape(1, -1)
+    return [
+        EmbedResultDTO(vector=dense[i].tolist(), model=_MODEL_NAME, dim=_DIM)
+        for i in range(dense.shape[0])
+    ]
+
+
+def bge_embed_batch(texts: list[str]) -> list[EmbedResultDTO]:
+    """Encode nhiều đoạn text trong một lần forward."""
+    if not texts:
+        return []
+
     model = _get_model()
-    output = model.encode(text, batch_size=1, max_length=512)
-    dense = np.asarray(output['dense_vecs'], dtype=np.float32)
-    # batch_size=1 may return shape (1024,) or (1, 1024); [0] on 1-D is wrong.
-    row = dense[0] if dense.ndim > 1 else dense
-    vector: list[float] = row.tolist()
-    return EmbedResultDTO(vector=vector, model=_MODEL_NAME, dim=_DIM)
+    batch_size = min(len(texts), 32)
+    output = model.encode(texts, batch_size=batch_size, max_length=512)
+    return _dense_rows_to_results(output['dense_vecs'])
+
+
+def bge_embed(text: str) -> EmbedResultDTO:
+    """Encode text thành vector."""
+    return bge_embed_batch([text])[0]

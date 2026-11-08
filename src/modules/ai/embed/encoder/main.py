@@ -11,7 +11,7 @@ code bên ngoài encoder/ không cần thay đổi.
 from __future__ import annotations
 
 from modules.ai.embed.dto.embed_result import EmbedResultDTO
-from modules.ai.embed.encoder.bge_encoder import bge_embed
+from modules.ai.embed.encoder.bge_encoder import bge_embed, bge_embed_batch
 
 
 def embed(text: str) -> EmbedResultDTO:
@@ -24,3 +24,8 @@ def embed(text: str) -> EmbedResultDTO:
         EmbedResultDTO chứa vector, tên model và số chiều.
     """
     return bge_embed(text)
+
+
+def embed_batch(texts: list[str]) -> list[EmbedResultDTO]:
+    """Encode nhiều đoạn text trong một lần gọi model."""
+    return bge_embed_batch(texts)
