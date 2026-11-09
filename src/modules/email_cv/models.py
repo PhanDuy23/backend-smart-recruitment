@@ -1,7 +1,16 @@
 from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, String, Text, func
+from sqlalchemy import (
+    Boolean,
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    String,
+    Text,
+    func,
+    UniqueConstraint,
+)
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 from core.persistence.orm import AppBase
@@ -82,6 +91,59 @@ class GmailCvImport(GmailTableBase):
     )
     routing_reason: Mapped[str] = mapped_column(String(60), server_default='NOT_ROUTED')
     imported_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    screening_result: Mapped[str] = mapped_column(String(20), server_default='PENDING')
+    screening_note: Mapped[str | None] = mapped_column(Text)
+    screened_by: Mapped[UUID | None] = mapped_column(
+        ForeignKey(UserModel.id, ondelete='RESTRICT')
+    )
+    screened_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    __table_args__ = (
+        CheckConstraint(
+            "screening_result IN ('PENDING','PASSED','REJECTED')",
+            name='ck_gmail_cv_imports_screening_result',
+        ),
+    )
+
+
+class CandidateEmail(Base):
+    __tablename__ = 'candidate_emails'
+    __table_args__ = (
+        UniqueConstraint('import_id', 'kind', name='uq_candidate_emails_import_kind'),
+        CheckConstraint(
+            "status IN ('QUEUED','SENDING','SENT','FAILED','UNKNOWN')",
+            name='ck_candidate_emails_status',
+        ),
+    )
+    id: Mapped[UUID] = mapped_column(primary_key=True)
+    import_id: Mapped[str] = mapped_column(
+        ForeignKey(GmailCvImport.id, ondelete='RESTRICT'), index=True
+    )
+    session_id: Mapped[UUID] = mapped_column(
+        ForeignKey(RecruitmentSessionModel.id, ondelete='RESTRICT')
+    )
+    kind: Mapped[str] = mapped_column(String(40))
+    idempotency_key: Mapped[UUID] = mapped_column(unique=True)
+    mailbox: Mapped[str] = mapped_column(String(255))
+    recipient: Mapped[str] = mapped_column(String(255))
+    subject: Mapped[str] = mapped_column(String(200))
+    body: Mapped[str] = mapped_column(Text)
+    requested_by: Mapped[UUID] = mapped_column(
+        ForeignKey(UserModel.id, ondelete='RESTRICT')
+    )
+    status: Mapped[str] = mapped_column(String(20), server_default='QUEUED', index=True)
+    attempts: Mapped[int] = mapped_column(default=0, server_default='0')
+    rfc_message_id: Mapped[str] = mapped_column(String(255), unique=True)
+    gmail_message_id: Mapped[str | None] = mapped_column(String(255))
+    gmail_thread_id: Mapped[str | None] = mapped_column(String(255))
+    last_error: Mapped[str | None] = mapped_column(Text)
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
 
 
 class GmailIntakeEvent(GmailTableBase):

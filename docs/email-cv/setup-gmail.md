@@ -6,7 +6,7 @@ Ghi nhận ngày **23/10/2026**. Tên mục trên Google Cloud có thể thay đ
 
 Hộp thư tuyển dụng chung: `hoanghaothien000@gmail.com`.
 
-Ứng viên gửi email kèm CV tới Gmail này. ATS được cấp quyền đọc hộp thư, lấy file CV và lưu vào hệ thống; không cần chuyển tiếp email sang một địa chỉ khác. Trước mắt chỉ triển khai tiếp nhận CV, chưa xét CV thuộc JD nào; HR phụ trách tiếp nhận và xét duyệt.
+Ứng viên gửi email kèm CV tới Gmail này. ATS đọc hộp thư, lấy file CV và phân vào phiên theo mã/email phụ. Gmail chung cũng được dùng gửi thông báo đạt vòng CV do HR phụ trách xác nhận; xem [đặc tả gửi email ứng viên](candidate-emails.md). Không cần chuyển tiếp thư sang tài khoản cá nhân của HR.
 
 Đây là tài khoản Gmail thật, độc lập với tài khoản Admin/HR trong ATS. API `/users/` không tạo tài khoản Gmail. Đăng nhập Google Cloud bằng tài khoản này không tự cấp quyền cho backend đọc Gmail.
 
@@ -45,9 +45,10 @@ Vào **Data Access → Add or remove scopes**, tìm `gmail.readonly` hoặc thê
 
 ```text
 https://www.googleapis.com/auth/gmail.readonly
+https://www.googleapis.com/auth/gmail.send
 ```
 
-Nhấn **Update**, rồi **Save** nếu giao diện yêu cầu. Scope này xuất hiện trong **Your restricted scopes** và cho phép đọc email/lấy file đính kèm. Phạm vi hiện tại chưa cần quyền gửi, sửa hoặc xóa thư.
+Nhấn **Update**, rồi **Save** nếu giao diện yêu cầu. Cấp cả quyền đọc email/lấy file đính kèm và gửi thông báo ứng viên. Không xin quyền sửa/xóa thư. Kết nối cũ chỉ có `gmail.readonly` cần HR Manager gọi lại luồng `/api/v1/email-cv/oauth/start`, mở URL trả về trong cùng trình duyệt và đồng ý cả hai quyền. Việc mở rộng scope không tự cấp quyền cho token cũ. Chưa cấp quyền gửi thì nhận CV vẫn dùng được; thư gửi bị từ chối sẽ ghi FAILED và cần HR thử lại sau khi kết nối lại.
 
 ## 4. Tạo OAuth Client
 

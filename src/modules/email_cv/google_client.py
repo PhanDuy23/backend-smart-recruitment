@@ -3,6 +3,8 @@ from urllib.parse import quote
 import httpx
 
 SCOPE = 'https://www.googleapis.com/auth/gmail.readonly'
+SEND_SCOPE = 'https://www.googleapis.com/auth/gmail.send'
+OAUTH_SCOPES = SCOPE + ' ' + SEND_SCOPE
 
 
 class GmailOAuthError(Exception):
@@ -12,7 +14,53 @@ class GmailOAuthError(Exception):
         self.status = status
 
 
+class GmailSendUncertain(GmailOAuthError):
+    """The provider may have accepted the message; never resend blindly."""
+
+
 class GoogleGmailClient:
+    async def send(self, access_token: str, raw: str) -> dict:
+        try:
+            async with httpx.AsyncClient(timeout=30, follow_redirects=False) as client:
+                response = await client.post(
+                    'https://gmail.googleapis.com/gmail/v1/users/me/messages/send',
+                    headers={'Authorization': f'Bearer {access_token}'},
+                    json={'raw': raw},
+                )
+        except httpx.HTTPError:
+            raise GmailSendUncertain(
+                'Không xác định Gmail đã nhận thư hay chưa. Kiểm tra thư đã gửi trước khi xử lý tiếp.',
+                502,
+            ) from None
+        if response.status_code == 403:
+            raise GmailOAuthError(
+                'Gmail chưa cấp quyền gửi hoặc bị giới hạn. HR Manager cần cấp gmail.send qua kết nối lại Gmail và kiểm tra quota.',
+                503,
+            )
+        if response.status_code == 401:
+            raise GmailOAuthError(
+                'Quyền Gmail hết hạn. Kết nối lại rồi thử gửi lại.', 409
+            )
+        if response.status_code == 429:
+            raise GmailOAuthError('Gmail giới hạn gửi. Thử lại sau.', 503)
+        if 400 <= response.status_code < 500:
+            raise GmailOAuthError(
+                'Gmail từ chối gửi thư. Kiểm tra nội dung và cấu hình.', 422
+            )
+        try:
+            data = response.json()
+        except ValueError:
+            data = None
+        if (
+            response.status_code >= 300
+            or not isinstance(data, dict)
+            or not data.get('id')
+        ):
+            raise GmailSendUncertain(
+                'Chưa xác định kết quả gửi từ Gmail; không tự động gửi lại.', 502
+            )
+        return data
+
     async def get(
         self, access_token: str, path: str, params: dict | None = None
     ) -> dict:

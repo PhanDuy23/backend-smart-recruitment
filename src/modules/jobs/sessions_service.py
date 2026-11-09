@@ -749,6 +749,10 @@ class RecruitmentSessionService:
                         or f'CV_{full_name.replace(" ", "_")}.pdf',
                         status=mapped_status,  # type: ignore[arg-type]
                         status_label=mapped_label,
+                        screening_result=imp.screening_result,
+                        screening_note=imp.screening_note,
+                        screened_by=imp.screened_by,
+                        screened_at=imp.screened_at,
                         imported_at=imp.imported_at,
                     )
                 )

@@ -34,3 +34,9 @@ def get_intake_service(conn: DBConnection) -> GmailIntakeService:
 
 
 provider.provide(get_intake_service)
+
+from modules.email_cv.candidate_email_service import CandidateEmailService
+from modules.email_cv.candidate_email_worker import CandidateEmailWorker
+
+provider.provide(CandidateEmailService)
+provider.provide(CandidateEmailWorker)

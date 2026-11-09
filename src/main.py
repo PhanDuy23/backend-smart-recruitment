@@ -29,6 +29,7 @@ from modules.users.di import provider as users_provider
 from modules.users.presentation.api import router as users_router
 from modules.email_cv.di import provider as gmail_provider
 from modules.email_cv.api import router as gmail_router
+from modules.email_cv.candidate_email_api import router as candidate_email_router
 
 app = create_default_app(
     providers=[
@@ -44,6 +45,7 @@ app = create_default_app(
         hr_manager_jobs_router,
         sessions_router,
         gmail_router,
+        candidate_email_router,
         auth_router,
         users_router,
         cv_upload_router,
@@ -61,6 +63,28 @@ original_lifespan = app.router.lifespan_context
 async def application_lifespan(application):
     async with original_lifespan(application):
         task = None
+        outbound_task = None
+        if settings.gmail.outbound_enabled:
+
+            async def run_outbound():
+                from modules.email_cv.candidate_email_worker import CandidateEmailWorker
+
+                while True:
+                    try:
+                        worker = await application.state.dishka_container.get(
+                            CandidateEmailWorker
+                        )
+                        await worker.run()
+                    except Exception as error:
+                        application.state.logger.error(
+                            'Cannot start candidate email worker',
+                            error_type=type(error).__name__,
+                        )
+                        await asyncio.sleep(settings.gmail.outbound_interval_seconds)
+
+            outbound_task = asyncio.create_task(
+                run_outbound(), name='candidate-email-outbox'
+            )
         if settings.gmail.auto_sync_enabled:
 
             async def run_gmail():
@@ -82,6 +106,10 @@ async def application_lifespan(application):
         try:
             yield
         finally:
+            if outbound_task:
+                outbound_task.cancel()
+                with suppress(asyncio.CancelledError):
+                    await outbound_task
             if task:
                 task.cancel()
                 with suppress(asyncio.CancelledError):
