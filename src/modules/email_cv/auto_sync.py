@@ -7,7 +7,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import PurePosixPath
 
 from core.logger import get_app_logger
-from modules.cv.domain.constants import ALLOWED_CV_EXTENSIONS
+from modules.cv.domain.constants import ALLOWED_EMAIL_CV_EXTENSIONS as ALLOWED_CV_EXTENSIONS
 from modules.email_cv.google_client import GmailOAuthError
 from modules.email_cv.models import GmailConnection, GmailSyncState
 from modules.email_cv.service import utc

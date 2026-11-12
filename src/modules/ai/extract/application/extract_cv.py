@@ -9,6 +9,7 @@ from modules.ai.extract.domain.interfaces import (
     ProfileExtractorABC,
     TextParserABC,
 )
+from modules.ai.extract.domain.parsed_cv import OcrReviewRequired, ParsedCV
 from shared.application.interfaces.command_handler import CommandHandler
 
 
@@ -41,11 +42,23 @@ class ExtractCVHandler(CommandHandler[ExtractCVCommand, Result[CVProfile, Except
     async def parse(self, file_path: Path) -> Result[str, Exception]:
         """Expose parsing separately so upload can persist text before extraction."""
         try:
-            text = await asyncio.to_thread(self._parser.parse, file_path)
-            if not text.strip():
+            parsed = await self.parse_document(file_path)
+            if not parsed:
+                return Err(parsed.unwrap_error())
+            document = parsed.unwrap_value()
+            if document.needs_review:
+                return Err(OcrReviewRequired(document))
+            return Ok(document.text)
+        except Exception as error:
+            return Err(error)
+
+    async def parse_document(self, file_path: Path) -> Result[ParsedCV, Exception]:
+        try:
+            document = await asyncio.to_thread(self._parser.parse_document, file_path)
+            if not document.text.strip() and not document.needs_review:
                 message = 'CV contains no readable text; OCR may be required.'
                 return Err(ValueError(message))
-            return Ok(text)
+            return Ok(document)
         except Exception as error:
             return Err(error)
 

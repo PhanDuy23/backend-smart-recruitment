@@ -733,6 +733,8 @@ class RecruitmentSessionService:
                 items.append(
                     SessionCvItemResponse(
                         id=imp.id,
+                        cv_file_id=imp.cv_file_id,
+                        processing_status=cv.processing_status.value,
                         cv_id=cv.id,
                         full_name=full_name,
                         email=email,

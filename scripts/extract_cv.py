@@ -1,7 +1,7 @@
 """Preview parsed CV text and extraction results without starting the API."""
 
 # CLI output is intentional.
-# ruff: noqa: T201
+# ruff: noqa: T201, E402 -- bootstrap src path before application imports
 
 import argparse
 import asyncio
@@ -22,7 +22,9 @@ from modules.ai.extract.domain.exceptions import ExtractionError
 
 
 async def main() -> int:
-    parser = argparse.ArgumentParser(description='Trích xuất thông tin CV PDF/DOCX.')
+    parser = argparse.ArgumentParser(
+        description='Trích xuất CV PDF/DOCX/ảnh bằng text parser hoặc OCR.'
+    )
     parser.add_argument(
         'file_path',
         nargs='?',
@@ -40,14 +42,25 @@ async def main() -> int:
     container = make_async_container(provider)
     try:
         handler = await container.get(ExtractCVHandler)
-        parsed = await handler.parse(args.file_path)
+        parsed = await handler.parse_document(args.file_path)
         if not parsed:
             print(f'Parse failed: {parsed.unwrap_error()}', file=sys.stderr)
             return 1
-        text = parsed.unwrap_value()
+        document = parsed.unwrap_value()
+        text = document.text
         if args.raw_text or args.parse_only:
             print('=== RAW TEXT ===', flush=True)
             print(text, flush=True)
+        if document.needs_review:
+            print(
+                'OCR requires HR text review; Gemini was not called.', file=sys.stderr
+            )
+            if args.debug:
+                print(
+                    json.dumps(document.ocr_report, ensure_ascii=False, indent=2),
+                    file=sys.stderr,
+                )
+            return 2
         if args.parse_only:
             return 0
         print(

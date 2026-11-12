@@ -1,18 +1,15 @@
-import uvicorn
 import asyncio
 from contextlib import asynccontextmanager, suppress
 
+import uvicorn
+
+import modules.ai.embed.persistence.entity  # noqa: F401
 import modules.cv.infrastructure.persistence.models
-import modules.jobs.models  # noqa: F401
 import modules.email_cv.models  # noqa: F401
+import modules.jobs.models  # noqa: F401
 
 # Đăng ký DB models của từng module để init_db() tạo bảng khi khởi động
 import modules.users.infrastructure.persistence.models  # noqa: F401
-import modules.ai.embed.persistence.entity  # noqa: F401
-from modules.jobs.di import provider as jobs_provider
-from modules.jobs.api import router as jobs_router
-from modules.jobs.hr_manager_api import router as hr_manager_jobs_router
-from modules.jobs.sessions_api import router as sessions_router
 from core.app import create_default_app
 from core.config import settings
 from modules.ai.extract.di import provider as extract_provider
@@ -25,11 +22,16 @@ from modules.cv.presentation.api import (
     cv_profile_router,
     cv_upload_router,
 )
-from modules.users.di import provider as users_provider
-from modules.users.presentation.api import router as users_router
-from modules.email_cv.di import provider as gmail_provider
+from modules.cv.presentation.api.extraction import router as cv_extraction_router
 from modules.email_cv.api import router as gmail_router
 from modules.email_cv.candidate_email_api import router as candidate_email_router
+from modules.email_cv.di import provider as gmail_provider
+from modules.jobs.api import router as jobs_router
+from modules.jobs.di import provider as jobs_provider
+from modules.jobs.hr_manager_api import router as hr_manager_jobs_router
+from modules.jobs.sessions_api import router as sessions_router
+from modules.users.di import provider as users_provider
+from modules.users.presentation.api import router as users_router
 
 app = create_default_app(
     providers=[
@@ -49,6 +51,7 @@ app = create_default_app(
         auth_router,
         users_router,
         cv_upload_router,
+        cv_extraction_router,
         cv_list_router,
         cv_profile_router,
         candidate_profile_router,
@@ -64,6 +67,28 @@ async def application_lifespan(application):
     async with original_lifespan(application):
         task = None
         outbound_task = None
+        extraction_task = None
+        if settings.extraction.worker_enabled:
+
+            async def run_extraction():
+                from modules.cv.application.extraction_worker import CvExtractionWorker
+
+                while True:
+                    try:
+                        worker = await application.state.dishka_container.get(
+                            CvExtractionWorker
+                        )
+                        await worker.run()
+                    except Exception as error:
+                        application.state.logger.error(
+                            'Cannot start CV extraction worker',
+                            error_type=type(error).__name__,
+                        )
+                        await asyncio.sleep(settings.extraction.worker_interval_seconds)
+
+            extraction_task = asyncio.create_task(
+                run_extraction(), name='cv-extraction'
+            )
         if settings.gmail.outbound_enabled:
 
             async def run_outbound():
@@ -106,6 +131,10 @@ async def application_lifespan(application):
         try:
             yield
         finally:
+            if extraction_task:
+                extraction_task.cancel()
+                with suppress(asyncio.CancelledError):
+                    await extraction_task
             if outbound_task:
                 outbound_task.cancel()
                 with suppress(asyncio.CancelledError):

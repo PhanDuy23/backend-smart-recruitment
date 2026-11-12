@@ -41,14 +41,40 @@ def _validate_cv_bytes(content: bytes, suffix: str) -> None:
                     raise ValueError
         except (zipfile.BadZipFile, ValueError) as error:
             raise GmailOAuthError('Attachment is not a DOCX file.', 422) from error
+    if suffix in {'.png', '.jpg', '.jpeg', '.webp'}:
+        from PIL import Image
+
+        try:
+            with Image.open(io.BytesIO(content)) as image:
+                expected = {
+                    '.png': 'PNG',
+                    '.jpg': 'JPEG',
+                    '.jpeg': 'JPEG',
+                    '.webp': 'WEBP',
+                }[suffix]
+                if image.format != expected:
+                    raise ValueError('Image content does not match extension')
+                image.verify()
+        except (
+            OSError,
+            ValueError,
+            SyntaxError,
+            Image.DecompressionBombError,
+        ) as error:
+            raise GmailOAuthError('Attachment is not a valid CV image.', 422) from error
 
 
 def _mime_type(suffix: str) -> str:
     if suffix == '.pdf':
         return 'application/pdf'
-    return (
-        'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
-    )
+    if suffix in {'.png', '.jpg', '.jpeg', '.webp'}:
+        return {
+            '.png': 'image/png',
+            '.jpg': 'image/jpeg',
+            '.jpeg': 'image/jpeg',
+            '.webp': 'image/webp',
+        }[suffix]
+    return 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
 
 
 @dataclass

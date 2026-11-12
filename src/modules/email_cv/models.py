@@ -8,8 +8,8 @@ from sqlalchemy import (
     ForeignKey,
     String,
     Text,
-    func,
     UniqueConstraint,
+    func,
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
@@ -105,7 +105,7 @@ class GmailCvImport(GmailTableBase):
     )
 
 
-class CandidateEmail(Base):
+class CandidateEmail(GmailTableBase):
     __tablename__ = 'candidate_emails'
     __table_args__ = (
         UniqueConstraint('import_id', 'kind', name='uq_candidate_emails_import_kind'),

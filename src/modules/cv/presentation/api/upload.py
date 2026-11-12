@@ -13,9 +13,6 @@ from fastapi import (
     status,
 )
 
-from modules.auth.presentation.dependencies import require_session_viewer
-from modules.users.domain.entities import User
-
 from core.config import settings
 from modules.ai.extract.domain.exceptions import (
     ExtractionConfigError,
@@ -24,6 +21,7 @@ from modules.ai.extract.domain.exceptions import (
     ExtractionTimeoutError,
     ExtractionUnavailableError,
 )
+from modules.auth.presentation.dependencies import require_session_viewer
 from modules.cv.application.use_cases.upload_and_extract_cv import (
     CvExtractionError,
     CvPersistenceError,
@@ -39,6 +37,7 @@ from modules.cv.presentation.dtos import UploadCvFileResponseDTO
 from modules.cv.presentation.endpoints import CV_PREFIX, CV_UPLOAD
 from modules.email_cv.google_client import GmailOAuthError
 from modules.jobs.manual_upload_session import ManualUploadSessionError
+from modules.users.domain.entities import User
 from shared.presentation.responses import DataResponse, data_response
 
 router = APIRouter(
@@ -51,7 +50,7 @@ router = APIRouter(
 @router.post(
     CV_UPLOAD,
     status_code=status.HTTP_201_CREATED,
-    summary=f'Upload and extract a CV (PDF / DOCX, max {MAX_CV_FILE_SIZE_MB} MB)',
+    summary=f'Upload and extract a CV (PDF / DOCX / image, max {MAX_CV_FILE_SIZE_MB} MB)',
 )
 async def upload_cv_file(
     actor: Annotated[User, Depends(require_session_viewer)],

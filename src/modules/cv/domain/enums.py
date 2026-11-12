@@ -40,9 +40,14 @@ class CvProcessingStatus(StrEnum):
     PROCESSING = 'processing'
     COMPLETED = 'completed'
     FAILED = 'failed'
+    REVIEW_REQUIRED = 'review_required'
 
 
 class CvFileType(StrEnum):
+    PNG = 'png'
+    JPG = 'jpg'
+    JPEG = 'jpeg'
+    WEBP = 'webp'
     PDF = 'pdf'
     DOCX = 'docx'
     DOC = 'doc'

@@ -1,4 +1,4 @@
-"""Upload a CV to S3/DB, then extract and embed (sync or background)."""
+"""Upload a CV and persist extracted information before returning to the client."""
 
 import tempfile
 from pathlib import Path
@@ -51,14 +51,6 @@ def _unwrap[T](result: Result[T, Exception], error_type: type[Exception]) -> T:
     return result.unwrap_value()
 
 
-def _parse_path(command: UploadCvFileCommand) -> Path:
-    suffix = Path(command.original_filename).suffix.lower()
-    temp = tempfile.NamedTemporaryFile(suffix=suffix, delete=False)
-    temp.write(command.file_content)
-    temp.close()
-    return Path(temp.name)
-
-
 class UploadAndExtractCvHandler:
     def __init__(
         self,
@@ -90,7 +82,6 @@ class UploadAndExtractCvHandler:
             )
         except ManualUploadSessionError as error:
             return Err(error)
-
         uploaded = await self._upload.handle(command)
         if not uploaded:
             error = uploaded.unwrap_error()
@@ -116,32 +107,100 @@ class UploadAndExtractCvHandler:
                 cv_id=str(result.cv.id),
             )
             return Err(CvPersistenceError(str(error)))
-
         if background_tasks is not None:
             background_tasks.add_task(self._process_after_upload, command, result)
             return Ok(result)
-
         return await self._process_after_upload(command, result)
 
     async def _process_after_upload(
-        self,
-        command: UploadCvFileCommand,
-        result: UploadCvFileResult,
+        self, command: UploadCvFileCommand, result: UploadCvFileResult
     ) -> Result[UploadCvFileResult, Exception]:
-        parse_path: Path | None = None
-        step = 'set_processing_status'
+        suffix = Path(command.original_filename).suffix.lower()
         try:
-            parse_path = _parse_path(command)
+            with tempfile.TemporaryDirectory(prefix='cv-upload-') as root:
+                path = Path(root) / ('source' + suffix)
+                path.write_bytes(command.file_content)
+                return await self.process(
+                    result, updated_by=command.created_by, parse_path=path
+                )
+        except OSError as error:
+            logger.exception(
+                'Could not prepare local CV parse source',
+                cv_file_id=str(result.cv_file.id),
+            )
+            report = dict(result.cv_file.extraction_report or {})
+            report.update(
+                stage='failed',
+                error={
+                    'step': 'create_parse_source',
+                    'type': type(error).__name__,
+                    'message': 'Could not prepare uploaded CV for extraction.',
+                },
+            )
+            result.cv_file.extraction_report = report
+            try:
+                await self._set_status(result, CvProcessingStatus.FAILED)
+            except Exception as status_error:
+                return Err(
+                    CvPersistenceError(
+                        'Could not record parse-source failure.', error, status_error
+                    )
+                )
+            return Err(
+                CvPersistenceError('Could not prepare uploaded CV for extraction.')
+            )
+
+    async def process(
+        self,
+        result: UploadCvFileResult,
+        *,
+        updated_by=None,
+        parse_path: Path | None = None,
+        confirmed_text: str | None = None,
+        reuse_candidate_cv: bool = True,
+        authorize=None,
+    ) -> Result[UploadCvFileResult, Exception]:
+        step = 'set_processing_status'
+        report = dict(result.cv_file.extraction_report or {})
+        try:
+            report.update(stage='parsing', error=None)
+            result.cv_file.extraction_report = report
             await self._set_status(result, CvProcessingStatus.PROCESSING)
             step = 'parse'
-            parsed = await self._extract.parse(parse_path)
-            text = _unwrap(parsed, CvExtractionError)
+            if confirmed_text is None:
+                parsed = await self._extract.parse_document(
+                    parse_path or Path(result.cv_file.file_path)
+                )
+                document = _unwrap(parsed, CvExtractionError)
+                text = document.text
+                report.update(
+                    ocr=document.ocr_report, needs_review=document.needs_review
+                )
+            else:
+                text = confirmed_text
+                report['needs_review'] = False
             result.cv_file.extracted_text = text
+            if authorize is not None:
+                await authorize()
+            result.cv_file.extraction_report = dict(report)
+            # Preserve parsed text even when Gemini or detail persistence fails.
             step = 'save_extracted_text'
             await self._update_file(result)
+            if report.get('needs_review'):
+                report['stage'] = 'awaiting_review'
+                result.cv_file.extraction_report = dict(report)
+                await self._set_status(result, CvProcessingStatus.REVIEW_REQUIRED)
+                return Ok(
+                    result
+                )  # No Gemini, candidate merge, detail write, or embedding.
             step = 'extract'
+            report['stage'] = 'extracting'
+            result.cv_file.extraction_report = dict(report)
+            await self._update_file(result)
             extracted = await self._extract.extract_text(text)
             profile = _unwrap(extracted, CvExtractionError)
+            if authorize is not None:
+                await authorize()
             step = 'map_extracted_profile'
             dto = map_extracted_profile(
                 profile, candidate=result.candidate, cv=result.cv
@@ -150,9 +209,9 @@ class UploadAndExtractCvHandler:
             saved = await self._detail.handle(
                 UpsertCvDetailCommand(
                     cv_detail=dto,
-                    updated_by=command.created_by,
-                    reuse_candidate_cv=True,
-                    recruitment_session_id=command.recruitment_session_id,
+                    updated_by=updated_by,
+                    reuse_candidate_cv=reuse_candidate_cv,
+                    recruitment_session_id=result.recruitment_session_id,
                 )
             )
             detail = _unwrap(saved, CvPersistenceError)
@@ -164,15 +223,23 @@ class UploadAndExtractCvHandler:
             result.candidate = detail.candidate
             result.cv = detail.cv
             step = 'embed'
+            report['stage'] = 'embedding'
+            result.cv_file.extraction_report = dict(report)
+            await self._update_file(result)
             try:
                 embed_dto = dto.model_copy(update={'id': str(detail.cv.id)})
                 await embedding_cv(build_embed_input(embed_dto), self._db_conn)
             except Exception:
-                logger.exception(
+                report['embedding_warning'] = (
+                    'Profile saved; search index update failed.'
+                )
+                logger.warning(
                     'CV embedding failed, search index may be stale',
                     cv_id=str(result.cv.id),
                 )
             step = 'set_completed_status'
+            report.update(stage='completed', needs_review=False)
+            result.cv_file.extraction_report = dict(report)
             await self._set_status(result, CvProcessingStatus.COMPLETED)
             if detail.cv.id != temporary_cv_id:
                 await self._cv_repo.delete(temporary_cv_id)
@@ -187,6 +254,15 @@ class UploadAndExtractCvHandler:
                 cv_file_id=str(result.cv_file.id),
             )
             try:
+                report.update(
+                    stage='failed',
+                    error={
+                        'step': step,
+                        'type': type(error).__name__,
+                        'message': 'CV processing failed. Check configuration/input and retry.',
+                    },
+                )
+                result.cv_file.extraction_report = dict(report)
                 await self._set_status(result, CvProcessingStatus.FAILED)
             except Exception as status_error:
                 logger.exception(
@@ -205,9 +281,6 @@ class UploadAndExtractCvHandler:
             ):
                 return Err(error)
             return Err(CvPersistenceError(str(error)))
-        finally:
-            if parse_path is not None:
-                parse_path.unlink(missing_ok=True)
         return Ok(result)
 
     async def _update_file(self, result: UploadCvFileResult) -> None:

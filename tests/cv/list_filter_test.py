@@ -1,16 +1,16 @@
 import json
-import pytest
 from datetime import UTC, datetime
 from uuid import uuid4
-from core.persistence.orm import AppBase
-from modules.email_cv.models import GmailCvImport
-from sqlalchemy import event
+
+import pytest
 from sqlactive import DBConnection
+from sqlalchemy import event
 
 import modules.cv.infrastructure.persistence.models  # noqa: F401
 import modules.email_cv.models  # noqa: F401
 from modules.cv.application.use_cases.list_cvs import ListCvsCommand, ListCvsHandler
 from modules.cv.domain.enums import CvProcessingStatus, CvStatus, SkillType
+from modules.cv.infrastructure.persistence.models.orm import BaseModel
 from modules.cv.infrastructure.persistence.models.tables.candidate import CandidateModel
 from modules.cv.infrastructure.persistence.models.tables.cv import CvModel
 from modules.cv.infrastructure.persistence.models.tables.skill import (
@@ -26,6 +26,7 @@ from modules.cv.presentation.dtos.list_cv_filter import (
     SkillFilterItemRequestDTO,
     SkillsFilterRequestDTO,
 )
+from modules.email_cv.models import GmailCvImport
 
 
 @pytest.mark.asyncio
@@ -40,7 +41,7 @@ async def test_list_cvs_filter_by_skill_and_search() -> None:
             lambda s: 'array' if isinstance(json.loads(s), list) else 'object',
         ),
     )
-    await conn.init_db(AppBase)
+    await conn.init_db(BaseModel)
     try:
         candidate = CandidateModel(
             full_name='Nguyen Van Test',

@@ -22,6 +22,7 @@ class SQLCvFileRepository(
         model.file_type = entity.file_type
         model.file_size = entity.file_size
         model.extracted_text = entity.extracted_text
+        model.extraction_report = entity.extraction_report
         model.processing_status = entity.processing_status
         model.is_primary = entity.is_primary
 

@@ -7,6 +7,7 @@ from dishka import make_async_container
 from modules.ai.extract.application.extract_cv import ExtractCVCommand, ExtractCVHandler
 from modules.ai.extract.di import provider
 from modules.ai.extract.domain.interfaces import ProfileExtractorABC, TextParserABC
+from modules.ai.extract.domain.parsed_cv import ParsedCV
 
 
 @pytest.fixture(autouse=True)
@@ -40,7 +41,7 @@ async def test_extract_sample_file(filename: str) -> None:
 @pytest.mark.asyncio
 async def test_empty_text_does_not_extract_profile(tmp_path: Path) -> None:
     parser = Mock(spec=TextParserABC)
-    parser.parse.return_value = ' \n '
+    parser.parse_document.return_value = ParsedCV(' \n ')
     extractor = Mock(spec=ProfileExtractorABC)
     handler = ExtractCVHandler(parser, extractor)
     result = await handler.handle(ExtractCVCommand(file_path=tmp_path / 'scan.pdf'))
@@ -54,7 +55,9 @@ async def test_missing_file_returns_error(tmp_path: Path) -> None:
     container = make_async_container(provider)
     try:
         handler = await container.get(ExtractCVHandler)
-        result = await handler.handle(ExtractCVCommand(file_path=tmp_path / 'missing.docx'))
+        result = await handler.handle(
+            ExtractCVCommand(file_path=tmp_path / 'missing.docx')
+        )
         assert not result
     finally:
         await container.close()

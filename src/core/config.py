@@ -104,7 +104,23 @@ class UploadConfig(BaseModel):
         return self.max_file_size_mb * 1024 * 1024
 
 
+class OcrConfig(BaseModel):
+    enabled: bool = True
+    model_dir: str = '.cache/ocr/candidates/SenOCR-Vi'
+    cpu_threads: int = Field(default=8, ge=1, le=32)
+    max_pages: int = Field(default=20, ge=1, le=100)
+    max_image_pixels: int = Field(default=16_000_000, ge=1_000_000, le=50_000_000)
+    max_side: int = Field(default=3000, ge=1000, le=4000)
+    pdf_dpi: int = Field(default=144, ge=72, le=300)
+    max_new_tokens: int = Field(default=2048, ge=128, le=4096)
+    region_timeout_seconds: float = Field(default=120, gt=0, le=300)
+    document_timeout_seconds: float = Field(default=600, gt=0, le=1800)
+    queue_wait_seconds: float = Field(default=30, gt=0, le=300)
+
+
 class ExtractionConfig(BaseModel):
+    worker_enabled: bool = True
+    worker_interval_seconds: int = Field(default=5, ge=1, le=300)
     api_key: Secret[str] = Secret('')
     model: str = Field(default='gemini-2.5-flash', pattern=r'^[a-zA-Z0-9._-]+$')
     # Zero disables the corresponding timeout for manual extraction runs.
@@ -137,6 +153,7 @@ class Settings(BaseSettings):
     query: QueryConfig = QueryConfig()
     upload: UploadConfig = UploadConfig()
     extraction: ExtractionConfig = ExtractionConfig()
+    ocr: OcrConfig = OcrConfig()
 
     @property
     def swagger_url(self) -> str:

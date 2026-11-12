@@ -25,6 +25,7 @@ def serialize(item, title=None, code=None):
         filename=item.filename,
         recipients=json.loads(item.recipient_addresses),
         cv_id=str(item.cv_id),
+        cv_file_id=str(item.cv_file_id),
         recruitment_session_id=str(item.recruitment_session_id)
         if item.recruitment_session_id
         else None,

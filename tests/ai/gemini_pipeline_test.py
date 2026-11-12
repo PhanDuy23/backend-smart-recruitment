@@ -11,11 +11,11 @@ from sqlactive import DBConnection
 
 from core.config import ExtractionConfig
 from modules.ai.extract.application.extract_cv import ExtractCVHandler
+from modules.ai.extract.di import get_ocr_service, get_text_parser
 from modules.ai.extract.domain.interfaces import ProfileExtractorABC, TextParserABC
 from modules.ai.extract.infrastructure.extractors.gemini_extractor import (
     GeminiProfileExtractor,
 )
-from modules.ai.extract.infrastructure.parsers.file_parser import CVFileParser
 from modules.cv.application.use_cases.upload_and_extract_cv import (
     UploadAndExtractCvHandler,
 )
@@ -85,7 +85,8 @@ async def test_upload_with_mock_gemini_persists_structured_sections(
     provider = Provider(scope=Scope.APP)
     provider.provide(lambda: conn, provides=DBConnection)
     provider.provide(lambda: adapter, provides=ProfileExtractorABC)
-    provider.provide(CVFileParser, provides=TextParserABC)
+    provider.provide(get_ocr_service)
+    provider.provide(get_text_parser, provides=TextParserABC)
     provider.provide(ExtractCVHandler)
     container = make_async_container(provider, cv_file_provider)
     try:

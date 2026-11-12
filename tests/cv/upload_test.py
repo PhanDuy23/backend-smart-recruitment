@@ -27,6 +27,7 @@ from core.app import create_app, register_middlewares
 from modules.ai.extract.application.extract_cv import ExtractCVHandler
 from modules.ai.extract.domain.cv_profile import CVProfile
 from modules.ai.extract.domain.interfaces import ProfileExtractorABC, TextParserABC
+from modules.ai.extract.domain.parsed_cv import ParsedCV
 from modules.cv.application.use_cases.upload_and_extract_cv import (
     UploadAndExtractCvHandler,
 )
@@ -107,6 +108,7 @@ def container(
     # File-format-independent tests isolate HTTP validation from parser behavior.
     parser = Mock(spec=TextParserABC)
     parser.parse.return_value = 'Readable CV text'
+    parser.parse_document.return_value = ParsedCV('Readable CV text')
     extractor = Mock(spec=ProfileExtractorABC)
     extractor.extract.side_effect = lambda _text: CVProfile()
     extract_handler = ExtractCVHandler(parser, extractor)
