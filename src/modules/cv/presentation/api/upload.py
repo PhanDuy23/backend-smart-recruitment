@@ -1,6 +1,9 @@
+from typing import Annotated
+
 from dishka import FromDishka
 from dishka.integrations.fastapi import DishkaRoute
-from fastapi import APIRouter, HTTPException, UploadFile, status
+from fastapi import APIRouter, Depends, HTTPException, Request, UploadFile, status
+from fastapi.security import HTTPAuthorizationCredentials
 
 from core.config import settings
 from modules.ai.extract.domain.exceptions import (
@@ -10,6 +13,7 @@ from modules.ai.extract.domain.exceptions import (
     ExtractionTimeoutError,
     ExtractionUnavailableError,
 )
+from modules.auth.presentation.dependencies import bearer, get_current_user
 from modules.cv.application.use_cases.upload_and_extract_cv import (
     CvExtractionError,
     CvPersistenceError,
@@ -23,6 +27,7 @@ from modules.cv.domain.constants import (
 )
 from modules.cv.presentation.dtos import UploadCvFileResponseDTO
 from modules.cv.presentation.endpoints import CV_PREFIX, CV_UPLOAD
+from modules.users.domain.entities import User
 from shared.presentation.responses import DataResponse, data_response
 
 router = APIRouter(
@@ -32,14 +37,26 @@ router = APIRouter(
 )
 
 
+async def optional_upload_user(
+    request: Request,
+    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)],
+) -> User | None:
+    # Preserve legacy anonymous uploads; associate authenticated uploads with
+    # their owner so the HR can view and confirm a later OCR review.
+    if credentials is None:
+        return None
+    return await get_current_user(request, credentials)
+
+
 @router.post(
     CV_UPLOAD,
     status_code=status.HTTP_201_CREATED,
-    summary=f'Upload and extract a CV (PDF / DOCX, max {MAX_CV_FILE_SIZE_MB} MB)',
+    summary=f'Upload and extract a CV (PDF / DOCX / image, max {MAX_CV_FILE_SIZE_MB} MB; prefer upload-async for OCR)',
 )
 async def upload_cv_file(
     file: UploadFile,
     handler: FromDishka[UploadAndExtractCvHandler],
+    actor: Annotated[User | None, Depends(optional_upload_user)],
 ) -> DataResponse[UploadCvFileResponseDTO]:
     # Presentation chỉ đọc bytes và build command — không validate gì
     content = await file.read()
@@ -50,6 +67,7 @@ async def upload_cv_file(
         upload_dir=settings.upload.upload_dir,
         # max_file_size_bytes lấy từ config nếu override, mặc định từ domain constant
         max_file_size_bytes=settings.upload.max_file_size_bytes,
+        created_by=actor.id if actor else None,
     )
     result = await handler.handle(command)
 

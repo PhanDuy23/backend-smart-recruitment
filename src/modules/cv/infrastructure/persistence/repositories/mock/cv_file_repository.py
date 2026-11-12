@@ -19,6 +19,7 @@ class _MockCvFileModel(BaseModel):
     file_type: str
     file_size: int
     extracted_text: str | None = None
+    extraction_report: dict | None = None
     processing_status: str = CvProcessingStatus.PENDING
     is_primary: bool = False
     created_by: UUID | None = None
@@ -34,6 +35,7 @@ class _MockCvFileModel(BaseModel):
             file_type=CvFileType(self.file_type),
             file_size=self.file_size,
             extracted_text=self.extracted_text,
+            extraction_report=self.extraction_report,
             processing_status=CvProcessingStatus(self.processing_status),
             is_primary=self.is_primary,
             created_by=self.created_by,
@@ -51,6 +53,7 @@ class _MockCvFileModel(BaseModel):
             file_type=entity.file_type.value,
             file_size=entity.file_size,
             extracted_text=entity.extracted_text,
+            extraction_report=entity.extraction_report,
             processing_status=entity.processing_status.value,
             is_primary=entity.is_primary,
             created_by=entity.created_by,

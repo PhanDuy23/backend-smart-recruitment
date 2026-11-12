@@ -22,6 +22,7 @@ class CvFile(Entity):
     file_size: int  # bytes
 
     extracted_text: str | None = None
+    extraction_report: dict | None = None
     processing_status: CvProcessingStatus = CvProcessingStatus.PENDING
 
     is_primary: bool = False  # marks the main/canonical file of the CV

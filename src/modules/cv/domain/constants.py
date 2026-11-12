@@ -12,10 +12,18 @@ MAX_CV_FILE_SIZE_MB: int = 10
 MAX_CV_FILE_SIZE_BYTES: int = MAX_CV_FILE_SIZE_MB * 1024 * 1024
 
 # Allowed file extensions for CV uploads
-ALLOWED_CV_EXTENSIONS: frozenset[str] = frozenset({'.pdf', '.docx'})
+ALLOWED_EMAIL_CV_EXTENSIONS: frozenset[str] = frozenset({'.pdf', '.docx'})
+ALLOWED_CV_EXTENSIONS: frozenset[str] = ALLOWED_EMAIL_CV_EXTENSIONS | frozenset(
+    {'.png', '.jpg', '.jpeg', '.webp'}
+)
 
 # Allowed MIME types (mirrors ALLOWED_CV_EXTENSIONS for HTTP content-type checks)
-ALLOWED_CV_MIME_TYPES: frozenset[str] = frozenset({
-    'application/pdf',
-    'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-})
+ALLOWED_CV_MIME_TYPES: frozenset[str] = frozenset(
+    {
+        'application/pdf',
+        'image/png',
+        'image/jpeg',
+        'image/webp',
+        'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    }
+)

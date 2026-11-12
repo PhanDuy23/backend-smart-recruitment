@@ -1,5 +1,7 @@
 from dishka import Provider, Scope
 
+from modules.cv.application.extraction_jobs import CvExtractionJobs
+from modules.cv.application.extraction_worker import CvExtractionWorker
 from modules.cv.application.use_cases.list_cvs import ListCvsHandler
 from modules.cv.application.use_cases.upload_and_extract_cv import (
     UploadAndExtractCvHandler,
@@ -60,6 +62,8 @@ cv_file_provider = Provider(scope=Scope.APP)
 cv_file_provider.provide(UploadCvFileHandler)
 cv_file_provider.provide(UpsertCvDetailHandler)
 cv_file_provider.provide(UploadAndExtractCvHandler)
+cv_file_provider.provide(CvExtractionJobs)
+cv_file_provider.provide(CvExtractionWorker)
 cv_file_provider.provide(SQLCvListRepository)
 cv_file_provider.provide(ListCvsHandler)
 
@@ -70,7 +74,9 @@ cv_file_provider.provide(SQLCvFileRepository, provides=CvFileRepositoryABC)
 
 # ── CV child entities ──────────────────────────────────────────────────────────
 cv_file_provider.provide(SQLEducationRepository, provides=EducationRepositoryABC)
-cv_file_provider.provide(SQLWorkExperienceRepository, provides=WorkExperienceRepositoryABC)
+cv_file_provider.provide(
+    SQLWorkExperienceRepository, provides=WorkExperienceRepositoryABC
+)
 cv_file_provider.provide(SQLProjectRepository, provides=ProjectRepositoryABC)
 cv_file_provider.provide(SQLCertificateRepository, provides=CertificateRepositoryABC)
 

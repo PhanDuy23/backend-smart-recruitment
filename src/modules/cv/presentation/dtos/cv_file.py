@@ -11,6 +11,8 @@ class CvFileDTO(EntityResponseDTO):
     file_size: int
     processing_status: str
     is_primary: bool
+    needs_review: bool = False
+    extraction_stage: str | None = None
 
     @classmethod
     def from_entity(cls, entity: CvFile) -> 'CvFileDTO':
@@ -23,6 +25,8 @@ class CvFileDTO(EntityResponseDTO):
             file_size=entity.file_size,
             processing_status=entity.processing_status.value,
             is_primary=entity.is_primary,
+            needs_review=bool((entity.extraction_report or {}).get('needs_review')),
+            extraction_stage=(entity.extraction_report or {}).get('stage'),
             created_at=to_api_datetime(entity.created_at),
             updated_at=to_api_datetime(entity.updated_at),
         )

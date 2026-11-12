@@ -297,6 +297,8 @@ class SessionDetailResponse(SessionResponse):
 
 
 class SessionCvItemResponse(BaseModel):
+    cv_file_id: UUID | None = None
+    processing_status: str | None = None
     id: str
     cv_id: UUID
     full_name: str

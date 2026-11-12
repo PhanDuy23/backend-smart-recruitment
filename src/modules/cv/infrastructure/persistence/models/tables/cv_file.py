@@ -1,6 +1,7 @@
 from uuid import UUID, uuid4
 
-from sqlalchemy import Enum, ForeignKey, String, Text
+from sqlalchemy import JSON, Enum, ForeignKey, String, Text
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.dialects.postgresql import ENUM
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -22,6 +23,9 @@ class CvFileModel(BaseModel):
     file_type: Mapped[CvFileType] = mapped_column(Enum(CvFileType), nullable=False)
     file_size: Mapped[int] = mapped_column(nullable=False)
     extracted_text: Mapped[str | None] = mapped_column(Text, nullable=True)
+    extraction_report: Mapped[dict | None] = mapped_column(
+        JSON().with_variant(JSONB, 'postgresql'), nullable=True
+    )
     processing_status: Mapped[CvProcessingStatus] = mapped_column(
         ENUM(CvProcessingStatus, create_type=False),
         nullable=False,
@@ -46,6 +50,7 @@ class CvFileModel(BaseModel):
             file_type=self.file_type,
             file_size=self.file_size,
             extracted_text=self.extracted_text,
+            extraction_report=self.extraction_report,
             processing_status=self.processing_status,
             is_primary=self.is_primary,
             created_by=self.created_by,
@@ -63,6 +68,7 @@ class CvFileModel(BaseModel):
             file_type=entity.file_type,
             file_size=entity.file_size,
             extracted_text=entity.extracted_text,
+            extraction_report=entity.extraction_report,
             processing_status=entity.processing_status,
             is_primary=entity.is_primary,
             created_by=entity.created_by,

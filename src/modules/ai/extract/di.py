@@ -10,13 +10,23 @@ from modules.ai.extract.infrastructure.extractors.gemini_extractor import (
     GeminiProfileExtractor,
 )
 from modules.ai.extract.infrastructure.parsers.file_parser import CVFileParser
+from modules.ai.senocr.service import SenOcrService
 
 
 def get_profile_extractor() -> ProfileExtractorABC:
     return GeminiProfileExtractor(settings.extraction)
 
 
+def get_ocr_service() -> SenOcrService:
+    return SenOcrService(settings.ocr)
+
+
+def get_text_parser(ocr: SenOcrService) -> TextParserABC:
+    return CVFileParser(ocr)
+
+
 provider = Provider(scope=Scope.APP)
-provider.provide(CVFileParser, provides=TextParserABC)
+provider.provide(get_ocr_service)
+provider.provide(get_text_parser, provides=TextParserABC)
 provider.provide(get_profile_extractor, provides=ProfileExtractorABC)
 provider.provide(ExtractCVHandler)

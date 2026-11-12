@@ -10,8 +10,12 @@ code bên ngoài encoder/ không cần thay đổi.
 
 from __future__ import annotations
 
+import threading
+
 from modules.ai.embed.dto.embed_result import EmbedResultDTO
 from modules.ai.embed.encoder.bge_encoder import bge_embed
+
+_encoder_lock = threading.Lock()
 
 
 def embed(text: str) -> EmbedResultDTO:
@@ -23,4 +27,6 @@ def embed(text: str) -> EmbedResultDTO:
     Returns:
         EmbedResultDTO chứa vector, tên model và số chiều.
     """
-    return bge_embed(text)
+    # Lazy model construction and inference share one model per process.
+    with _encoder_lock:
+        return bge_embed(text)

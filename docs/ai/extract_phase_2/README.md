@@ -2,6 +2,8 @@
 
 Đã triển khai luồng text → Gemini → JSON → DB. Không tạo file `.md` trung gian.
 
+**Cập nhật OCR:** parser đã nối SenOCR-Vi cho PNG/JPG/JPEG/WEBP và trang PDF scan; DOCX/trang PDF có text vẫn đọc bằng thư viện. File PDF trộn loại trang giữ đúng thứ tự. OCR chưa hoàn tất lưu text/report vào các trường hiện có và chờ HR duyệt; chưa gọi Gemini. Không thêm bảng/cột. Cấu hình, giới hạn và hướng dẫn: [docs OCR](../../ocr/README.md).
+
 ## Chạy phase 2
 
 Thêm vào `.env` ở root backend rồi khởi động lại server:
@@ -33,7 +35,8 @@ Migration `c42e9b17a803` đổi tên cột cũ và chuyển năm sang tháng b�
 và `skills.items[].min_months`; sort dùng `total_months_of_experience`.
 
 ```text
-Upload PDF/DOCX → Parse text → Lưu extracted_text
+Upload PDF/DOCX/ảnh → Parse text hoặc OCR theo trang → Lưu extracted_text/report
+    → Nếu OCR chưa hoàn tất: review_required → HR xác nhận text
     → Gửi text + prompt + schema cho Gemini
     → Nhận JSON → Validate → Map vào CVProfile → Lưu DB
 ```
@@ -54,7 +57,7 @@ Phần cần thực hiện tiếp: thử Gemini thật trên CV mẫu, đối ch
 Chạy trong thư mục `backend-smart-recruitment`, chuẩn bị môi trường một lần:
 
 ```powershell
-uv sync
+uv sync --extra ocr --locked
 ```
 
 **Chỉ kiểm tra text parser**, không gọi Gemini và không ghi DB:
@@ -91,6 +94,8 @@ uv run python src/main.py
 
 Mở `http://localhost:8000/docs` nếu `SERVER__PORT=8000`. Chọn `POST /api/v1/cvs/upload`, chọn file PDF/DOCX. Cần cấu hình `DATABASE__URL` truy cập được. Thay `.env` phải restart BE; script CLI nạp lại cấu hình mỗi lần chạy.
 
+Với ảnh/PDF scan ưu tiên `POST /api/v1/cvs/upload-async` (202), theo dõi `GET /api/v1/cvs/files/{id}/extraction`. Nếu cần duyệt, gửi text đã kiểm tra đến `POST /api/v1/cvs/files/{id}/extraction/confirm`. CLI cũng nhận đường dẫn ảnh, dùng `uv run --extra ocr python scripts/extract_cv.py "../CV_OCR/test001.png" --raw-text --debug`; exit 2 nghĩa chưa gọi Gemini vì text cần duyệt.
+
 Kết quả upload mong đợi: HTTP **201**, có `candidate_id`, `cv_id` và CV file ở trạng thái `completed`. Kiểm tra DB: `extracted_text` được lưu, các bảng chi tiết có thông tin tương ứng. Response upload không chứa toàn bộ profile. `completed` xác nhận xử lý/lưu xong, không chứng minh độ chính xác nội dung.
 
 ## Lỗi thường gặp
@@ -103,18 +108,21 @@ Kết quả upload mong đợi: HTTP **201**, có `candidate_id`, `cv_id` và CV
 | HTTP 429 / quota | Kiểm tra quota/tier trong AI Studio, đợi quota phục hồi hoặc giảm số request |
 | HTTP 5xx | Dịch vụ lỗi tạm thời; retry có giới hạn, thử lại sau |
 | Output bị cắt / JSON sai | Không lưu output; kiểm tra giới hạn output và schema/model |
-| Parse failed / không có text | Kiểm tra file hỏng, PDF có mật khẩu hoặc CV scan cần OCR |
+| Parse failed / không có text | Kiểm tra file hỏng, mật khẩu, model OCR local và giới hạn ảnh/trang |
+| review_required | Đọc report OCR, sửa/xác nhận text; Gemini chưa được gọi cho text chưa hoàn tất |
 | Lỗi DB | Kiểm tra kết nối/quyền/constraints; upload có thể đã tạo file và hồ sơ failed |
 
 CLI chỉ giữ text trong bộ nhớ và in nếu yêu cầu; việc lưu text khi Gemini lỗi thuộc pipeline upload BE.
 
 ## Ghi nhận sau khi tự test
 
-Chưa xác nhận extract Gemini thật thành công trên bộ CV mẫu; không coi test mock là đánh giá chất lượng. Sau mỗi lần thử, ghi ngắn vào bảng này, không đưa dữ liệu cá nhân/key vào tài liệu:
+Đã kiểm tra OCR thật và Gemini thật trên test001; không coi test mock hoặc một JSON hợp lệ là đánh giá chất lượng toàn bộ. Sau mỗi lần thử ghi ngắn vào bảng, không đưa key vào tài liệu:
 
 | CV mẫu | Model | Thời gian | Field đúng/thiếu/sai | Kết quả/lỗi |
 |---|---|---|---|---|
-| Chưa ghi nhận | — | — | — | — |
+| test001.png → OCR → Gemini | gemini-2.5-flash | Gọi Gemini sau sửa URL: 5,60 giây, dùng lại text OCR thật | JSON hợp lệ; nhận tên, 8 skills, 2 work entries; chưa chấm độ đúng từng field | Lần đầu lỗi URL thiếu scheme; đã chuẩn hóa bare-domain HTTPS, giữ lịch sử lỗi/503 trong report |
+
+Text OCR thật có 16 crop EOS, trùng text benchmark. PDF ba trang native/scan/native được kiểm tra bằng model thật; lượt kiểm tra không ghi DB/S3/embedding hoặc gửi email. 70 kiểm tra tự động (32 ca tạm + 38 ca có sẵn) qua; file test tạm được xóa sau tổng hợp. Chi tiết kết quả ở [báo cáo chung](../../../../CV_OCR/result/README.md) và JSON `extract-integration.json` cùng thư mục báo cáo.
 
 ## Tối ưu ở bản đầu
 

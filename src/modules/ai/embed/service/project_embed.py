@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import logging
 from uuid import uuid4
@@ -55,7 +56,7 @@ async def embed_projects(
 
     chunk_count = len(contents)
     for chunk_index, content in enumerate(contents):
-        result = embed(content)
+        result = await asyncio.to_thread(embed, content)
         content_hash = hashlib.sha256(content.encode()).hexdigest()
 
         record = CvEmbeddingModel(

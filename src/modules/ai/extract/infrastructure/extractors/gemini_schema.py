@@ -1,15 +1,50 @@
 """CV content schema, separate from database IDs and upload metadata."""
 
+import re
 from datetime import date
 from decimal import Decimal
 from typing import Annotated, Any, Literal, Self
+from urllib.parse import urlsplit
 
-from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, model_validator
+from pydantic import (
+    BaseModel,
+    BeforeValidator,
+    ConfigDict,
+    Field,
+    TypeAdapter,
+    model_validator,
+)
 
 from modules.ai.extract.domain.cv_profile import CVProfile
 
 Name = Annotated[str, Field(min_length=1, max_length=255)]
-URL = Annotated[str, Field(max_length=500, pattern=r'^https?://')]
+
+
+def _normalize_url(value: Any) -> Any:
+    """Supply HTTPS only for an explicitly provided, unambiguous bare domain."""
+    if not isinstance(value, str):
+        return value
+    text = value.strip()
+    if '://' in text or any(char.isspace() for char in text):
+        return text
+    try:
+        parts = urlsplit('https://' + text)
+        hostname = parts.hostname or ''
+        domain = re.fullmatch(
+            r'(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+[A-Za-z]{2,63}',
+            hostname,
+        )
+        if domain and parts.username is None and parts.password is None:
+            _ = parts.port
+            return 'https://' + text
+    except ValueError:
+        pass
+    return text
+
+
+URL = Annotated[
+    str, BeforeValidator(_normalize_url), Field(max_length=500, pattern=r'^https?://')
+]
 Amount = Annotated[Decimal, Field(ge=0)]
 Months = Annotated[int, Field(ge=0, le=2147483647, strict=True)]
 

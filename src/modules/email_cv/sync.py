@@ -13,7 +13,7 @@ from sqlalchemy import insert, text
 
 from core.config import settings
 from core.logger import get_app_logger
-from modules.cv.domain.constants import ALLOWED_CV_EXTENSIONS
+from modules.cv.domain.constants import ALLOWED_EMAIL_CV_EXTENSIONS as ALLOWED_CV_EXTENSIONS
 from modules.cv.domain.enums import CvFileType, CvProcessingStatus, CvStatus
 from modules.cv.infrastructure.persistence.models import (
     CandidateModel,

@@ -6,6 +6,7 @@ Luong:
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import logging
 from uuid import uuid4
@@ -53,7 +54,7 @@ async def embed_summary(input: SummaryEmbedInputDTO, session: AsyncSession) -> N
         return
 
     # Encode
-    result = embed(summary)
+    result = await asyncio.to_thread(embed, summary)
     content_hash = hashlib.sha256(summary.encode()).hexdigest()
 
     logger.debug(

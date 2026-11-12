@@ -77,19 +77,59 @@ class UploadAndExtractCvHandler:
             )
             return Err(error)
         result = uploaded.unwrap_value()
+        return await self.process(result, updated_by=command.created_by)
+
+    async def process(
+        self,
+        result: UploadCvFileResult,
+        *,
+        updated_by=None,
+        parse_path: Path | None = None,
+        confirmed_text: str | None = None,
+        reuse_candidate_cv: bool = True,
+        authorize=None,
+    ) -> Result[UploadCvFileResult, Exception]:
         step = 'set_processing_status'
+        report = dict(result.cv_file.extraction_report or {})
         try:
+            report.update(stage='parsing', error=None)
+            result.cv_file.extraction_report = report
             await self._set_status(result, CvProcessingStatus.PROCESSING)
             step = 'parse'
-            parsed = await self._extract.parse(Path(result.cv_file.file_path))
-            text = _unwrap(parsed, CvExtractionError)
+            if confirmed_text is None:
+                parsed = await self._extract.parse_document(
+                    parse_path or Path(result.cv_file.file_path)
+                )
+                document = _unwrap(parsed, CvExtractionError)
+                text = document.text
+                report.update(
+                    ocr=document.ocr_report, needs_review=document.needs_review
+                )
+            else:
+                text = confirmed_text
+                report['needs_review'] = False
             result.cv_file.extracted_text = text
+            if authorize is not None:
+                await authorize()
+            result.cv_file.extraction_report = dict(report)
             # Preserve parsed text even when Gemini or detail persistence fails.
             step = 'save_extracted_text'
             await self._update_file(result)
+            if report.get('needs_review'):
+                report['stage'] = 'awaiting_review'
+                result.cv_file.extraction_report = dict(report)
+                await self._set_status(result, CvProcessingStatus.REVIEW_REQUIRED)
+                return Ok(
+                    result
+                )  # No Gemini, candidate merge, detail write, or embedding.
             step = 'extract'
+            report['stage'] = 'extracting'
+            result.cv_file.extraction_report = dict(report)
+            await self._update_file(result)
             extracted = await self._extract.extract_text(text)
             profile = _unwrap(extracted, CvExtractionError)
+            if authorize is not None:
+                await authorize()
             step = 'map_extracted_profile'
             dto = map_extracted_profile(
                 profile, candidate=result.candidate, cv=result.cv
@@ -98,8 +138,8 @@ class UploadAndExtractCvHandler:
             saved = await self._detail.handle(
                 UpsertCvDetailCommand(
                     cv_detail=dto,
-                    updated_by=command.created_by,
-                    reuse_candidate_cv=True,
+                    updated_by=updated_by,
+                    reuse_candidate_cv=reuse_candidate_cv,
                 )
             )
             detail = _unwrap(saved, CvPersistenceError)
@@ -111,15 +151,23 @@ class UploadAndExtractCvHandler:
             result.candidate = detail.candidate
             result.cv = detail.cv
             step = 'embed'
+            report['stage'] = 'embedding'
+            result.cv_file.extraction_report = dict(report)
+            await self._update_file(result)
             try:
                 embed_dto = dto.model_copy(update={'id': str(detail.cv.id)})
                 await embedding_cv(build_embed_input(embed_dto), self._db_conn)
             except Exception:
+                report['embedding_warning'] = (
+                    'Profile saved; search index update failed.'
+                )
                 logger.warning(
                     'CV embedding failed, search index may be stale',
                     cv_id=str(result.cv.id),
                 )
             step = 'set_completed_status'
+            report.update(stage='completed', needs_review=False)
+            result.cv_file.extraction_report = dict(report)
             await self._set_status(result, CvProcessingStatus.COMPLETED)
             if detail.cv.id != temporary_cv_id:
                 await self._cv_repo.delete(temporary_cv_id)
@@ -134,6 +182,15 @@ class UploadAndExtractCvHandler:
                 cv_file_id=str(result.cv_file.id),
             )
             try:
+                report.update(
+                    stage='failed',
+                    error={
+                        'step': step,
+                        'type': type(error).__name__,
+                        'message': 'CV processing failed. Check configuration/input and retry.',
+                    },
+                )
+                result.cv_file.extraction_report = dict(report)
                 await self._set_status(result, CvProcessingStatus.FAILED)
             except Exception as status_error:
                 logger.exception(
