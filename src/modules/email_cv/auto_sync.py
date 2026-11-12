@@ -54,8 +54,8 @@ class GmailAutoSyncService:
             try:
                 await self.tick()
             except Exception as error:
-                # Do not crash the API or leak credentials/SQL/provider responses.
-                logger.error(
+                # Do not crash the API. Log type + message (no tokens); full traceback in dev.
+                logger.exception(
                     'Automatic Gmail sync failed', error_type=type(error).__name__
                 )
             await asyncio.sleep(self.config.sync_interval_seconds)

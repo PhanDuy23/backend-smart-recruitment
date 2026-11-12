@@ -1,11 +1,13 @@
-import pytest
+import json
 from datetime import UTC, datetime
 from uuid import uuid4
-from modules.email_cv.models import Base as GmailBase, GmailCvImport
-from sqlalchemy import update
+
+import pytest
 from sqlactive import DBConnection
+from sqlalchemy import event
 
 import modules.cv.infrastructure.persistence.models  # noqa: F401
+import modules.email_cv.models  # noqa: F401
 from modules.cv.application.use_cases.list_cvs import ListCvsCommand, ListCvsHandler
 from modules.cv.domain.enums import CvProcessingStatus, CvStatus, SkillType
 from modules.cv.infrastructure.persistence.models.orm import BaseModel
@@ -24,14 +26,22 @@ from modules.cv.presentation.dtos.list_cv_filter import (
     SkillFilterItemRequestDTO,
     SkillsFilterRequestDTO,
 )
+from modules.email_cv.models import GmailCvImport
 
 
 @pytest.mark.asyncio
 async def test_list_cvs_filter_by_skill_and_search() -> None:
     conn = DBConnection('sqlite+aiosqlite:///:memory:')
+    event.listen(
+        conn.async_engine.sync_engine,
+        'connect',
+        lambda c, _: c.create_function(
+            'jsonb_typeof',
+            1,
+            lambda s: 'array' if isinstance(json.loads(s), list) else 'object',
+        ),
+    )
     await conn.init_db(BaseModel)
-    async with conn.async_sessionmaker() as session, session.begin():
-        await session.run_sync(lambda s: GmailBase.metadata.create_all(s.connection()))
     try:
         candidate = CandidateModel(
             full_name='Nguyen Van Test',
@@ -40,8 +50,11 @@ async def test_list_cvs_filter_by_skill_and_search() -> None:
         )
         await candidate.save()
 
+        session_id = uuid4()
+
         cv = CvModel(
             candidate_id=candidate.id,
+            recruitment_session_id=session_id,
             title='Backend Developer',
             processing_status=CvProcessingStatus.COMPLETED,
             status=CvStatus.ACTIVE,
@@ -65,7 +78,10 @@ async def test_list_cvs_filter_by_skill_and_search() -> None:
 
         miss = await handler.handle(
             ListCvsCommand(
-                filter=ListCvsFilterRequestDTO(search='not-found'),
+                filter=ListCvsFilterRequestDTO(
+                    recruitment_session_id=session_id,
+                    search='not-found',
+                ),
             )
         )
         assert miss.unwrap_value().total == 0
@@ -73,6 +89,7 @@ async def test_list_cvs_filter_by_skill_and_search() -> None:
         hit = await handler.handle(
             ListCvsCommand(
                 filter=ListCvsFilterRequestDTO(
+                    recruitment_session_id=session_id,
                     search='nguyen',
                     cv=CvFilterRequestDTO(status=CvStatus.ACTIVE),
                     skills=SkillsFilterRequestDTO(
@@ -91,6 +108,7 @@ async def test_list_cvs_filter_by_skill_and_search() -> None:
         adv_hit = await handler.handle(
             ListCvsCommand(
                 filter=ListCvsFilterRequestDTO(
+                    recruitment_session_id=session_id,
                     cv=CvFilterRequestDTO(
                         title='Backend',
                         min_total_months=1,
@@ -120,15 +138,12 @@ async def test_list_cvs_filter_by_skill_and_search() -> None:
                     recipient_addresses='[]',
                 )
             )
-        pending = await handler.handle(ListCvsCommand(filter=ListCvsFilterRequestDTO()))
-        assert pending.unwrap_value().total == 0
-        async with conn.async_sessionmaker() as session, session.begin():
-            await session.execute(
-                update(GmailCvImport).values(intake_status='ACCEPTED')
+        with_gmail_import = await handler.handle(
+            ListCvsCommand(
+                filter=ListCvsFilterRequestDTO(recruitment_session_id=session_id)
             )
-        accepted = await handler.handle(
-            ListCvsCommand(filter=ListCvsFilterRequestDTO())
         )
-        assert accepted.unwrap_value().total == 1
+        # List is not filtered by Gmail intake_status; CV remains visible.
+        assert with_gmail_import.unwrap_value().total == 1
     finally:
         await conn.close()

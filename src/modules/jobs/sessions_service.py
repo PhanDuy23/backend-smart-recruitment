@@ -182,8 +182,7 @@ class RecruitmentSessionService:
             from core.config import settings
             from modules.jobs.application_email import build_application_email
 
-            if dto.intake_code is not None:
-                raise JdError(422, 'Mã phiên do hệ thống tự sinh, không nhập thủ công.')
+            # Client may send intake_code (e.g. bound form fields); always ignore and generate.
             code = 'cv-' + uuid4().hex[:12]
             application_email = build_application_email(settings.gmail.mailbox, code)
 

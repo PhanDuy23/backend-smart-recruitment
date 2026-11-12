@@ -113,7 +113,7 @@ class GmailCvSyncService:
                         )
                         continue
                     try:
-                        saved = await self.import_part(
+                        outcome = await self.import_part(
                             token,
                             message_id,
                             path,
@@ -123,15 +123,10 @@ class GmailCvSyncService:
                             actor_id,
                             raw_headers=payload.get('headers', []),
                         )
-                        status = 'imported' if saved else 'skipped'
-                        result[status] += 1
-                        result['items'].append(
-                            dict(
-                                item,
-                                status=status,
-                                **(saved or {'reason': 'Already imported.'}),
-                            )
-                        )
+                        st = outcome['status']
+                        result[st] += 1
+                        payload_out = {k: v for k, v in outcome.items() if k != 'status'}
+                        result['items'].append(dict(item, status=st, **payload_out))
                     except GmailOAuthError as error:
                         result['failed'] += 1
                         result['items'].append(
@@ -173,7 +168,7 @@ class GmailCvSyncService:
                     {'key': int(identity[:15], 16)},
                 )
             if await session.get(GmailCvImport, identity) is not None:
-                return None
+                return {'status': 'skipped', 'reason': 'Already imported.'}
             hint = routing_hint(
                 raw_headers
                 if raw_headers is not None
@@ -181,6 +176,14 @@ class GmailCvSyncService:
                 mailbox,
             )
             route = await resolve_route(session, hint)
+            if route.session_id is None:
+                return {
+                    'status': 'skipped',
+                    'reason': (
+                        'Cannot create CV without a recruitment session '
+                        f'({route.status}: {route.reason}).'
+                    ),
+                }
             body = part.get('body', {})
             max_size = settings.upload.max_file_size_bytes
             if int(body.get('size', 0)) > max_size:
@@ -232,6 +235,7 @@ class GmailCvSyncService:
                 insert(CvModel).values(
                     id=cv_id,
                     candidate_id=candidate_id,
+                    recruitment_session_id=route.session_id,
                     title=PurePosixPath(name).stem[:255],
                     status=CvStatus.DRAFT,
                     processing_status=CvProcessingStatus.PENDING,
@@ -271,11 +275,10 @@ class GmailCvSyncService:
                 )
             )
         return {
+            'status': 'imported',
             'cv_id': str(cv_id),
             'cv_file_id': str(file_id),
-            'recruitment_session_id': str(route.session_id)
-            if route.session_id
-            else None,
+            'recruitment_session_id': str(route.session_id),
             'assigned_hr_id': str(route.assigned_hr_id)
             if route.assigned_hr_id
             else None,

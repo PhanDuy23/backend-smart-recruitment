@@ -1,12 +1,17 @@
+from typing import Annotated
+
 from dishka import FromDishka
 from dishka.integrations.fastapi import DishkaRoute
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends, HTTPException
 
+from modules.auth.presentation.dependencies import require_session_viewer
+from modules.cv.application.exceptions import JdCvSimilaritySortError
 from modules.cv.application.use_cases.list_cvs import ListCvsCommand, ListCvsHandler
 from modules.cv.presentation.dtos.cv_detail import CvDetailDTO
 from modules.cv.presentation.dtos.cv_list_summary import CvListSummaryDTO
 from modules.cv.presentation.dtos.list_cv_filter import ListCvsFilterRequestDTO
 from modules.cv.presentation.endpoints import CV_FILTER, CV_PREFIX
+from modules.users.domain.entities import User
 from shared.presentation.responses import PaginatedResponse, paginated_response
 
 router = APIRouter(
@@ -18,6 +23,7 @@ router = APIRouter(
 
 @router.post(CV_FILTER)
 async def list_cvs_filter(
+    _: Annotated[User, Depends(require_session_viewer)],
     body: ListCvsFilterRequestDTO,
     handler: FromDishka[ListCvsHandler],
 ) -> PaginatedResponse[CvListSummaryDTO | CvDetailDTO]:
@@ -26,7 +32,10 @@ async def list_cvs_filter(
     )
     result = await handler.handle(command)
     if not result:
-        raise result.unwrap_error()
+        exc = result.unwrap_error()
+        if isinstance(exc, JdCvSimilaritySortError):
+            raise HTTPException(exc.status_code, detail=str(exc)) from None
+        raise exc
 
     payload = result.unwrap_value()
     return paginated_response(

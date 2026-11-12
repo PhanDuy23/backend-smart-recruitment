@@ -1,7 +1,9 @@
 from functools import lru_cache
 from typing import Literal
 
-from dotenv import find_dotenv
+from dotenv import find_dotenv, load_dotenv
+
+load_dotenv(find_dotenv())
 from pydantic import BaseModel, Field, Secret
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -137,6 +139,7 @@ class Settings(BaseSettings):
         case_sensitive=False,
         env_nested_delimiter='__',
         env_nested_max_split=1,
+        extra='ignore',
     )
 
     server: ServerConfig = ServerConfig()

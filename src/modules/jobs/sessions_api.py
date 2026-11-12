@@ -3,7 +3,10 @@ from uuid import UUID
 from dishka import FromDishka
 from dishka.integrations.fastapi import DishkaRoute
 from fastapi import APIRouter, Depends, HTTPException, Query
-from modules.auth.presentation.dependencies import get_current_user, require_hr_manager
+from modules.auth.presentation.dependencies import (
+    require_hr_manager,
+    require_session_viewer,
+)
 from modules.jobs.api import run
 from modules.jobs.dtos import (
     CreateSessionRequest,
@@ -14,22 +17,10 @@ from modules.jobs.dtos import (
 )
 from modules.jobs.sessions_service import RecruitmentSessionService
 from modules.users.domain.entities import User
-from modules.users.domain.enums import Role
 from shared.presentation.responses import DataResponse, data_response
 from fastapi.responses import Response
 from modules.email_cv.intake import GmailIntakeService
 from modules.email_cv.google_client import GmailOAuthError
-
-
-async def require_session_viewer(
-    user: Annotated[User, Depends(get_current_user)],
-) -> User:
-    if user.role not in (Role.HR_MANAGER, Role.HR, Role.HIRING_MANAGER):
-        raise HTTPException(
-            status_code=403,
-            detail='Chức năng dành cho HR Manager, HR hoặc Hiring Manager.',
-        )
-    return user
 
 
 router = APIRouter(

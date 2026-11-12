@@ -2,7 +2,7 @@ from typing import Annotated
 from uuid import UUID
 from dishka import FromDishka
 from dishka.integrations.fastapi import DishkaRoute
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query
 from modules.auth.presentation.dependencies import get_current_user
 from modules.users.domain.entities import User
 from modules.users.domain.enums import Role
@@ -19,7 +19,9 @@ async def require_hiring_manager(
     return user
 
 
-router = APIRouter(prefix='/jds', tags=['jds'], route_class=DishkaRoute)
+router = APIRouter(
+    prefix='/hiring-manager/jds', tags=['hiring-manager-jds'], route_class=DishkaRoute
+)
 
 
 async def run(operation):
@@ -79,8 +81,13 @@ async def submit_jd(
     identity: UUID,
     actor: Annotated[User, Depends(require_hiring_manager)],
     service: FromDishka[JdService],
+    background_tasks: BackgroundTasks,
 ) -> DataResponse[JdResponse]:
-    return data_response(await run(service.submit(actor.id, identity)))
+    return data_response(
+        await run(
+            service.submit(actor.id, identity, background_tasks=background_tasks)
+        )
+    )
 
 
 @router.delete('/{identity}')

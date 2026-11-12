@@ -3,16 +3,16 @@ from uuid import UUID
 
 from dishka import FromDishka
 from dishka.integrations.fastapi import DishkaRoute
-from fastapi import APIRouter, Depends, HTTPException, UploadFile
+from fastapi import APIRouter, BackgroundTasks, Depends, Form, HTTPException, UploadFile
 from pydantic import BaseModel, Field
 
 from core.config import settings
 from modules.auth.presentation.dependencies import require_hr
 from modules.cv.application.extraction_jobs import CvExtractionJobs
-from modules.cv.application.use_cases.upload_cv_file import (
-    UploadCvFileCommand,
-    UploadCvFileHandler,
+from modules.cv.application.use_cases.upload_and_extract_cv import (
+    UploadAndExtractCvHandler,
 )
+from modules.cv.presentation.api.upload import upload_cv_file
 from modules.jobs.service import JdError
 from modules.users.domain.entities import User
 from shared.presentation.responses import data_response
@@ -40,30 +40,36 @@ async def run_job(call):
 async def upload_async(
     file: UploadFile,
     actor: Annotated[User, Depends(require_hr)],
-    upload: FromDishka[UploadCvFileHandler],
-    jobs: FromDishka[CvExtractionJobs],
+    handler: FromDishka[UploadAndExtractCvHandler],
+    background_tasks: BackgroundTasks,
+    recruitment_session_id: UUID = Form(...),
 ):
+    """Compatibility upload using master's session/S3/background lifecycle.
+
+    Durable enqueue/confirmation below remains scoped to accepted CVs and the
+    assigned HR; uploading does not bypass intake authorization.
+    """
     enabled()
-    content = await file.read(settings.upload.max_file_size_bytes + 1)
-    result = await upload.handle(
-        UploadCvFileCommand(
-            original_filename=file.filename or 'upload',
-            file_content=content,
-            upload_dir=settings.upload.upload_dir,
-            max_file_size_bytes=settings.upload.max_file_size_bytes,
-            created_by=actor.id,
+    response = await upload_cv_file(
+        actor=actor,
+        handler=handler,
+        background_tasks=background_tasks,
+        file=file,
+        recruitment_session_id=recruitment_session_id,
+    )
+    uploaded = response.data
+    return data_response(
+        dict(
+            cv_file_id=uploaded.cv_file.id,
+            cv_id=uploaded.cv_id,
+            recruitment_session_id=uploaded.recruitment_session_id,
+            processing_status=uploaded.cv_file.processing_status,
+            stage=uploaded.cv_file.extraction_stage,
+            needs_review=uploaded.cv_file.needs_review,
+            extracted_text=None,
+            report={},
         )
     )
-    if not result:
-        error = result.unwrap_error()
-        if isinstance(error, ValueError):
-            if 'exceeds' in str(error):
-                raise HTTPException(413, str(error))
-            if 'Unsupported file type' in str(error):
-                raise HTTPException(415, str(error))
-            raise HTTPException(422, str(error))
-        raise HTTPException(500, 'Could not store uploaded CV.')
-    return await run_job(jobs.enqueue(actor, result.unwrap_value().cv_file.id))
 
 
 @router.get('/files/{file_id}/extraction')

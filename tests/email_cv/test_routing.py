@@ -148,14 +148,13 @@ async def test_import_persists_route_and_duplicate_does_not_upload(monkeypatch):
     marker = session.add.call_args.args[0]
     assert marker.recruitment_session_id == route.session_id
     assert marker.intake_status == 'PENDING_REVIEW'
+    assert result['status'] == 'imported'
     assert result['assigned_hr_id'] == str(route.assigned_hr_id)
     assert 'recruitment+be001@gmail.com' in marker.recipient_addresses
     session.get.return_value = marker
-    assert (
-        await service.import_part(
-            '', 'message-1', '0', part, 'cv.pdf', headers, uuid4()
-        )
-        is None
+    dup = await service.import_part(
+        '', 'message-1', '0', part, 'cv.pdf', headers, uuid4()
     )
+    assert dup == {'status': 'skipped', 'reason': 'Already imported.'}
     assert storage.put.await_count == 1
     assert resolver.await_count == 1

@@ -17,6 +17,7 @@ from modules.cv.application.use_cases.upload_and_extract_cv import (
     UploadAndExtractCvHandler,
 )
 from modules.cv.application.use_cases.upload_cv_file import UploadCvFileResult
+from modules.cv.domain.constants import MANUAL_CV_S3_PREFIX
 from modules.cv.domain.enums import CvProcessingStatus as Status
 from modules.cv.infrastructure.persistence.models.tables.candidate import CandidateModel
 from modules.cv.infrastructure.persistence.models.tables.cv import CvModel
@@ -161,10 +162,17 @@ class CvExtractionWorker:
                         if candidate is None:
                             raise ValueError('Candidate no longer exists')
                         return UploadCvFileResult(
-                            candidate.to_entity(), cv.to_entity(), file.to_entity()
+                            candidate.to_entity(),
+                            cv.to_entity(),
+                            file.to_entity(),
+                            imported.s3_key
+                            if imported is not None
+                            else urlparse(file.file_path).path.lstrip('/'),
+                            cv.recruitment_session_id,
                         ), imported
 
                 result, imported = await authorize()
+                reuse_candidate_cv = imported is None or imported.mailbox == 'manual'
                 confirmed = (result.cv_file.extraction_report or {}).get(
                     'confirmed_text'
                 )
@@ -173,7 +181,7 @@ class CvExtractionWorker:
                         result,
                         updated_by=actor_id,
                         confirmed_text=confirmed,
-                        reuse_candidate_cv=imported is None,
+                        reuse_candidate_cv=reuse_candidate_cv,
                         authorize=authorize,
                     )
                 else:
@@ -182,7 +190,7 @@ class CvExtractionWorker:
                             result,
                             updated_by=actor_id,
                             parse_path=path,
-                            reuse_candidate_cv=imported is None,
+                            reuse_candidate_cv=reuse_candidate_cv,
                             authorize=authorize,
                         )
             except Exception as error:
@@ -201,7 +209,11 @@ class CvExtractionWorker:
         source = urlparse(file.file_path)
         if source.scheme == 's3':
             key = source.path.lstrip('/')
-            prefix = self.storage.config.prefix.strip('/')
+            prefix = (
+                MANUAL_CV_S3_PREFIX
+                if imported is not None and imported.mailbox == 'manual'
+                else self.storage.config.prefix
+            ).strip('/')
             if (
                 source.netloc != self.storage.config.bucket
                 or (prefix and not key.startswith(prefix + '/'))

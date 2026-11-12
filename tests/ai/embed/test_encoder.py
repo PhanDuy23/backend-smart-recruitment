@@ -62,7 +62,24 @@ class TestBgeEncoder:
     def test_encode_called_with_correct_args(self) -> None:
         from modules.ai.embed.encoder.bge_encoder import bge_embed
         bge_embed('hello world')
-        self._mock_model.encode.assert_called_once_with('hello world', batch_size=1, max_length=512)
+        self._mock_model.encode.assert_called_once_with(
+            ['hello world'], batch_size=1, max_length=512
+        )
+
+    def test_batch_encode_returns_one_result_per_text(self) -> None:
+        from modules.ai.embed.encoder.bge_encoder import bge_embed_batch
+
+        v1 = [float(i % 10) / 10 for i in range(1024)]
+        v2 = [float((i + 1) % 10) / 10 for i in range(1024)]
+        self._mock_model.encode.return_value = {'dense_vecs': [v1, v2]}
+
+        results = bge_embed_batch(['first', 'second'])
+        assert len(results) == 2
+        assert len(results[0].vector) == 1024
+        assert len(results[1].vector) == 1024
+        self._mock_model.encode.assert_called_once_with(
+            ['first', 'second'], batch_size=2, max_length=512
+        )
 
     def test_lazy_load_not_imported_at_module_level(self) -> None:
         """FlagEmbedding không được import ở module level — chỉ lazy inside _get_model."""

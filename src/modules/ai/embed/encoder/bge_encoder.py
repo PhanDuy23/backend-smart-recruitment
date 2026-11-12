@@ -29,17 +29,29 @@ def _get_model() -> BGEM3FlagModelType:
     return _model
 
 
-def bge_embed(text: str) -> EmbedResultDTO:
-    """Encode text thành vector.
+def _dense_rows_to_results(dense_vecs: object) -> list[EmbedResultDTO]:
+    import numpy as np
 
-    Args:
-        text: Đoạn text cần encode.
+    dense = np.asarray(dense_vecs, dtype=np.float32)
+    if dense.ndim == 1:
+        dense = dense.reshape(1, -1)
+    return [
+        EmbedResultDTO(vector=dense[i].tolist(), model=_MODEL_NAME, dim=_DIM)
+        for i in range(dense.shape[0])
+    ]
 
-    Returns:
-        EmbedResultDTO chứa vector, tên model và số chiều.
-    """
+
+def bge_embed_batch(texts: list[str]) -> list[EmbedResultDTO]:
+    """Encode nhiều đoạn text trong một lần forward."""
+    if not texts:
+        return []
+
     model = _get_model()
-    output = model.encode(text, batch_size=1, max_length=512)
-    raw = output['dense_vecs'][0]
-    vector: list[float] = raw.tolist() if hasattr(raw, 'tolist') else list(raw)
-    return EmbedResultDTO(vector=vector, model=_MODEL_NAME, dim=_DIM)
+    batch_size = min(len(texts), 32)
+    output = model.encode(texts, batch_size=batch_size, max_length=512)
+    return _dense_rows_to_results(output['dense_vecs'])
+
+
+def bge_embed(text: str) -> EmbedResultDTO:
+    """Encode text thành vector."""
+    return bge_embed_batch([text])[0]

@@ -1,12 +1,12 @@
 # Phân tách tiếp nhận và xử lý CV
 
-Cập nhật: 03/11/2026.
+Cập nhật: 06/11/2026.
 
 ## Trách nhiệm
 
 - HR Manager: điều phối CV thiếu mã phiên hoặc phiên chưa có HR hợp lệ; xem file gốc, chọn phiên đang mở có HR đang hoạt động, hoặc loại file kèm lý do. Không tiếp nhận nội dung CV thay HR.
 - HR: kiểm tra file gốc và tiếp nhận/từ chối CV trong phiên được phân công. Chỉ xử lý khi phiên đang mở. Tiếp nhận CV không có nghĩa là tuyển ứng viên.
-- CV Hub: quản lý CV đã tiếp nhận; giữ nguyên bộ lọc hiện có, không đưa CV đang chờ điều phối/kiểm tra vào kho.
+- CV Hub (`POST /api/v1/cvs/filter`): danh sách CV theo **phiên** — **không** ẩn CV chỉ vì `gmail_cv_imports.intake_status` chưa `ACCEPTED`. Trạng thái intake Gmail dùng trên màn **CV tiếp nhận** (`/email-cv/intake`), không dùng để loại khỏi filter mặc định.
 
 ## Luồng
 

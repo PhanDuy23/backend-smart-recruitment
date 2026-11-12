@@ -86,6 +86,7 @@ def map_extracted_profile(
     ]
     return CvDetailDTO(
         id=str(cv.id),
+        recruitment_session_id=cv.recruitment_session_id,
         created_at=cv.created_at,
         updated_at=cv.updated_at,
         title=profile.title or cv.title,

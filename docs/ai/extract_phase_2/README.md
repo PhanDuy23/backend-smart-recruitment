@@ -94,9 +94,9 @@ uv run python src/main.py
 
 Mở `http://localhost:8000/docs` nếu `SERVER__PORT=8000`. Chọn `POST /api/v1/cvs/upload`, chọn file PDF/DOCX. Cần cấu hình `DATABASE__URL` truy cập được. Thay `.env` phải restart BE; script CLI nạp lại cấu hình mỗi lần chạy.
 
-Với ảnh/PDF scan ưu tiên `POST /api/v1/cvs/upload-async` (202), theo dõi `GET /api/v1/cvs/files/{id}/extraction`. Nếu cần duyệt, gửi text đã kiểm tra đến `POST /api/v1/cvs/files/{id}/extraction/confirm`. CLI cũng nhận đường dẫn ảnh, dùng `uv run --extra ocr python scripts/extract_cv.py "../CV_OCR/test001.png" --raw-text --debug`; exit 2 nghĩa chưa gọi Gemini vì text cần duyệt.
+Upload gửi `file` và `recruitment_session_id` bắt buộc, lưu S3 và chạy BackgroundTasks như master; `/upload-async` (202) dùng cùng lifecycle để tương thích. Theo dõi `GET /api/v1/cvs/files/{id}/extraction` bằng tài khoản được phép. Endpoint extract/confirm dùng queue bền vững; CV tiếp nhận phải ACCEPTED trong phiên OPEN và do HR được phân công thao tác. Nếu cần duyệt, gửi text đã kiểm tra đến `POST /api/v1/cvs/files/{id}/extraction/confirm`. CLI cũng nhận đường dẫn ảnh, dùng `uv run --extra ocr python scripts/extract_cv.py "../CV_OCR/test001.png" --raw-text --debug`; exit 2 nghĩa chưa gọi Gemini vì text cần duyệt.
 
-Kết quả upload mong đợi: HTTP **201**, có `candidate_id`, `cv_id` và CV file ở trạng thái `completed`. Kiểm tra DB: `extracted_text` được lưu, các bảng chi tiết có thông tin tương ứng. Response upload không chứa toàn bộ profile. `completed` xác nhận xử lý/lưu xong, không chứng minh độ chính xác nội dung.
+Kết quả upload mong đợi: HTTP **201**, có `candidate_id`, `cv_id`, `recruitment_session_id` và CV file ban đầu `pending`; background cập nhật processing/completed/review_required/failed. Kiểm tra sau khi chạy: `extracted_text` được lưu, các bảng chi tiết có thông tin khi extract hợp lệ. Response upload không chứa toàn bộ profile. `completed` xác nhận xử lý/lưu xong, không chứng minh độ chính xác nội dung.
 
 ## Lỗi thường gặp
 

@@ -15,7 +15,8 @@ import io
 import uuid
 from collections.abc import Generator
 from pathlib import Path
-from unittest.mock import MagicMock, Mock
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, MagicMock, Mock
 
 import pytest
 from dishka import AsyncContainer, Provider, Scope, make_async_container
@@ -54,12 +55,16 @@ from modules.cv.infrastructure.persistence.repositories.mock import (
     MockSkillRepository,
     MockWorkExperienceRepository,
 )
+from modules.auth.presentation.dependencies import require_session_viewer
 from modules.cv.presentation.api import cv_upload_router
 from modules.cv.presentation.endpoints import CV_PREFIX, CV_UPLOAD
+from modules.users.domain.enums import Role
+from tests.cv.upload_helpers import mock_s3_storage
 
 # ── Constants ──────────────────────────────────────────────────────────────────
 
 UPLOAD_URL = f'/api/v1{CV_PREFIX}{CV_UPLOAD}'
+SESSION_ID = '3fa85f64-5717-4562-b3fc-2c963f66afa6'
 
 SMALL_PDF = b'%PDF-1.4 fake content'
 SMALL_DOCX = b'PK\x03\x04 fake docx content'
@@ -83,11 +88,17 @@ def mock_cv_file_repo() -> MockCvFileRepository:
     return MockCvFileRepository()
 
 
-@pytest.fixture(scope='module')
+@pytest.fixture
+def s3_storage() -> MagicMock:
+    return mock_s3_storage()
+
+
+@pytest.fixture
 def container(
     mock_candidate_repo: MockCandidateRepository,
     mock_cv_repo: MockCvRepository,
     mock_cv_file_repo: MockCvFileRepository,
+    s3_storage: MagicMock,
 ) -> AsyncContainer:
     provider = Provider(scope=Scope.APP)
     provider.provide(lambda: mock_candidate_repo, provides=CandidateRepositoryABC)
@@ -114,7 +125,9 @@ def container(
         MockCvLanguageRepository(),
     )
     upload_handler = UploadAndExtractCvHandler(
-        UploadCvFileHandler(mock_candidate_repo, mock_cv_repo, mock_cv_file_repo),
+        UploadCvFileHandler(
+            mock_candidate_repo, mock_cv_repo, mock_cv_file_repo, s3_storage
+        ),
         extract_handler,
         detail_handler,
         mock_cv_repo,
@@ -127,13 +140,17 @@ def container(
     return make_async_container(provider, FastapiProvider())
 
 
-@pytest.fixture(scope='module')
+@pytest.fixture
 def client(
     container: AsyncContainer,
     tmp_path_factory,
 ) -> Generator[TestClient]:
     app = create_app(container=container, routers=[cv_upload_router])
     register_middlewares(app, include_rate_limit=False)
+    app.dependency_overrides[require_session_viewer] = lambda: SimpleNamespace(
+        id=uuid.uuid4(),
+        role=Role.HR,
+    )
 
     # Override upload_dir để ghi vào tmp directory trong test
     from core.config import settings
@@ -149,11 +166,20 @@ def clear_repos(
     mock_candidate_repo: MockCandidateRepository,
     mock_cv_repo: MockCvRepository,
     mock_cv_file_repo: MockCvFileRepository,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> Generator[None]:
     """Xóa dữ liệu mock trước mỗi test."""
     mock_candidate_repo.clear()
     mock_cv_repo.clear()
     mock_cv_file_repo.clear()
+    monkeypatch.setattr(
+        'modules.cv.application.use_cases.upload_and_extract_cv.ensure_session_accepts_manual_upload',
+        AsyncMock(),
+    )
+    monkeypatch.setattr(
+        'modules.cv.application.use_cases.upload_and_extract_cv.record_manual_cv_import',
+        AsyncMock(),
+    )
     return
 
 
@@ -169,11 +195,22 @@ def _upload(
 
     return client.post(
         UPLOAD_URL,
+        data={'recruitment_session_id': SESSION_ID},
         files={'file': (filename, io.BytesIO(content), content_type)},
     )
 
 
 # ── Success tests ──────────────────────────────────────────────────────────────
+
+
+def test_upload_without_token_returns_401(
+    container: AsyncContainer,
+    tmp_path_factory,
+) -> None:
+    app = create_app(container=container, routers=[cv_upload_router])
+    register_middlewares(app, include_rate_limit=False)
+    with TestClient(app) as unauthenticated:
+        assert _upload(unauthenticated).status_code == 401
 
 
 def test_upload_pdf_returns_201(client: TestClient) -> None:
@@ -199,15 +236,16 @@ def test_upload_cv_file_fields(client: TestClient) -> None:
     assert cv_file['file_name'] == 'nguyen_van_a.pdf'
     assert cv_file['file_type'] == 'pdf'
     assert cv_file['file_size'] == len(SMALL_PDF)
-    assert cv_file['processing_status'] == CvProcessingStatus.COMPLETED.value
+    assert cv_file['processing_status'] == CvProcessingStatus.PENDING.value
     assert cv_file['is_primary'] is True
 
 
 def test_upload_docx_succeeds(client: TestClient) -> None:
+    sample = Path(__file__).parents[1] / 'fixtures' / 'cv' / 'Sample CV.docx'
     response = _upload(
         client,
         filename='cv.docx',
-        content=SMALL_DOCX,
+        content=sample.read_bytes(),
         content_type='application/vnd.openxmlformats-officedocument.wordprocessingml.document',
     )
     assert response.status_code == 201
@@ -294,49 +332,27 @@ def test_upload_cv_file_linked_to_cv(
     assert files[0].cv_id == cv_id
 
 
-# ── Disk write tests ───────────────────────────────────────────────────────────
+# ── S3 storage tests ───────────────────────────────────────────────────────────
 
 
-def test_upload_writes_file_to_disk(
+def test_upload_stores_file_on_s3(
     client: TestClient,
-    mock_cv_file_repo: MockCvFileRepository,
+    s3_storage: MagicMock,
 ) -> None:
     _upload(client, filename='disk_test.pdf', content=SMALL_PDF)
-    files = mock_cv_file_repo.all_raw()
-
-    file_path = Path(files[0].file_path)
-    assert file_path.exists()
-    assert file_path.read_bytes() == SMALL_PDF
+    s3_storage.put.assert_awaited_once()
+    args = s3_storage.put.await_args.args
+    assert args[1] == SMALL_PDF
 
 
-def test_upload_file_path_structure(
+def test_upload_file_path_is_s3_uri(
     client: TestClient,
     mock_cv_file_repo: MockCvFileRepository,
-    mock_cv_repo: MockCvRepository,
 ) -> None:
-    """File path phải có cấu trúc <upload_dir>/<cv_id>/<file_id>.ext."""
     _upload(client, filename='structure.pdf')
     files = mock_cv_file_repo.all_raw()
-    cvs = mock_cv_repo.all_raw()
-
-    file_path = Path(files[0].file_path)
-    cv_id = str(cvs[0].id)
-
-    assert file_path.suffix == '.pdf'
-    assert file_path.parent.name == cv_id
-
-
-def test_upload_file_name_is_uuid(
-    client: TestClient,
-    mock_cv_file_repo: MockCvFileRepository,
-) -> None:
-    """Tên file trên disk phải là UUID (không phải tên gốc)."""
-    _upload(client, filename='original_name.pdf')
-    files = mock_cv_file_repo.all_raw()
-
-    stem = Path(files[0].file_path).stem
-    # Kiểm tra stem là valid UUID
-    uuid.UUID(stem)  # raise nếu không phải UUID
+    assert files[0].file_path.startswith('s3://')
+    assert files[0].file_path.endswith('.pdf')
 
 
 # ── Validation error tests ─────────────────────────────────────────────────────

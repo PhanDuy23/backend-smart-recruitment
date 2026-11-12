@@ -1,8 +1,9 @@
-"""Request body DTOs for POST /cvs/filter."""
+"""Request body DTOs for POST /api/v1/cvs/filter (requires session viewer: HR, HR Manager, Hiring Manager)."""
 
 from __future__ import annotations
 
 from typing import Literal
+from uuid import UUID
 
 from pydantic import Field, field_validator
 
@@ -16,6 +17,7 @@ class SortRequestDTO(RequestDTO):
         'updated_at',
         'total_months_of_experience',
         'candidate_full_name',
+        'jd_cv_similarity',
     ] = 'created_at'
     order: Literal['asc', 'desc'] = 'desc'
 
@@ -69,10 +71,14 @@ class LanguageFilterRequestDTO(RequestDTO):
 
 
 class ListCvsFilterRequestDTO(RequestDTO):
+    """Phiên tuyển dụng — luôn bắt buộc; dùng để resolve JD khi `sort.field` = `jd_cv_similarity`."""
+    recruitment_session_id: UUID
     page: int = Field(1, ge=1)
     page_size: int = Field(20, ge=1, le=100)
     expand: Literal['summary', 'full'] = 'summary'
     sort: SortRequestDTO = Field(default_factory=SortRequestDTO)
+    """Cách gộp độ tương đồng cosine giữa các cặp vector JD↔CV: `mean` (mặc định) hoặc `sum`."""
+    jd_cv_match_aggregate: Literal['mean', 'sum'] = 'mean'
     search: str | None = None
     cv: CvFilterRequestDTO | None = None
     candidate: CandidateFilterRequestDTO | None = None
@@ -90,3 +96,4 @@ class ListCvsFilterRequestDTO(RequestDTO):
             return None
         stripped = value.strip()
         return stripped or None
+

@@ -102,7 +102,7 @@ Với hộp thư gốc `<local>@gmail.com`, công bố địa chỉ `<local>+be0
 
 Kết quả sync bổ sung `recruitment_session_id`, `assigned_hr_id`, `intake_status`, `routing_reason` cho file mới nhập. Người phụ trách lấy từ phiên; không dùng người bấm sync. DB lưu liên kết phiên, không sao chép HR để tránh lệch khi đổi phân công. Chưa tạo application và chưa tự chạy AI. Các bản ghi đã nhập trước migration giữ UNCLASSIFIED/NOT_ROUTED; sync lại vẫn bỏ qua file cũ, chưa tự phân loại lại.
 
-Phạm vi này mới lưu metadata hàng chờ; chưa có API/FE duyệt tiếp nhận hoặc giới hạn danh sách hàng chờ theo HR. Endpoint CV Hub cũ vẫn giữ hành vi hiện có, chưa phải API hàng chờ phân quyền.
+Phạm vi này mới lưu metadata hàng chờ; chưa có API/FE duyệt tiếp nhận hoặc giới hạn danh sách hàng chờ theo HR. `POST /api/v1/cvs/filter` là **kho CV theo phiên** — không lọc theo intake Gmail (xem đoạn dưới); chưa phải API hàng chờ phân quyền.
 
 DB cũ có revision ngoài checkout: dùng `python scripts/apply_intake_schema_legacy.py` để áp dụng riêng migration mới, giữ revision; không stamp hoặc tự chạy toàn bộ migration trên DB này. `python scripts/seed_demo_jobs.py` điền mã vào các phiên mẫu, chạy lại không tạo trùng. DB có lịch sử đầy đủ dùng Alembic upgrade bình thường.
 
@@ -120,7 +120,7 @@ Màn `CV tiếp nhận` nằm tại `/dashboard?section=email`, thay mục Email
 
 Gán phiên không yêu cầu HR được phân công ở giai đoạn này. Tiếp nhận bắt buộc có phiên hợp lệ. Quyết định cuối không sửa ngược, yêu cầu lặp cùng quyết định không thêm lịch sử; khóa bản ghi khi quyết định. Bảng `gmail_intake_events` ghi người, thời điểm, lý do, phiên của từng thao tác. Migration `de65ac24b905`; DB legacy dùng lại script apply riêng để giữ revision hiện có.
 
-CV email chưa ACCEPTED không hiện ở CV Hub. Sau ACCEPTED có thể hiện trong kho nhưng vẫn PENDING xử lý AI; **chưa tự trích xuất AI hoặc tạo application**. Không đồng nghĩa ứng viên đạt sàng lọc/được tuyển.
+POST `/cvs/filter` (CV Hub) **không** ẩn CV theo trạng thái intake Gmail; mọi CV thuộc phiên có thể hiện ở danh sách filter dù `gmail_cv_imports.intake_status` chưa `ACCEPTED`. CV từ email vẫn **PENDING** xử lý AI trong DB; **chưa tự trích xuất AI hoặc tạo application**. Không đồng nghĩa ứng viên đạt sàng lọc/được tuyển.
 
 FE gọi `/api/v1/email-cv` cùng origin, Vite proxy tới `VITE_APP_API_URL`. Khởi động lại Vite sau khi sửa cấu hình. Trên production cần reverse proxy đường dẫn này tới BE. OAuth callback phải dùng cùng hostname với FE để nhận cookie (local: dùng `localhost` nhất quán, tránh trộn `127.0.0.1`). Khi deploy khác domain, đặt callback qua origin/proxy của FE và đăng ký URI tương ứng ở Google. Google trả kết quả JSON tại callback; đóng cửa sổ Google rồi kiểm tra lại kết nối trên FE.
 

@@ -10,10 +10,12 @@ from shared.domain.bases.entity import Entity
 
 class Cv(Entity):
     candidate_id: UUID
+    recruitment_session_id: UUID
     cv_level_id: UUID | None = None
 
     title: str = Field(min_length=1, max_length=255)
     summary: str | None = None
+    note: str | None = None
 
     total_months_of_experience: int | None = None
     expected_salary: Decimal | None = None
@@ -40,9 +42,11 @@ class Cv(Entity):
             super().__init__()
 
             self._candidate_id = None
+            self._recruitment_session_id = None
             self._cv_level_id = None
             self._title = None
             self._summary = None
+            self._note = None
             self._total_months_of_experience = None
             self._expected_salary = None
             self._currency = None
@@ -57,6 +61,10 @@ class Cv(Entity):
             self._candidate_id = candidate_id
             return self
 
+        def with_recruitment_session_id(self, recruitment_session_id: UUID) -> Self:
+            self._recruitment_session_id = recruitment_session_id
+            return self
+
         def with_cv_level_id(self, cv_level_id: UUID | None) -> Self:
             self._cv_level_id = cv_level_id
             return self
@@ -67,6 +75,10 @@ class Cv(Entity):
 
         def with_summary(self, summary: str | None) -> Self:
             self._summary = summary
+            return self
+
+        def with_note(self, note: str | None) -> Self:
+            self._note = note
             return self
 
         def with_total_months_of_experience(
@@ -114,9 +126,11 @@ class Cv(Entity):
                 {
                     'id': self._id,
                     'candidate_id': self._candidate_id,
+                    'recruitment_session_id': self._recruitment_session_id,
                     'cv_level_id': self._cv_level_id,
                     'title': self._title,
                     'summary': self._summary,
+                    'note': self._note,
                     'total_months_of_experience': self._total_months_of_experience,
                     'expected_salary': self._expected_salary,
                     'currency': self._currency,

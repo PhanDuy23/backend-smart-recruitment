@@ -3,7 +3,9 @@ from contextlib import asynccontextmanager, suppress
 
 import uvicorn
 
+import modules.ai.embed.persistence.entity  # noqa: F401
 import modules.cv.infrastructure.persistence.models
+import modules.email_cv.models  # noqa: F401
 import modules.jobs.models  # noqa: F401
 
 # Đăng ký DB models của từng module để init_db() tạo bảng khi khởi động
@@ -14,7 +16,12 @@ from modules.ai.extract.di import provider as extract_provider
 from modules.auth.di import provider as auth_provider
 from modules.auth.presentation.api import router as auth_router
 from modules.cv.di import cv_file_provider
-from modules.cv.presentation.api import cv_list_router, cv_upload_router
+from modules.cv.presentation.api import (
+    candidate_profile_router,
+    cv_list_router,
+    cv_profile_router,
+    cv_upload_router,
+)
 from modules.cv.presentation.api.extraction import router as cv_extraction_router
 from modules.email_cv.api import router as gmail_router
 from modules.email_cv.candidate_email_api import router as candidate_email_router
@@ -46,6 +53,8 @@ app = create_default_app(
         cv_upload_router,
         cv_extraction_router,
         cv_list_router,
+        cv_profile_router,
+        candidate_profile_router,
     ],
 )
 

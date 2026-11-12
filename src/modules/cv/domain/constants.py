@@ -27,3 +27,6 @@ ALLOWED_CV_MIME_TYPES: frozenset[str] = frozenset(
         'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
     }
 )
+
+# S3 object key prefix for manual uploads (Gmail sync uses S3__PREFIX, default cv/email).
+MANUAL_CV_S3_PREFIX: str = 'cv/manual'

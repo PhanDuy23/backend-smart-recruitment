@@ -47,6 +47,7 @@ from modules.cv.presentation.dtos.work_experience import WorkExperienceDTO
 
 CV_ID = uuid.uuid4()
 CANDIDATE_ID = uuid.uuid4()
+RECRUITMENT_SESSION_ID = uuid.uuid4()
 WE_ID = uuid.uuid4()
 EDU_ID = uuid.uuid4()
 PROJ_ID = uuid.uuid4()
@@ -161,6 +162,7 @@ def _make_candidate_dto(
 def _make_cv_detail(
     cv_id: uuid.UUID = CV_ID,
     candidate_id: uuid.UUID = CANDIDATE_ID,
+    recruitment_session_id: uuid.UUID = RECRUITMENT_SESSION_ID,
     title: str = 'Senior Python Developer',
     work_experiences: list[WorkExperienceDTO] | None = None,
     educations: list[EducationDTO] | None = None,
@@ -173,6 +175,7 @@ def _make_cv_detail(
 ) -> CvDetailDTO:
     return CvDetailDTO(
         id=str(cv_id),
+        recruitment_session_id=recruitment_session_id,
         title=title,
         summary='A summary.',
         total_months_of_experience=Decimal('5.00'),

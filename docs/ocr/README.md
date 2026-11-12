@@ -56,15 +56,23 @@ CLI không ghi DB; exit 0 thành công, 1 lỗi, 2 cần HR duyệt text (không
 
 Khởi động lại BE sau cập nhật. OCR CPU có thể mất vài phút; ưu tiên các endpoint có sẵn:
 
-1. `POST /api/v1/cvs/upload-async` → 202 và `cv_file_id`; hoặc `POST /api/v1/cvs/files/{id}/extract` cho file đã có.
+1. Upload gửi `file` và `recruitment_session_id` bắt buộc. `POST /api/v1/cvs/upload` giữ luồng S3 + BackgroundTasks của master (201); `/upload-async` là endpoint tương thích 202 dùng cùng handler, trả `cv_file_id`. Hai endpoint upload này không phải enqueue vào hàng đợi bền vững.
 2. `GET /api/v1/cvs/files/{id}/extraction` → trạng thái, text và report.
-3. Nếu `review_required`, `POST /api/v1/cvs/files/{id}/extraction/confirm` với `{"text":"text HR đã kiểm tra"}` để tiếp tục.
+3. `POST /api/v1/cvs/files/{id}/extract` và `/extraction/confirm` dùng hàng đợi bền vững. CV tiếp nhận phải được ACCEPTED, phiên OPEN và đúng HR phụ trách theo phân quyền hiện có. Nếu `review_required`, gửi `{"text":"text HR đã kiểm tra"}` đến endpoint confirm để tiếp tục; upload không bỏ qua bước kiểm tra quyền/tiếp nhận này.
 
 Ảnh động/nhiều frame, PDF có mật khẩu hoặc vượt giới hạn bị từ chối. DOCX chỉ đọc text XML; chưa OCR ảnh nhúng trong DOCX. Bước phân vùng/OCR hoàn tất và JSON hợp lệ vẫn cần kiểm tra độ đúng nội dung trước quyết định tuyển dụng.
 
 Đã kiểm tra 70 ca tự động (32 ca tạm, 38 ca hồi quy có sẵn), CLI native parse-only, OCR thật test001 (16 crop EOS, text trùng benchmark), PDF native/scan/native bằng model thật và Gemini thật sau sửa URL (JSON/CVProfile hợp lệ). Không ghi DB thật/S3/embedding hoặc gửi mail trong lượt thử. Kết quả/lịch sử lỗi và giới hạn đánh giá ở [báo cáo chung](../../../CV_OCR/result/README.md); script và dữ liệu test tạm đã xóa sau tổng hợp.
 
 ## Công việc tiếp theo
+
+### Ghép master vào feat/OCR
+
+Giữ source `ai/senocr` và `ai/extract` của nhánh OCR. Giữ batch embedding, cập nhật CV/JD, xác thực/session bắt buộc và lưu S3 của master. Các điểm nối được ghép thủ công: startup/DI worker OCR, report/chờ duyệt trong luồng background, truyền session đến upsert, MIME ảnh và worker đọc đúng prefix `cv/manual` hoặc `cv/email` theo nguồn đã lưu. Worker không xóa file tạm thuộc caller; lỗi tạo nguồn parse được đánh dấu failed.
+
+`/upload-async` dùng cùng lifecycle upload/background của master; các endpoint extract/confirm vẫn giữ queue bền vững và quyền HR cũ. Sửa `CandidateEmail` kế thừa `GmailTableBase` vì alias `Base` chỉ được khai báo sau model trên master. Test SQLite được bổ sung hàm tương thích `jsonb_typeof` cho metadata chung; không sửa schema nghiệp vụ để né test.
+
+Migration `f19a72bce064` chỉ nối hai head `c7e4a91b2d03`/`e13db56fa789`, **không thêm bảng/cột hoặc sửa dữ liệu**. Chưa chạy migrate DB trong lượt merge. App import/OpenAPI qua, Alembic có một head; 202 test qua (195 có sẵn + 7 ca ghép OCR tạm, xóa sau kiểm tra). Các kiểm tra không gọi model/Gemini/AWS thật.
 
 Dùng model có sẵn, **không fine-tune**. Tiếp theo kiểm tra qua hàng đợi bằng tài khoản HR và CV thực tế được phép dùng; soát tên/email/điện thoại, thứ tự/độ đủ section và kết quả lưu. Cần CV tiếng Việt mới với nhãn độc lập để đánh giá chất lượng, tách khỏi kiểm tra tích hợp kỹ thuật.
 

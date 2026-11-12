@@ -3,6 +3,7 @@ from modules.cv.application.queries.list_cvs_criteria import (
     CertificateFilterCriteria,
     CvFilterCriteria,
     CvListExpand,
+    JdCvMatchAggregate,
     CvListSortCriteria,
     CvListSortField,
     EducationFilterCriteria,
@@ -88,6 +89,8 @@ def to_list_cvs_criteria(dto: ListCvsFilterRequestDTO) -> ListCvsCriteria:  # no
         page=dto.page,
         page_size=dto.page_size,
         expand=CvListExpand(dto.expand),
+        recruitment_session_id=dto.recruitment_session_id,
+        jd_cv_match_aggregate=JdCvMatchAggregate(dto.jd_cv_match_aggregate),
         sort=CvListSortCriteria(
             field=CvListSortField(dto.sort.field),
             order=SortOrder(dto.sort.order),

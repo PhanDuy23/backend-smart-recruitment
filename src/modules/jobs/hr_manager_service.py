@@ -24,7 +24,6 @@ VISIBLE = (
     'REQUESTED_CHANGES',
 )
 
-
 class HrManagerJdService(JdService):
     async def session_summaries(self, jd_ids: list[UUID]) -> list[dict[str, object]]:
         if not jd_ids:
@@ -179,68 +178,70 @@ class HrManagerJdService(JdService):
                 await session.refresh(jd)
             return JdResponse.model_validate(jd)
 
-    async def complete(self, actor: UUID, identity: UUID):
+    async def complete(self, actor: UUID, identity: UUID) -> JdResponse:
         async with self.conn.async_sessionmaker() as session, session.begin():
             jd = await self.submitted(session, identity, lock=True)
             if jd.status == 'COMPLETED':
                 return JdResponse.model_validate(jd)
-            required = {
-                'role': 'vị trí',
-                'level': 'cấp bậc',
-                'description': 'mô tả công việc',
-                'required_experience': 'yêu cầu kinh nghiệm',
-                'benefits': 'quyền lợi',
-                'employment_type': 'loại hình công việc',
-                'work_mode': 'hình thức làm việc',
-                'contact_email': 'email liên hệ',
-                'application_instructions': 'hướng dẫn ứng tuyển',
-            }
-            missing = [
-                label
-                for key, label in required.items()
-                if not (getattr(jd, key) or '').strip()
-            ]
-            if not jd.skills or any(
-                not isinstance(skill, str) or not skill.strip() for skill in jd.skills
-            ):
-                missing.append('kỹ năng')
-            if (
-                jd.work_mode in ('ONSITE', 'HYBRID')
-                and not (jd.work_location or '').strip()
-            ):
-                missing.append('địa điểm làm việc')
-            if missing:
-                raise JdError(
-                    422, 'Chưa đủ thông tin để hoàn thiện: ' + ', '.join(missing) + '.'
+            else:
+                required = {
+                    'role': 'vị trí',
+                    'level': 'cấp bậc',
+                    'description': 'mô tả công việc',
+                    'required_experience': 'yêu cầu kinh nghiệm',
+                    'benefits': 'quyền lợi',
+                    'employment_type': 'loại hình công việc',
+                    'work_mode': 'hình thức làm việc',
+                    'contact_email': 'email liên hệ',
+                    'application_instructions': 'hướng dẫn ứng tuyển',
+                }
+                missing = [
+                    label
+                    for key, label in required.items()
+                    if not (getattr(jd, key) or '').strip()
+                ]
+                if not jd.skills or any(
+                    not isinstance(skill, str) or not skill.strip()
+                    for skill in jd.skills
+                ):
+                    missing.append('kỹ năng')
+                if (
+                    jd.work_mode in ('ONSITE', 'HYBRID')
+                    and not (jd.work_location or '').strip()
+                ):
+                    missing.append('địa điểm làm việc')
+                if missing:
+                    raise JdError(
+                        422,
+                        'Chưa đủ thông tin để hoàn thiện: ' + ', '.join(missing) + '.',
+                    )
+                try:
+                    RecruitmentInfoUpdate(
+                        **{
+                            key: getattr(jd, key)
+                            for key in RecruitmentInfoUpdate.model_fields
+                        }
+                    )
+                except ValidationError:
+                    raise JdError(
+                        422,
+                        'Thông tin tuyển dụng không hợp lệ. Kiểm tra email, điện thoại và hình thức làm việc.',
+                    ) from None
+                now = datetime.now(UTC)
+                jd.status = 'COMPLETED'
+                jd.updated_at = now
+                session.add(
+                    JdApprovalEventModel(
+                        jd_id=identity,
+                        actor_id=actor,
+                        action='COMPLETED',
+                        reason='HR Manager xác nhận hoàn thiện nội dung JD.',
+                        created_at=now,
+                    )
                 )
-            # Validate legacy/contact values too, not only requests through PATCH.
-            try:
-                RecruitmentInfoUpdate(
-                    **{
-                        key: getattr(jd, key)
-                        for key in RecruitmentInfoUpdate.model_fields
-                    }
-                )
-            except ValidationError:
-                raise JdError(
-                    422,
-                    'Thông tin tuyển dụng không hợp lệ. Kiểm tra email, điện thoại và hình thức làm việc.',
-                ) from None
-            now = datetime.now(UTC)
-            jd.status = 'COMPLETED'
-            jd.updated_at = now
-            session.add(
-                JdApprovalEventModel(
-                    jd_id=identity,
-                    actor_id=actor,
-                    action='COMPLETED',
-                    reason='HR Manager xác nhận hoàn thiện nội dung JD.',
-                    created_at=now,
-                )
-            )
-            await session.flush()
-            await session.refresh(jd)
-            return JdResponse.model_validate(jd)
+                await session.flush()
+                await session.refresh(jd)
+                return JdResponse.model_validate(jd)
 
     async def approve(
         self, actor: UUID, identity: UUID, reason: str | None = None

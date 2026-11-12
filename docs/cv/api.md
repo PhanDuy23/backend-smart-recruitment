@@ -68,7 +68,23 @@
 
 ### PATCH /candidates/{id}
 
-**Mô tả:** Cập nhật thông tin ứng viên.
+**Mô tả:** Cập nhật một phần thông tin ứng viên (chỉ trường được gửi; `null` xóa trường optional).
+
+Chi tiết request/response và mã lỗi: [partial-update.md](./partial-update.md).
+
+---
+
+### PATCH /cvs/{id}
+
+**Mô tả:** Cập nhật một phần CV: metadata, `candidate` nested, và các section (`work_experiences`, `educations`, `projects`, `certificates`, `skills`, `languages`).
+
+Chi tiết: [partial-update.md](./partial-update.md).
+
+### PATCH /cvs/{id}/note
+
+**Mô tả:** Ghi chú nội bộ HR (text dài, cột `note`).
+
+Chi tiết: [partial-update.md](./partial-update.md).
 
 ---
 

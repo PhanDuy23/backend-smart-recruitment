@@ -1,6 +1,8 @@
 """Upload a CV and persist extracted information before returning to the client."""
 
+import tempfile
 from pathlib import Path
+from typing import Any
 
 from simple_result import Err, Ok, Result
 from sqlactive import DBConnection
@@ -10,6 +12,7 @@ from modules.ai.embed.embeding_main import build_embed_input, embedding_cv
 from modules.ai.extract.application.extract_cv import ExtractCVHandler
 from modules.ai.extract.domain.exceptions import ExtractionError
 from modules.cv.application.extracted_profile_mapper import map_extracted_profile
+from modules.cv.application.manual_cv_intake import record_manual_cv_import
 from modules.cv.application.use_cases.upload_cv_file import (
     UploadCvFileCommand,
     UploadCvFileHandler,
@@ -23,6 +26,10 @@ from modules.cv.domain.enums import CvProcessingStatus
 from modules.cv.domain.interfaces.candidate_repository import CandidateRepositoryABC
 from modules.cv.domain.interfaces.cv_file_repository import CvFileRepositoryABC
 from modules.cv.domain.interfaces.cv_repository import CvRepositoryABC
+from modules.jobs.manual_upload_session import (
+    ManualUploadSessionError,
+    ensure_session_accepts_manual_upload,
+)
 
 logger = get_app_logger('cv.upload')
 
@@ -66,7 +73,15 @@ class UploadAndExtractCvHandler:
     async def handle(
         self,
         command: UploadCvFileCommand,
+        *,
+        background_tasks: Any | None = None,
     ) -> Result[UploadCvFileResult, Exception]:
+        try:
+            await ensure_session_accepts_manual_upload(
+                self._db_conn, command.recruitment_session_id
+            )
+        except ManualUploadSessionError as error:
+            return Err(error)
         uploaded = await self._upload.handle(command)
         if not uploaded:
             error = uploaded.unwrap_error()
@@ -77,7 +92,63 @@ class UploadAndExtractCvHandler:
             )
             return Err(error)
         result = uploaded.unwrap_value()
-        return await self.process(result, updated_by=command.created_by)
+        try:
+            await record_manual_cv_import(
+                self._db_conn,
+                cv_id=result.cv.id,
+                cv_file_id=result.cv_file.id,
+                filename=result.cv_file.file_name,
+                s3_key=result.s3_key,
+                recruitment_session_id=result.recruitment_session_id,
+            )
+        except Exception as error:
+            logger.exception(
+                'Could not link manual upload to recruitment session',
+                cv_id=str(result.cv.id),
+            )
+            return Err(CvPersistenceError(str(error)))
+        if background_tasks is not None:
+            background_tasks.add_task(self._process_after_upload, command, result)
+            return Ok(result)
+        return await self._process_after_upload(command, result)
+
+    async def _process_after_upload(
+        self, command: UploadCvFileCommand, result: UploadCvFileResult
+    ) -> Result[UploadCvFileResult, Exception]:
+        suffix = Path(command.original_filename).suffix.lower()
+        try:
+            with tempfile.TemporaryDirectory(prefix='cv-upload-') as root:
+                path = Path(root) / ('source' + suffix)
+                path.write_bytes(command.file_content)
+                return await self.process(
+                    result, updated_by=command.created_by, parse_path=path
+                )
+        except OSError as error:
+            logger.exception(
+                'Could not prepare local CV parse source',
+                cv_file_id=str(result.cv_file.id),
+            )
+            report = dict(result.cv_file.extraction_report or {})
+            report.update(
+                stage='failed',
+                error={
+                    'step': 'create_parse_source',
+                    'type': type(error).__name__,
+                    'message': 'Could not prepare uploaded CV for extraction.',
+                },
+            )
+            result.cv_file.extraction_report = report
+            try:
+                await self._set_status(result, CvProcessingStatus.FAILED)
+            except Exception as status_error:
+                return Err(
+                    CvPersistenceError(
+                        'Could not record parse-source failure.', error, status_error
+                    )
+                )
+            return Err(
+                CvPersistenceError('Could not prepare uploaded CV for extraction.')
+            )
 
     async def process(
         self,
@@ -140,6 +211,7 @@ class UploadAndExtractCvHandler:
                     cv_detail=dto,
                     updated_by=updated_by,
                     reuse_candidate_cv=reuse_candidate_cv,
+                    recruitment_session_id=result.recruitment_session_id,
                 )
             )
             detail = _unwrap(saved, CvPersistenceError)
