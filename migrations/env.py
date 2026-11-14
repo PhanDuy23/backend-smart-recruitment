@@ -6,6 +6,7 @@ from sqlalchemy import pool
 from sqlalchemy.ext.asyncio import async_engine_from_config
 
 import modules.ai.embed.persistence.entity  # noqa: F401
+import modules.availability.models  # noqa: F401
 import modules.cv.infrastructure.persistence.models  # noqa: F401
 import modules.email_cv.models  # noqa: F401
 import modules.jobs.models  # noqa: F401

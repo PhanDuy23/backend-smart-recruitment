@@ -4,6 +4,7 @@ from contextlib import asynccontextmanager, suppress
 import uvicorn
 
 import modules.ai.embed.persistence.entity  # noqa: F401
+import modules.availability.models  # noqa: F401
 import modules.cv.infrastructure.persistence.models
 import modules.email_cv.models  # noqa: F401
 import modules.jobs.models  # noqa: F401
@@ -15,6 +16,8 @@ from core.config import settings
 from modules.ai.extract.di import provider as extract_provider
 from modules.auth.di import provider as auth_provider
 from modules.auth.presentation.api import router as auth_router
+from modules.availability.api import router as availability_router
+from modules.availability.di import provider as availability_provider
 from modules.cv.di import cv_file_provider
 from modules.cv.presentation.api import (
     candidate_profile_router,
@@ -40,6 +43,7 @@ app = create_default_app(
         jobs_provider,
         gmail_provider,
         auth_provider,
+        availability_provider,
         extract_provider,
         users_provider,
         cv_file_provider,
@@ -48,6 +52,7 @@ app = create_default_app(
         jobs_router,
         hr_manager_jobs_router,
         sessions_router,
+        availability_router,
         gmail_router,
         candidate_email_router,
         auth_router,

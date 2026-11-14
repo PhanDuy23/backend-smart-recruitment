@@ -14,6 +14,7 @@ Hệ thống dùng dữ liệu chung cho một doanh nghiệp; quyền truy cậ
 | Kỹ năng | `skills`, `cv_skills` | Danh mục kỹ năng và liên kết CV–kỹ năng. |
 | Ngôn ngữ | `languages`, `cv_languages` | Danh mục ngôn ngữ và liên kết CV–ngôn ngữ. |
 | Embedding | `cv_embeddings` | Vector pgvector 1024 chiều, loại embedding, chunk, mô hình và metadata. |
+| Lịch rảnh | `user_availability_schedules`, `user_availability_slots` | User tạo nhiều bộ lịch có tên; tùy chọn `recruitment_session_id`; mỗi bộ có nhiều khung (`slot_date`, `start_time`, `end_time`). Xóa bộ → CASCADE xóa khung. API: [availability/api.md](../availability/api.md). |
 | Migration | `alembic_version` | Phiên bản schema, không phải bảng nghiệp vụ. |
 
 ## 3. Quan hệ và ràng buộc

@@ -9,7 +9,7 @@ Thư mục này tập hợp tài liệu ở **cấp toàn hệ thống** của �
 | [Tổng quan nghiệp vụ](business.md) | Bối cảnh, đối tượng sử dụng, phạm vi dữ liệu và các luồng nghiệp vụ dự kiến. |
 | [Thiết kế cơ sở dữ liệu](database-design.md) | Mô hình dữ liệu mục tiêu, 15 bảng, quan hệ và các điểm cần làm rõ. |
 
-Tài liệu chi tiết hiện có: [AI](../ai/business.md), [xác thực](../authen/business.md), [JD & tuyển dụng](../jd/README.md), [phiên tuyển dụng](../recruitment-sessions/api.md), [tiếp nhận Gmail](../email-cv/sync.md). Quy ước kỹ thuật dùng chung nằm trong [docs/shared](../shared/conventions.md).
+Tài liệu chi tiết hiện có: [AI](../ai/business.md), [xác thực](../authen/business.md), [JD & tuyển dụng](../jd/README.md), [phiên tuyển dụng](../recruitment-sessions/api.md), [lịch rảnh HR/Interviewer](../availability/api.md), [tiếp nhận Gmail](../email-cv/sync.md). Quy ước kỹ thuật dùng chung nằm trong [docs/shared](../shared/conventions.md).
 
 > Các tài liệu tổng quan mô tả định hướng và thiết kế mục tiêu. Trạng thái đã triển khai cần được đối chiếu với mã nguồn và được ghi rõ tại từng tài liệu.
 
