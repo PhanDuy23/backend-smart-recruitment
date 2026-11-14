@@ -134,6 +134,14 @@ Text OCR thật có 16 crop EOS, trùng text benchmark. PDF ba trang native/scan
 
 ## Giới hạn
 
+### Baseline tốc độ — 13/11/2026
+
+Đo thêm ba ảnh tuần tự trong cùng tiến trình: test001 cold tổng **3,268 phút**; test002 warm **3,818 phút**; test004 warm **3,367 phút**. Trung bình hai mẫu warm: OCR **3,434 phút**, Gemini **0,159 phút**, tổng **3,593 phút/CV**. Cả ba hoàn tất, không ghi DB/S3/embedding. Mỗi mẫu một lượt, không phải p95 hay tốc độ đại diện toàn hệ thống; khác ảnh nên chưa suy ra lợi ích cold/warm chính xác. RAM quan sát khoảng 4,3 GB. Giữ cấu hình production; bước tiếp theo là phân tích thời gian từng vùng/token OCR trước khi điều chỉnh chất lượng hoặc concurrency. [Kết quả chi tiết](../../../../CV_OCR/result/parse-extract-warm-timing.json).
+
+Đã chạy thật parser BE → Gemini `gemini-3.5-flash-lite`, không ghi DB/S3/embedding. Native PDF: parse **0,086 s**, Gemini **11,046 s**, tổng **11,133 s**. Ảnh test001: OCR **191,828 s** gồm nạp model lần đầu, Gemini **5,850 s**, tổng **197,678 s**. Mỗi mẫu một lượt; chưa phải tốc độ trung bình hoặc thời gian end-to-end upload.
+
+Xem [bảng kết quả chung](../../../../CV_OCR/result/README.md). Bước tiếp theo: đo OCR khi model đã nạp và thêm mẫu trước khi tối ưu; giữ nguyên cấu hình production ở lượt này.
+
 Parse text không đảm bảo lấy được 100% nội dung. CV scan, chữ trong ảnh hoặc bố cục nhiều cột có thể thiếu/sai thứ tự; Gemini nhận text không đọc lại được phần đã mất. Nếu gặp nhiều trường hợp này, thử OCR hoặc gửi PDF trực tiếp bằng [document understanding](https://ai.google.dev/gemini-api/docs/document-processing).
 
 JSON đúng schema chưa chắc dữ kiện đúng với CV, nên vẫn cần kiểm tra kết quả thực tế.
