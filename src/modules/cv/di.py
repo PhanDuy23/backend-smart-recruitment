@@ -5,13 +5,13 @@ from modules.cv.application.extraction_detail_writer import ExtractionDetailWrit
 from modules.cv.application.extraction_jobs import CvExtractionJobs
 from modules.cv.application.extraction_worker import CvExtractionWorker
 from modules.cv.application.services.cv_detail_loader import RepositoryCvDetailLoader
+from modules.cv.application.use_cases.download_cv_file import DownloadCvFileHandler
+from modules.cv.application.use_cases.get_cv_detail import GetCvDetailHandler
 from modules.cv.application.use_cases.list_cvs import ListCvsHandler
 from modules.cv.application.use_cases.partial_update_candidate import (
     PartialUpdateCandidateHandler,
 )
 from modules.cv.application.use_cases.partial_update_cv import PartialUpdateCvHandler
-from modules.cv.application.use_cases.download_cv_file import DownloadCvFileHandler
-from modules.cv.application.use_cases.get_cv_detail import GetCvDetailHandler
 from modules.cv.application.use_cases.update_cv_interview_schedule import (
     UpdateCvInterviewScheduleHandler,
 )

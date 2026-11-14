@@ -5,6 +5,8 @@ Cập nhật: 14/11/2026.
 
 ## Cách upload hiện tại
 
+Kiểm tra tích hợp master ngày 14/11/2026: đã ghép cập nhật remote đến `46d2502` (API CV và availability), giữ các chức năng mới trên master. **203 test qua**, OpenAPI tạo thành công, lint phần tối ưu qua. Phần tối ưu không thêm migration hoặc đổi request/response; không chạy migration trên DB thật trong lượt tích hợp. Upload vẫn một file/request, không khôi phục API batch.
+
 Mỗi request upload nhận **một file CV** bằng field `file`, kèm `recruitment_session_id`. FE có thể cho chọn nhiều file nhưng gửi từng request riêng, có giới hạn đồng thời ở FE. Đã gỡ API upload-batch và demo batch local theo quyết định của người dùng; không giữ giới hạn 10/50 file cho một request.
 
 `POST /api/v1/cvs/upload` giữ nguyên 201 + BackgroundTasks; `/upload-async` là alias tương thích 202. Chưa chuyển upload đơn sang hàng đợi DB trong thay đổi này. Hàng đợi extract/confirm cho OCR và Gmail vẫn giữ nguyên quyền ACCEPTED/phiên OPEN/HR phụ trách. Không thay dữ liệu CV đã lưu, schema DB hay code embedding.
