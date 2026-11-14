@@ -107,6 +107,7 @@ class RepositoryCvDetailLoader:
             title=cv.title,
             summary=cv.summary,
             note=cv.note,
+            interview_schedule=cv.interview_schedule,
             total_months_of_experience=cv.total_months_of_experience,
             expected_salary=cv.expected_salary,
             currency=cv.currency,

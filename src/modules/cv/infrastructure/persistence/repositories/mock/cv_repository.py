@@ -21,6 +21,7 @@ class _MockCvModel(BaseModel):
     title: str
     summary: str | None = None
     note: str | None = None
+    interview_schedule: str | None = None
     total_months_of_experience: int | None = None
     expected_salary: Decimal | None = None
     currency: str | None = None
@@ -42,6 +43,7 @@ class _MockCvModel(BaseModel):
             title=self.title,
             summary=self.summary,
             note=self.note,
+            interview_schedule=self.interview_schedule,
             total_months_of_experience=self.total_months_of_experience,
             expected_salary=self.expected_salary,
             currency=self.currency,
@@ -65,6 +67,7 @@ class _MockCvModel(BaseModel):
             title=entity.title,
             summary=entity.summary,
             note=entity.note,
+            interview_schedule=entity.interview_schedule,
             total_months_of_experience=entity.total_months_of_experience,
             expected_salary=entity.expected_salary,
             currency=entity.currency,

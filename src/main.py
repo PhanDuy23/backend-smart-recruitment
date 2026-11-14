@@ -22,6 +22,8 @@ from modules.cv.presentation.api import (
     cv_profile_router,
     cv_upload_router,
 )
+from modules.cv.presentation.api.cv_download import router as cv_download_router
+from modules.cv.presentation.api.get_cv_detail import router as cv_detail_router
 from modules.cv.presentation.api.extraction import router as cv_extraction_router
 from modules.email_cv.api import router as gmail_router
 from modules.email_cv.candidate_email_api import router as candidate_email_router
@@ -54,6 +56,8 @@ app = create_default_app(
         cv_extraction_router,
         cv_list_router,
         cv_profile_router,
+        cv_download_router,
+        cv_detail_router,
         candidate_profile_router,
     ],
 )

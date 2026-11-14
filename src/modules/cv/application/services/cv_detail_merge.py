@@ -99,6 +99,7 @@ def merge_cv_detail(
         'title',
         'summary',
         'note',
+        'interview_schedule',
         'total_months_of_experience',
         'expected_salary',
         'currency',

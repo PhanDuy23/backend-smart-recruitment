@@ -280,6 +280,9 @@ class UpsertCvDetailHandler:
         note = dto.note
         if preserve_cv_note and note is None and existing is not None:
             note = existing.note
+        interview_schedule = dto.interview_schedule
+        if preserve_cv_note and interview_schedule is None and existing is not None:
+            interview_schedule = existing.interview_schedule
         entity = (
             Cv.Builder()
             .with_id(cv_id)
@@ -289,6 +292,7 @@ class UpsertCvDetailHandler:
             .with_title(dto.title)
             .with_summary(dto.summary)
             .with_note(note)
+            .with_interview_schedule(interview_schedule)
             .with_total_months_of_experience(dto.total_months_of_experience)
             .with_expected_salary(dto.expected_salary)
             .with_currency(dto.currency)

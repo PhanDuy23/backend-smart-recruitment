@@ -9,7 +9,13 @@ from modules.cv.application.use_cases.partial_update_candidate import (
     PartialUpdateCandidateHandler,
 )
 from modules.cv.application.use_cases.partial_update_cv import PartialUpdateCvHandler
+from modules.cv.application.use_cases.download_cv_file import DownloadCvFileHandler
+from modules.cv.application.use_cases.get_cv_detail import GetCvDetailHandler
+from modules.cv.application.use_cases.update_cv_interview_schedule import (
+    UpdateCvInterviewScheduleHandler,
+)
 from modules.cv.application.use_cases.update_cv_note import UpdateCvNoteHandler
+from modules.cv.application.use_cases.update_cv_status import UpdateCvStatusHandler
 from modules.cv.application.use_cases.upload_and_extract_cv import (
     UploadAndExtractCvHandler,
 )
@@ -84,6 +90,10 @@ cv_file_provider.provide(RepositoryCvDetailLoader)
 cv_file_provider.provide(PartialUpdateCandidateHandler)
 cv_file_provider.provide(PartialUpdateCvHandler)
 cv_file_provider.provide(UpdateCvNoteHandler)
+cv_file_provider.provide(UpdateCvInterviewScheduleHandler)
+cv_file_provider.provide(UpdateCvStatusHandler)
+cv_file_provider.provide(DownloadCvFileHandler)
+cv_file_provider.provide(GetCvDetailHandler)
 
 # ── Aggregate roots ────────────────────────────────────────────────────────────
 cv_file_provider.provide(SQLCandidateRepository, provides=CandidateRepositoryABC)

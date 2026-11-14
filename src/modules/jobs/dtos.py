@@ -318,6 +318,8 @@ class SessionCvItemResponse(BaseModel):
     screened_by: UUID | None = None
     screened_at: datetime | None = None
     imported_at: datetime | None = None
+    interview_schedule: str | None = None
+    cv_status: str | None = None
 
 
 class SessionCvDecisionRequest(BaseModel):

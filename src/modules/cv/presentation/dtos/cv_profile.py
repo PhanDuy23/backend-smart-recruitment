@@ -19,6 +19,7 @@ class CvProfileDTO(EntityResponseDTO):
     title: str
     summary: str | None
     note: str | None
+    interview_schedule: str | None = None
     total_months_of_experience: int | None
     expected_salary: Decimal | None
     currency: str | None
@@ -36,6 +37,7 @@ class CvProfileDTO(EntityResponseDTO):
             title=entity.title,
             summary=entity.summary,
             note=entity.note,
+            interview_schedule=entity.interview_schedule,
             total_months_of_experience=entity.total_months_of_experience,
             expected_salary=entity.expected_salary,
             currency=entity.currency,

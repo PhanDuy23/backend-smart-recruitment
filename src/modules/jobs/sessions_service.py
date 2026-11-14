@@ -756,6 +756,8 @@ class RecruitmentSessionService:
                         screened_by=imp.screened_by,
                         screened_at=imp.screened_at,
                         imported_at=imp.imported_at,
+                        interview_schedule=cv.interview_schedule,
+                        cv_status=cv.status.value,
                     )
                 )
 
