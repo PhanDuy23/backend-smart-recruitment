@@ -33,6 +33,10 @@ class CvStatus(StrEnum):
     DRAFT = 'draft'
     ACTIVE = 'active'
     ARCHIVED = 'archived'
+    CV_PASSED = 'cv_passed'
+    CV_FAILED = 'cv_failed'
+    INTERVIEW_PASSED = 'interview_passed'
+    INTERVIEW_FAILED = 'interview_failed'
 
 
 class CvProcessingStatus(StrEnum):

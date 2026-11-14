@@ -21,7 +21,47 @@ Cập nhật **toàn bộ hồ sơ CV** có thể chỉnh qua một request: met
 | Trường | Ghi chú |
 | --- | --- |
 | `title` | Không nhận `null`. |
-| `summary`, `note`, `total_months_of_experience`, `expected_salary`, `currency`, `available_from`, `cv_level_id` | `null` để xóa (số ≥ 0 nếu gửi). `note` tối đa 200 000 ký tự. |
+| `summary`, `note`, `interview_schedule`, `total_months_of_experience`, `expected_salary`, `currency`, `available_from`, `cv_level_id` | `null` để xóa (số ≥ 0 nếu gửi). `note` tối đa 200 000 ký tự; `interview_schedule` (lịch phỏng vấn) tối đa 2 000 ký tự. |
+
+## PATCH /api/v1/cvs/{id}/interview-schedule
+
+Cập nhật **chỉ** lịch phỏng vấn (cột `cvs.interview_schedule`, tối đa 2 000 ký tự).
+
+```json
+{ "interview_schedule": "Thứ Ba 15/11, 14:00 — phòng họp A / Google Meet" }
+```
+
+Gửi `{ "interview_schedule": null }` để xóa.
+
+**Response `200`:** `{ "id", "interview_schedule", "updated_at" }` (`CvInterviewScheduleDTO`).
+
+| HTTP | Ý nghĩa |
+| --- | --- |
+| 404 | CV không tồn tại |
+| 422 | Thiếu key `interview_schedule` hoặc vượt 2 000 ký tự |
+
+## PATCH /api/v1/cvs/{id}/status
+
+Cập nhật **chỉ** trạng thái hồ sơ CV (`cvs.status`).
+
+| Giá trị | Ý nghĩa |
+| --- | --- |
+| `draft`, `active`, `archived` | Vòng đời hồ sơ |
+| `cv_passed` | Đạt vòng sàng lọc CV |
+| `cv_failed` | Trượt vòng CV |
+| `interview_passed` | Đạt vòng phỏng vấn |
+| `interview_failed` | Trượt vòng phỏng vấn |
+
+```json
+{ "status": "active" }
+```
+
+**Response `200`:** `{ "id", "status", "updated_at" }` (`CvStatusDTO`).
+
+| HTTP | Ý nghĩa |
+| --- | --- |
+| 404 | CV không tồn tại |
+| 422 | `status` không hợp lệ |
 
 ## PATCH /api/v1/cvs/{id}/note
 

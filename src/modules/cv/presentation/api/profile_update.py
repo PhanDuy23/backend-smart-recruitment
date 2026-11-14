@@ -10,15 +10,30 @@ from modules.cv.application.use_cases.partial_update_candidate import (
     PartialUpdateCandidateHandler,
 )
 from modules.cv.application.use_cases.partial_update_cv import PartialUpdateCvHandler
+from modules.cv.application.use_cases.update_cv_interview_schedule import (
+    UpdateCvInterviewScheduleHandler,
+)
 from modules.cv.application.use_cases.update_cv_note import UpdateCvNoteHandler
+from modules.cv.application.use_cases.update_cv_status import UpdateCvStatusHandler
 from modules.cv.presentation.dtos.candidate import CandidateDTO
 from modules.cv.presentation.dtos.cv_detail import CvDetailDTO
 from modules.cv.presentation.dtos.partial_update import (
     PartialUpdateCandidateRequestDTO,
     PartialUpdateCvRequestDTO,
 )
+from modules.cv.presentation.dtos.cv_interview_schedule import (
+    CvInterviewScheduleDTO,
+    UpdateCvInterviewScheduleRequestDTO,
+)
 from modules.cv.presentation.dtos.cv_note import CvNoteDTO, UpdateCvNoteRequestDTO
-from modules.cv.presentation.endpoints import CANDIDATE_PREFIX, CV_NOTE, CV_PREFIX
+from modules.cv.presentation.dtos.cv_status import CvStatusDTO, UpdateCvStatusRequestDTO
+from modules.cv.presentation.endpoints import (
+    CANDIDATE_PREFIX,
+    CV_INTERVIEW_SCHEDULE,
+    CV_NOTE,
+    CV_PREFIX,
+    CV_STATUS,
+)
 from modules.users.domain.entities import User
 from shared.presentation.responses import DataResponse, data_response
 
@@ -59,6 +74,32 @@ async def update_cv_note(
     if not result:
         raise result.unwrap_error()
     return data_response(CvNoteDTO.from_entity(result.unwrap_value()))
+
+
+@cv_profile_router.patch(CV_INTERVIEW_SCHEDULE)
+async def update_cv_interview_schedule(
+    id_: UUID,
+    dto: UpdateCvInterviewScheduleRequestDTO,
+    actor: Annotated[User, Depends(require_session_viewer)],
+    handler: FromDishka[UpdateCvInterviewScheduleHandler],
+) -> DataResponse[CvInterviewScheduleDTO]:
+    result = await handler.handle(id_, actor.id, dto)
+    if not result:
+        raise result.unwrap_error()
+    return data_response(CvInterviewScheduleDTO.from_entity(result.unwrap_value()))
+
+
+@cv_profile_router.patch(CV_STATUS)
+async def update_cv_status(
+    id_: UUID,
+    dto: UpdateCvStatusRequestDTO,
+    actor: Annotated[User, Depends(require_session_viewer)],
+    handler: FromDishka[UpdateCvStatusHandler],
+) -> DataResponse[CvStatusDTO]:
+    result = await handler.handle(id_, actor.id, dto)
+    if not result:
+        raise result.unwrap_error()
+    return data_response(CvStatusDTO.from_entity(result.unwrap_value()))
 
 
 @cv_profile_router.patch('/{id_}')

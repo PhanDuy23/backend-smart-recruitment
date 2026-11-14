@@ -33,6 +33,7 @@ class CvListSummaryDTO(EntityResponseDTO):
     title: str
     summary: str | None
     note: str | None = None
+    interview_schedule: str | None = None
     total_months_of_experience: int | None
     expected_salary: Decimal | None
     currency: str | None

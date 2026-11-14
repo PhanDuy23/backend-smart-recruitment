@@ -58,7 +58,7 @@ Ví dụ: `"search": "0901"` khớp SĐT chứa `0901`; `"search": "nguyen@gmail
 | Field | Kiểu | Mô tả |
 | --- | --- | --- |
 | `title` | string | Là **vị trí công việc**; contains trên `title`. |
-| `status` | string | Khớp chính xác. Giá trị: `draft`, `active`, `archived`. |
+| `status` | string | Khớp chính xác. Giá trị: `draft`, `active`, `archived`, `cv_passed`, `cv_failed`, `interview_passed`, `interview_failed`. |
 | `processing_status` | string | Khớp chính xác. Giá trị: `pending`, `processing`, `completed`, `failed`. |
 | `cv_level_name` | string | Contains trên `cv_level.name`. |
 | `min_total_months` | number | `total_months_of_experience >= min_total_months`. |
