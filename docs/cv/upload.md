@@ -1,10 +1,19 @@
 # Upload CV
 
-Cập nhật: 06/11/2026.
+Cập nhật: 14/11/2026.
+
+
+## Cách upload hiện tại
+
+Mỗi request upload nhận **một file CV** bằng field `file`, kèm `recruitment_session_id`. FE có thể cho chọn nhiều file nhưng gửi từng request riêng, có giới hạn đồng thời ở FE. Đã gỡ API upload-batch và demo batch local theo quyết định của người dùng; không giữ giới hạn 10/50 file cho một request.
+
+`POST /api/v1/cvs/upload` giữ nguyên 201 + BackgroundTasks; `/upload-async` là alias tương thích 202. Chưa chuyển upload đơn sang hàng đợi DB trong thay đổi này. Hàng đợi extract/confirm cho OCR và Gmail vẫn giữ nguyên quyền ACCEPTED/phiên OPEN/HR phụ trách. Không thay dữ liệu CV đã lưu, schema DB hay code embedding.
+
+Giữ tối ưu writer DB riêng cho kết quả extract; request/response upload đơn không đổi.
 
 ## Tổng quan
 
-`POST /api/v1/cvs/upload` nhận file CV (PDF / DOCX), validate kích thước và định dạng, **upload lên S3** (prefix manual upload), tạo bản ghi `candidates` / `cvs` / `cv_files`, rồi trả **`201` ngay** với `processing_status = pending`. **Trích xuất AI (Gemini)**, **upsert** chi tiết và **embedding** (BGE-M3) chạy **nền** (`BackgroundTasks`) sau khi phản hồi. Frontend nên poll chi tiết/danh sách CV theo `processing_status` (`processing` → `completed` / `failed`). Lỗi embedding được **ghi log** nhưng vẫn đánh dấu `completed` nếu phần extract/upsert thành công.
+`POST /api/v1/cvs/upload` nhận file CV (PDF / DOCX / PNG / JPG / JPEG / WEBP), validate kích thước và định dạng, **upload lên S3** (prefix manual upload), tạo bản ghi `candidates` / `cvs` / `cv_files`, rồi trả **`201` ngay** với `processing_status = pending`. **Trích xuất AI (Gemini)**, **upsert** chi tiết và **embedding** (BGE-M3) chạy **nền** (`BackgroundTasks`) sau khi phản hồi. Frontend nên poll chi tiết/danh sách CV theo `processing_status` (`processing` → `completed` / `failed`). Lỗi embedding được **ghi log** nhưng vẫn đánh dấu `completed` nếu phần extract/upsert thành công.
 
 Phiên tuyển dụng phải **OPEN** và chấp nhận upload thủ công (`ensure_session_accepts_manual_upload`); sai phiên trả lỗi tương ứng.
 
@@ -150,3 +159,46 @@ Content-Type: application/pdf
 < ./path/to/nguyen_van_a.pdf
 ------FormBoundary--
 ```
+
+### Tối ưu riêng persistence kết quả extract — 13/11/2026
+
+Pipeline `UploadAndExtractCvHandler` được inject port `ExtractionDetailWriter`, triển khai SQL riêng tại `infrastructure/persistence/extracted_cv_writer.py`. Upload đơn và worker Gmail dùng cùng bước lưu này; sửa hồ sơ thủ công vẫn dùng `UpsertCvDetailHandler`/repository cũ. Không sửa bảng, cột, migration hoặc FE.
+
+- Một session/transaction cho snapshot ứng viên, CV và các section. Không `save/commit/refresh` từng bản ghi; flush theo nhóm rồi commit một lần. Lỗi giữa chừng hoặc lỗi ràng buộc rollback cả snapshot, gồm danh mục vừa tạo.
+- Tái sử dụng mapping và quy tắc merge/note của handler cũ qua adapter riêng; tránh tải quan hệ không dùng, cache bản ghi đã đọc. Đọc skill/language theo danh sách tên; insert danh mục thiếu theo lô với `ON CONFLICT DO NOTHING` rồi resolve ID. Tên trùng chính xác trong một snapshot giữ mục đầu tiên, tránh trùng liên kết.
+- Gộp xóa mục cũ theo danh sách ID/CV, gom insert/update trong flush. Khóa ứng viên/CV khi đọc để ghi; chuẩn hóa datetime theo timezone của cột, không dựa vào refresh để chuyển epoch domain.
+- Log `cv.extraction_persistence`, `duration_ms` cho bước lưu đã commit, chỉ ghi ID/thời gian. File gốc, text/report, trạng thái queue và embedding vẫn có lifecycle riêng; không tuyên bố cả S3 → AI → DB là một transaction.
+
+Kiểm tra cùng snapshot đã lưu của `10247517.pdf` (88 skill, 5 kinh nghiệm, 3 học vấn, 3 chứng chỉ); đổi ID mục con thành ID mới để mô phỏng snapshot extract, chạy DB thật trong transaction ngoài + SAVEPOINT rồi rollback:
+
+| Cách lưu | Thời gian lưu chi tiết | SQL | Commit session |
+|---|---:|---:|---:|
+| Repository cũ | 173,695 giây ≈ 2,895 phút | 1.263 | 200 |
+| Writer mới, đo tách biệt | 2,484 giây ≈ 0,041 phút | 20 | 1 |
+| Writer mới, kiểm tra lại nội dung | 8,440 giây ≈ 0,141 phút | 32, gồm đọc kiểm tra sau lưu | 1 |
+
+Kiểm tra lại xác nhận số mục và title/summary/note/kinh nghiệm tổng/phiên đúng snapshot. Sau mọi lượt rollback, snapshot gốc không đổi. Không gọi Gemini/S3/embedding trong phép so sánh này. Tài nguyên/tải hệ thống khác nhau giữa lượt đo, chỉ một hồ sơ; không coi đây là cam kết latency production. Lịch sử giữ một lượt mới lỗi timestamp trước khi sửa, không dùng lượt lỗi tính tốc độ. Báo cáo workspace: `CV_OCR/result/db-writer-real-comparison.json`.
+
+SQLite in-memory với cùng snapshot tổng hợp 20 skill: **135 → 24 SQL**, **48 → 1 commit**. Hồi quy **199 test đạt** (195 có sẵn + 4 ca tạm), gồm các section, thay mục con, giữ note, tên trùng, rollback lỗi giữa chừng và lỗi FK khi flush. Test/script tạm đã xóa; số liệu giữ trong `CV_OCR/result/db-writer-optimization.json`.
+
+**Tiếp theo:** restart BE, thử upload từng CV để đo toàn luồng (S3, Gemini, DB trạng thái, embedding). Chưa tăng concurrency và không suy thời gian lưu chi tiết thành tổng thời gian CV.
+
+### Đo upload mới → Gemini → DB, không embedding — 14/11/2026
+
+Đã chạy thật một PDF `10247517.pdf` qua upload application handler với S3 mới, parser, Gemini `gemini-3.5-flash-lite` và writer DB mới. Không gọi HTTP/FE; bytes đầu vào có sẵn, xử lý đồng bộ để đo, không tính middleware/auth HTTP, truyền file từ trình duyệt, chờ queue hoặc tải lại S3 của worker. Phiên được validate và dùng HR phụ trách thực tế.
+
+| Bước | Giây | Phút |
+|---|---:|---:|
+| Upload S3 + tạo candidate/CV/file ban đầu | 3,131 | 0,052 |
+| Trong bước trên: S3 PutObject, không cộng thêm vào tổng | 0,626 | 0,010 |
+| Parse PDF có text | 0,158 | 0,003 |
+| Gemini + validate | 9,730 | 0,162 |
+| Lưu chi tiết DB | 1,572 | 0,026 |
+| Kiểm tra phiên, tiếp nhận, lưu text/trạng thái và phần còn lại | 6,510 | 0,109 |
+| **Tổng upload handler → hoàn tất, không embedding** | **21,101** | **0,352** |
+
+Đọc được 7.334 ký tự, không OCR; kết quả completed và kiểm tra hồ sơ/file/text/bản ghi tiếp nhận đã có trong DB trước rollback. Lượt này tạm thay callable embedding bằng no-op **chỉ trong script đo**, không sửa source embedding/DI production. Timeout thử Gemini 60 giây/request, 120 giây/tổng; không thay `.env`.
+
+Mọi session DB bind transaction ngoài với SAVEPOINT rồi rollback; xác nhận file thử không còn trong DB, bản ghi file gốc không đổi. Xóa đúng object S3 mới được tạo và HEAD xác nhận không còn; không giữ hồ sơ/file thử. Tổng thời gian không gồm bước đối chiếu/rollback/dọn S3. Script tạm đã xóa; giữ số liệu tại `CV_OCR/result/fresh-upload-no-embedding.json` (workspace).
+
+Đây là một native PDF và phép thử handler trong transaction rollback, không phải tốc độ trung bình hoặc phép đo end-to-end FE/worker. Bước tiếp theo: thử upload từng CV trên FE, tách riêng thời gian chờ nếu cần; chưa tăng concurrency từ một mẫu này.

@@ -12,6 +12,7 @@ from modules.ai.embed.embeding_main import build_embed_input, embedding_cv
 from modules.ai.extract.application.extract_cv import ExtractCVHandler
 from modules.ai.extract.domain.exceptions import ExtractionError
 from modules.cv.application.extracted_profile_mapper import map_extracted_profile
+from modules.cv.application.extraction_detail_writer import ExtractionDetailWriter
 from modules.cv.application.manual_cv_intake import record_manual_cv_import
 from modules.cv.application.use_cases.upload_cv_file import (
     UploadCvFileCommand,
@@ -20,7 +21,6 @@ from modules.cv.application.use_cases.upload_cv_file import (
 )
 from modules.cv.application.use_cases.upsert_cv_detail import (
     UpsertCvDetailCommand,
-    UpsertCvDetailHandler,
 )
 from modules.cv.domain.enums import CvProcessingStatus
 from modules.cv.domain.interfaces.candidate_repository import CandidateRepositoryABC
@@ -56,7 +56,7 @@ class UploadAndExtractCvHandler:
         self,
         upload_handler: UploadCvFileHandler,
         extract_handler: ExtractCVHandler,
-        detail_handler: UpsertCvDetailHandler,
+        detail_handler: ExtractionDetailWriter,
         cv_repo: CvRepositoryABC,
         cv_file_repo: CvFileRepositoryABC,
         candidate_repo: CandidateRepositoryABC,

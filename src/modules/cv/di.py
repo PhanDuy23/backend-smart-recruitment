@@ -1,6 +1,7 @@
 from dishka import Provider, Scope
 
 from core.config import settings
+from modules.cv.application.extraction_detail_writer import ExtractionDetailWriter
 from modules.cv.application.extraction_jobs import CvExtractionJobs
 from modules.cv.application.extraction_worker import CvExtractionWorker
 from modules.cv.application.services.cv_detail_loader import RepositoryCvDetailLoader
@@ -27,6 +28,9 @@ from modules.cv.domain.interfaces.project_repository import ProjectRepositoryABC
 from modules.cv.domain.interfaces.skill_repository import SkillRepositoryABC
 from modules.cv.domain.interfaces.work_experience_repository import (
     WorkExperienceRepositoryABC,
+)
+from modules.cv.infrastructure.persistence.extracted_cv_writer import (
+    ExtractedCvDetailWriter,
 )
 from modules.cv.infrastructure.persistence.repositories.candidate_repository import (
     SQLCandidateRepository,
@@ -75,6 +79,7 @@ cv_file_provider = Provider(scope=Scope.APP)
 cv_file_provider.provide(get_cv_s3_storage)
 cv_file_provider.provide(UploadCvFileHandler)
 cv_file_provider.provide(UpsertCvDetailHandler)
+cv_file_provider.provide(ExtractedCvDetailWriter, provides=ExtractionDetailWriter)
 cv_file_provider.provide(UploadAndExtractCvHandler)
 cv_file_provider.provide(CvExtractionJobs)
 cv_file_provider.provide(CvExtractionWorker)
