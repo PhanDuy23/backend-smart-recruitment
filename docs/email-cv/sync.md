@@ -129,4 +129,4 @@ Kiểm thử bổ sung: `python -m pytest tests/email_cv tests/cv/list_filter_te
 
 ## Đồng bộ tự động
 
-Đã bổ sung worker 60 giây dùng historyId, checkpoint DB, lock và backoff. Luồng nhập thủ công trong tài liệu này vẫn được giữ. Xem [EMAIL-AUTO-001](auto-sync.md) để biết cấu hình, migration, các trường DB và hành vi phục hồi.
+Worker tự đồng bộ dùng historyId, checkpoint DB, lock và backoff; chu kỳ hiện tại 24 giờ (86400 giây). Luồng nhập thủ công trong tài liệu này vẫn được giữ. Xem [EMAIL-AUTO-001](auto-sync.md) để biết cấu hình, migration, các trường DB và hành vi phục hồi.

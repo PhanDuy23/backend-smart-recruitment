@@ -7,7 +7,9 @@ from datetime import UTC, datetime, timedelta
 from pathlib import PurePosixPath
 
 from core.logger import get_app_logger
-from modules.cv.domain.constants import ALLOWED_EMAIL_CV_EXTENSIONS as ALLOWED_CV_EXTENSIONS
+from modules.cv.domain.constants import (
+    ALLOWED_EMAIL_CV_EXTENSIONS as ALLOWED_CV_EXTENSIONS,
+)
 from modules.email_cv.google_client import GmailOAuthError
 from modules.email_cv.models import GmailConnection, GmailSyncState
 from modules.email_cv.service import utc
@@ -136,7 +138,10 @@ class GmailAutoSyncService:
                     state.bootstrap_history_id = None
                 state.consecutive_failures = (state.consecutive_failures or 0) + 1
                 delay = min(
-                    self.config.sync_max_backoff_seconds,
+                    max(
+                        self.config.sync_max_backoff_seconds,
+                        self.config.sync_interval_seconds,
+                    ),
                     self.config.sync_interval_seconds
                     * 2 ** min(state.consecutive_failures, 10),
                 )
