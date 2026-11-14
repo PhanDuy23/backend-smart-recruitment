@@ -2,7 +2,7 @@
 
 ## Nghiệp vụ
 
-Backend tự nhận file CV từ hộp thư tuyển dụng chung khi BE đang chạy, mặc định mỗi 60 giây. Người dùng không cần mở FE hoặc nhấn nhận CV. Đây là polling gần realtime, không phải Gmail Push/Pub/Sub; thời gian nhận gồm chu kỳ chờ, thời gian xử lý và thời gian xếp hàng khi có nhiều thư.
+Backend tự nhận file CV từ hộp thư tuyển dụng chung khi BE đang chạy, mặc định mỗi **24 giờ (86400 giây)**. Người dùng không cần mở FE hoặc nhấn nhận CV. Đây là polling định kỳ, không phải Gmail Push/Pub/Sub; thời gian nhận gồm chu kỳ chờ, thời gian xử lý và backlog.
 
 Luồng: Gmail → kiểm tra file PDF/DOCX → lưu S3 → tạo hồ sơ nháp và bản ghi tiếp nhận → định tuyến vào phiên theo alias/mã tiêu đề → chờ duyệt. Không tự extract hoặc tự duyệt CV. Dùng lại `GmailCvSyncService.import_part`, cách chống trùng và quy tắc routing hiện có.
 
@@ -24,18 +24,22 @@ Tham chiếu: [Gmail synchronization](https://developers.google.com/workspace/gm
 - Attachment vẫn được khóa và chống nhập trùng theo mailbox/message/part như trước. S3 key cố định khi retry; crash không tạo thêm CV cho cùng attachment.
 - Hết hạn history/page token (400/404): đặt lại tiến độ và đồng bộ bù Inbox, không xóa các CV đã nhập.
 - Thư bị xóa trước khi đọc (404): bỏ qua. File sai định dạng/rỗng/quá lớn (400/413): bỏ qua và ghi log an toàn để không làm tắc cả luồng.
-- Lỗi Gmail quota/quyền, mạng, S3: không bỏ qua checkpoint. Lưu lỗi và retry theo backoff 120s, 240s… tối đa mặc định 3600s, cộng jitter nhỏ. Không tăng tốc khi backlog lớn.
+- Lỗi Gmail quota/quyền, mạng, S3: không bỏ qua checkpoint. Retry theo exponential backoff, cộng jitter nhỏ; trần hiệu lực là max(sync_max_backoff_seconds, sync_interval_seconds), không retry sớm hơn chu kỳ quét. Với mặc định quét ngày và trần 3600s, retry sau khoảng 24 giờ. Không tăng tốc khi backlog lớn.
 - Sau khi kết nối Gmail thành công lại, bỏ thời gian backoff cũ để tiếp tục vào lượt gần nhất, vẫn giữ mốc đồng bộ nếu cùng mailbox.
 - Nếu đổi mailbox, reset trạng thái cho mailbox mới. Nếu không có kết nối hoặc HR Manager không còn hợp lệ, không gọi Google.
 
 ## Cấu hình
 
+FE HR Manager có nút **Quét mail mới** gọi API thủ công `/api/v1/email-cv/sync`, chọn 10/20/50 thư/lượt và quét trang tiếp khi có page token. Nút **Làm mới danh sách** chỉ tải lại bản ghi đã nhập; hai thao tác khác nhau. Quét thủ công không extract AI hay đổi chu kỳ tự động. CV được gắn phiên xem trong phiên hoặc bộ lọc chờ HR kiểm tra.
+
 | Biến môi trường | Mặc định | Ý nghĩa |
 | --- | --- | --- |
 | GMAIL__AUTO_SYNC_ENABLED | true | Bật worker khi BE khởi động |
-| GMAIL__SYNC_INTERVAL_SECONDS | 60 | Chu kỳ tối thiểu 60s, tối đa 3600s; chờ sau mỗi lượt xử lý |
+| GMAIL__SYNC_INTERVAL_SECONDS | 86400 | Mặc định 24 giờ; cho phép 60–86400s, chờ sau mỗi lượt xử lý |
 | GMAIL__SYNC_BATCH_SIZE | 10 | Số thư mỗi lượt, từ 1 đến 20 |
-| GMAIL__SYNC_MAX_BACKOFF_SECONDS | 3600 | Thời gian backoff tối đa, từ 60 đến 86400s |
+| GMAIL__SYNC_MAX_BACKOFF_SECONDS | 3600 | Trần backoff cấu hình 60–86400s; trần hiệu lực không nhỏ hơn chu kỳ quét |
+
+Cập nhật chu kỳ ngày: sửa `.env` và khởi động lại BE. Đây là chờ 24 giờ sau mỗi lượt, không phải lịch cố định lúc 00:00. Lượt đầu sau khởi động vẫn theo checkpoint/next_poll_at hiện có; không sửa dữ liệu DB hoặc tắt chức năng nhận thủ công. Worker gửi mail ứng viên không đổi chu kỳ.
 
 Vẫn cần cấu hình Gmail OAuth, khóa mã hóa token và S3 như luồng thủ công. Không thêm quyền Google: vẫn Gmail readonly. Mặc định chỉ một hộp thư chung.
 

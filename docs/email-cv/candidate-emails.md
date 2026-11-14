@@ -52,7 +52,7 @@ Client sinh một UUID cho một ý định gửi, dùng lại cùng key và cù
 - FAILED: chưa gửi do mất quyền, cấu hình, Gmail trả 4xx hoặc phiên/HR/CV thay đổi. HR kiểm tra nguyên nhân rồi retry; không tự retry lỗi gửi.
 - UNKNOWN: kết nối bị gián đoạn/Google 5xx/phản hồi không đủ hoặc tiến trình chết khi SENDING quá 10 phút. Có thể Gmail đã nhận thư; chặn retry tự động/thủ công qua endpoint này để tránh trùng. HR Manager kiểm tra Sent bằng `rfc822msgid:<giá trị rfc_message_id không có dấu <> ở API lịch sử>`. Hiện chưa có API đối soát/khôi phục UNKNOWN; không đổi sang FAILED rồi gửi lại khi chưa xác minh.
 
-Không cho đổi PASSED sang REJECTED khi đã QUEUED/SENDING/SENT/UNKNOWN; tránh ứng viên nhận thông báo ngược kết quả. Worker kiểm tra lại CV còn tồn tại, kết quả PASSED, phiên OPEN, HR còn hoạt động/đang phụ trách và hộp gửi chưa đổi trước khi gọi Gmail. Thư đã gửi không bị sửa hoặc xóa để giữ lịch sử. Worker xử lý một thư/lượt (mặc định 5 giây), độc lập với quét nhận CV 60 giây. Shutdown hủy worker; SENDING chưa chốt kết quả về UNKNOWN sau thời gian an toàn, không gửi lại mù.
+Không cho đổi PASSED sang REJECTED khi đã QUEUED/SENDING/SENT/UNKNOWN; tránh ứng viên nhận thông báo ngược kết quả. Worker kiểm tra lại CV còn tồn tại, kết quả PASSED, phiên OPEN, HR còn hoạt động/đang phụ trách và hộp gửi chưa đổi trước khi gọi Gmail. Thư đã gửi không bị sửa hoặc xóa để giữ lịch sử. Worker xử lý một thư/lượt (mặc định 5 giây), độc lập với quét nhận CV mặc định 24 giờ. Shutdown hủy worker; SENDING chưa chốt kết quả về UNKNOWN sau thời gian an toàn, không gửi lại mù.
 
 ## Cấu hình và Gmail OAuth
 
