@@ -26,6 +26,33 @@ def pydantic_loc_to_json_pointer(loc: tuple[int | str, ...]) -> str:
     return f'#/{"/".join(str(step) for step in loc)}'
 
 
+_REQUEST_SCOPE_KEYS = frozenset({'body', 'query', 'path', 'header', 'cookie'})
+
+
+def validation_error_field_name(loc: tuple[int | str, ...]) -> str | None:
+    parts = [str(step) for step in loc if step not in _REQUEST_SCOPE_KEYS]
+    if not parts:
+        return None
+    return '.'.join(parts)
+
+
+def format_validation_detail(errors: Sequence[ErrorDetails]) -> str:
+    if not errors:
+        return 'Invalid input.'
+
+    segments: list[str] = []
+    for err in errors:
+        msg = err['msg']
+        field = validation_error_field_name(err['loc'])
+        if field:
+            segments.append(f'{field}: {msg}')
+        else:
+            segments.append(msg)
+    if len(segments) == 1:
+        return segments[0]
+    return '; '.join(segments)
+
+
 def map_error_details(
     errors: Sequence[ValidationErrorDetail | ErrorDetails],
 ) -> list[ValidationErrorDetail]:

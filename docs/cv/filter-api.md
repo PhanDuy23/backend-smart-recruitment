@@ -498,7 +498,7 @@ Body lỗi theo [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457). Header `X-Re
   "type": "about:blank",
   "title": "Validation Error",
   "status": 422,
-  "detail": "Invalid input.",
+  "detail": "expand: Input should be 'summary' or 'full'",
   "instance": "urn:uuid:<request-id>",
   "code": "VALIDATION_ERROR",
   "errors": [

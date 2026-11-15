@@ -9,6 +9,7 @@ from shared.domain.error_codes import ErrorCode
 from shared.utils.rfc_9457 import (
     build_rfc_9457_response,
     error_to_rfc_9457_response,
+    format_validation_detail,
 )
 
 
@@ -43,7 +44,7 @@ async def request_validation_exception_handler(
     return build_rfc_9457_response(
         title='Validation Error',
         status=422,
-        detail='Invalid input.',
+        detail=format_validation_detail(exc.errors()),
         code=ErrorCode.VALIDATION_ERROR,
         instance=get_correlation_id_urn(),
         errors=exc.errors(),
