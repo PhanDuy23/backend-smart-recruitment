@@ -26,8 +26,8 @@ class CvNotFoundError(NotFoundError):
 
 
 class CvAttachmentNotFoundError(NotFoundError):
-    def __init__(self, cv_id: UUID) -> None:
-        super().__init__(resource='CV attachment', id_=cv_id)
+    def __init__(self, cv_id: UUID, detail: str | None = None) -> None:
+        super().__init__(resource='CV attachment', id_=cv_id, detail=detail)
 
 
 class CandidateContactConflictError(ConflictError):

@@ -1,5 +1,6 @@
 import asyncio
 from contextlib import closing
+from urllib.parse import urlparse
 
 import boto3
 from botocore.config import Config
@@ -28,6 +29,11 @@ def storage_client_error(error: ClientError, operation: str) -> GmailOAuthError:
         )
     if code == 'NoSuchBucket':
         return GmailOAuthError('Bucket S3 không tồn tại. Kiểm tra S3__BUCKET.', 503)
+    if code == 'NoSuchKey' and operation == 'GetObject':
+        return GmailOAuthError(
+            'File CV không tồn tại trên kho lưu trữ (đã xóa hoặc chưa được tải lên).',
+            404,
+        )
     if code in {
         'ExpiredToken',
         'InvalidAccessKeyId',
@@ -41,6 +47,26 @@ def storage_client_error(error: ClientError, operation: str) -> GmailOAuthError:
     return GmailOAuthError(
         f'Không thể truy cập S3 ({code}). Xem log backend để kiểm tra.', 503
     )
+
+
+def resolve_s3_object_key(file_path: str, expected_bucket: str) -> str:
+    """Map cv_files.file_path (s3:// URI or plain key) to an S3 object key."""
+    source = urlparse(file_path)
+    if source.scheme == 's3':
+        if (
+            source.netloc
+            and expected_bucket
+            and source.netloc != expected_bucket
+        ):
+            raise GmailOAuthError(
+                'File CV được lưu ở bucket S3 khác cấu hình hiện tại.',
+                404,
+            )
+        key = source.path.lstrip('/')
+        if not key:
+            raise GmailOAuthError('Đường dẫn file CV không hợp lệ.', 422)
+        return key
+    return file_path
 
 
 class S3CvStorage:
@@ -93,6 +119,7 @@ class S3CvStorage:
 
     async def read(self, key: str) -> bytes:
         self.configured()
+        object_key = resolve_s3_object_key(key, self.config.bucket)
 
         def download() -> bytes:
             from core.config import settings
@@ -108,7 +135,9 @@ class S3CvStorage:
                     ),
                 )
             ) as client:
-                result = client.get_object(Bucket=self.config.bucket, Key=key)
+                result = client.get_object(
+                    Bucket=self.config.bucket, Key=object_key
+                )
                 with closing(result['Body']) as body:
                     content = body.read(settings.upload.max_file_size_bytes + 1)
                     if len(content) > settings.upload.max_file_size_bytes:

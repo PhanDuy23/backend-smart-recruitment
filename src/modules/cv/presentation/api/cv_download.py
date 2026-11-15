@@ -29,9 +29,9 @@ async def download_cv_file(
     result = await handler.handle(id_)
     if not result:
         exc = result.unwrap_error()
-        if isinstance(exc, GmailOAuthError):
-            raise HTTPException(exc.status, str(exc)) from None
         if isinstance(exc, Error):
+            raise exc
+        if isinstance(exc, GmailOAuthError):
             raise HTTPException(exc.status, exc.detail) from None
         raise exc
 

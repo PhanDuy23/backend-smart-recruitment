@@ -64,6 +64,13 @@ class DownloadCvFileHandler:
         try:
             content = await self._storage.read(chosen.file_path)
         except GmailOAuthError as error:
+            if error.status == 404:
+                return Err(
+                    CvAttachmentNotFoundError(
+                        cv_id,
+                        detail=error.detail,
+                    )
+                )
             return Err(error)
 
         return Ok(
