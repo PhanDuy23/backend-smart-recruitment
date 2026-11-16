@@ -27,6 +27,7 @@ def email_data(row):
         for key in (
             'id',
             'import_id',
+            'cv_id',
             'session_id',
             'kind',
             'idempotency_key',
@@ -37,6 +38,7 @@ def email_data(row):
             'requested_by',
             'status',
             'attempts',
+            'revision',
             'gmail_message_id',
             'rfc_message_id',
             'gmail_thread_id',

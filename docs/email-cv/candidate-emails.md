@@ -1,6 +1,10 @@
-# Thông báo đạt vòng CV — BE
+# Gửi email ứng viên — BE
 
-Cập nhật: 03/11/2026. Chỉ triển khai BE, không thay FE. Chưa triển khai đặt lịch/mời phỏng vấn, thư từ chối, nhận diện phản hồi hoặc nhắc lịch tự động.
+**Tài liệu tích hợp FE mới nhất:** [sendmailpasscv.md](sendmailpasscv.md), gồm nháp, gửi, hủy chờ, quyền theo role và trạng thái. Các phần dưới mô tả các đợt triển khai trước.
+
+Mẫu mặc định hiện được lấy từ bảng `email_templates`, có API để HR Manager chỉnh sửa. Xem [Quản lý mẫu email](templates.md). Preview nhận thêm `template_id` tùy chọn; API gửi vẫn nhận nội dung cuối do HR xác nhận.
+
+Phần đầu mô tả luồng cũ theo Gmail (03/11/2026). Luồng soạn thư mời theo `cv_id` triển khai ngày 16/11/2026 được mô tả ở phần cuối tài liệu. Chỉ triển khai BE, không thay FE; chưa triển khai quản lý lịch, thư từ chối, nhận diện phản hồi hoặc nhắc lịch tự động.
 
 ## Nghiệp vụ
 
@@ -114,3 +118,52 @@ Script idempotent, giữ revision; không tạo thư hoặc đổi dữ liệu s
 Test tạm chạy trên SQLite trong bộ nhớ, Gmail giả lập: đánh giá không gửi, preview email, MIME Unicode chỉ một người nhận, idempotency/khác payload, chặn Manager/HR khác, intake chưa tiếp nhận, phiên đóng, đổi HR khi đang chờ, FAILED/retry cùng bản ghi, UNKNOWN/stale SENDING không gửi lại, lỗi Google phân loại an toàn, header injection, OAuth xin đủ hai quyền, API JWT/validation/202/no-store/lịch sử. Sau khi kiểm thử xóa file test tạm theo yêu cầu. Không gửi email thật và không lưu thư test vào DB chính.
 
 Kết quả: 48 test BE qua, gồm 16 test tạm cho tính năng này và 32 test hồi quy nhận CV/JD. Đã kiểm tra schema OpenAPI có 6 API mới và container Dishka tạo được worker. DB dev sau migration có 15 hồ sơ ở screening PENDING, `candidate_emails` có 0 bản ghi. Server HTTP không được khởi động lại trong lần kiểm tra này; dùng Swagger khi chạy BE để tích hợp. Kiểm tra gửi Gmail thật cần chủ hộp thư cấp quyền gửi và HR chủ động xác nhận người nhận.
+# Thư mời phỏng vấn theo CV — cập nhật 16/11/2026
+
+Luồng mới chỉ phụ trách **soạn và gửi thư**, không thay đổi API hay logic đánh dấu pass CV của module CV. Điều kiện là `cvs.status = cv_passed`, phiên OPEN và người gửi là HR đang được phân công. HR Manager được xem lịch sử, không gửi thay HR. CV từ Gmail và upload đều dùng cùng API theo `cv_id`.
+
+1. HR đã chốt lịch qua liên lạc riêng và đánh dấu pass bằng chức năng hiện có.
+2. Mở preview: BE lấy ứng viên, JD của phiên, HR hiện tại và bản ghi đầu tiên trong `company_profile` (hiện chỉ có một công ty).
+3. HR chỉnh người nhận, tiêu đề và nội dung; điền thời gian, hình thức và địa chỉ/link họp. Lịch text có sẵn từ `cvs.interview_schedule` được đưa vào mẫu, không tự sửa lịch.
+4. Nhấn gửi: lưu nguyên nội dung đã duyệt vào `candidate_emails` với trạng thái QUEUED; HTTP trả 202, **không đồng nghĩa đã gửi thành công**. Không gửi khi preview hoặc khi đánh dấu pass.
+5. Worker Gmail hiện có gửi nền, kiểm tra lại HR còn hoạt động, CV/ứng viên còn tồn tại, đúng phiên đang mở, đúng HR và CV vẫn pass. Giao diện đọc lịch sử để biết SENT/FAILED/UNKNOWN.
+
+| API | Chức năng |
+|---|---|
+| `GET /api/v1/cvs/{cv_id}/emails/interview-invitation/preview` | Người nhận, mẫu tiêu đề/nội dung, `variables`, From/Reply-To |
+| `POST /api/v1/cvs/{cv_id}/emails` | HR xác nhận gửi một thư `INTERVIEW_INVITATION`, trả 202 |
+| `GET /api/v1/cvs/{cv_id}/emails?page=1&page_size=20` | Lịch sử thư theo CV; tối đa 100/trang |
+| `POST /api/v1/cvs/{cv_id}/emails/{email_id}/retry` | Thử lại thư FAILED; QUEUED trả bản ghi hiện có |
+
+Body POST gửi:
+
+```json
+{
+  "idempotency_key": "3dafb360-7007-4f9f-a24c-27dd8fae2882",
+  "recipient": "candidate@example.com",
+  "subject": "Thư mời phỏng vấn — Backend | TalentBridge",
+  "body": "Chào bạn, bạn đã vượt qua vòng CV. Lịch đã trao đổi: 09:00 ngày 20/11/2026 (UTC+7). Hình thức: Online. Link: https://meet.example.com/interview"
+}
+```
+
+Preview trả biến: `candidate_name`, `candidate_email`, `candidate_phone`, `position`, `interview_schedule`, `hr_name`, `hr_email`, `hr_phone`, `company_name`, `company_address`, `company_phone`, `company_email`, `company_website`, `company_signature`. Không có email ứng viên hợp lệ thì `recipient=null`, HR phải bổ sung địa chỉ hợp lệ. BE không tự dùng email công ty làm người nhận. From/Reply-To luôn là mailbox tuyển dụng cấu hình, HR không được giả mạo người gửi.
+
+Mẫu mặc định đã điền tên/vị trí/công ty/chữ ký và lịch text nếu có. Các ô chưa có dữ liệu giữ `{{interview_schedule}}`, `{{interview_mode}}`, `{{interview_location}}` để HR thay; POST từ chối tiêu đề/nội dung còn `{{`. FE có thể dùng `variables` để hỗ trợ chèn thông tin; BE lưu và gửi nội dung cuối cùng, không chạy template do người dùng cung cấp. Nội dung hiện là **text/plain**, giữ xuống dòng; chưa có HTML, file đính kèm, ICS hoặc lưu nháp trên server.
+
+Chống trùng: một thư mời ban đầu/CV (`cv_id`, `kind` unique). Cùng idempotency key và cùng nội dung trả bản ghi hiện có; đổi nội dung hoặc dùng key khác sau khi đã tạo thư trả 409. Key được kiểm soát toàn hệ thống. Không tự retry SENT/UNKNOWN; UNKNOWN phải đối chiếu Gmail Sent bằng Message-ID trước. Thay đổi/hủy lịch, gửi nhiều vòng và gửi hàng loạt chưa thuộc phạm vi này.
+
+## Thay đổi DB cho luồng mới
+
+Không thêm bảng. Migration `f63b092d81a4` sau migration công ty `c72a61d48f90` sửa `candidate_emails`:
+
+| Thay đổi | Ý nghĩa |
+|---|---|
+| Thêm `cv_id` UUID nullable, FK `cvs.id`, ON DELETE RESTRICT, index | Liên kết thư mời trực tiếp đến CV |
+| `import_id` cho phép null | Hỗ trợ CV upload không có bản ghi nhập Gmail |
+| Unique (`cv_id`, `kind`) | Chống tạo thư mời ban đầu trùng |
+
+Thư cũ giữ nguyên `import_id`, `cv_id=null` và worker tiếp tục dùng kiểm tra screening của luồng cũ. API cũ `/applications/...` giữ nguyên để tương thích; tích hợp mới dùng `/cvs/...`. Không backfill hoặc thay đổi kết quả CV. Downgrade từ chối nếu còn thư với `import_id=null`, tránh xóa mất dữ liệu gửi thư upload.
+
+Kiểm thử dùng SQLite tạm và mock Gmail, không gửi email thật và không tạo dữ liệu ứng viên test trong DB cấu hình. Kiểm tra preview, gửi hàng đợi, idempotency, phân quyền, điều kiện pass/phiên, worker gửi đúng một lần, retry FAILED và chặn UNKNOWN. Kết quả: 215 test toàn BE qua (gồm 5 test tạm ban đầu); sau đó bổ sung kiểm thử API và worker legacy, cả 7 test tạm đều qua. OpenAPI đã có đủ 4 thao tác mới, container ứng dụng khởi tạo được. Migration `f63b092d81a4` đã áp dụng vào DB cấu hình. File test tạm được xóa sau khi chạy theo yêu cầu dự án.
+
+---
