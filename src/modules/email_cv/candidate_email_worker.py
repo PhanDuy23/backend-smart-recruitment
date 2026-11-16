@@ -94,6 +94,7 @@ class CandidateEmailWorker:
                 for key in (
                     'id',
                     'import_id',
+                    'cv_id',
                     'session_id',
                     'mailbox',
                     'recipient',
@@ -112,10 +113,17 @@ class CandidateEmailWorker:
                 actor = await db.get(UserModel, row.requested_by)
                 if not actor or not actor.is_active or actor.deleted_at is not None:
                     raise JdError(409, 'HR yêu cầu gửi đã bị khóa hoặc xóa.')
-                item, rec = await self.service.context(
-                    db, actor, row.import_id, write=True
-                )
-                if rec.id != row.session_id or item.screening_result != 'PASSED':
+                if row.cv_id is not None:
+                    from modules.email_cv.invitation_service import invitation_context
+
+                    _, rec, _ = await invitation_context(db, actor, row.cv_id, write=True)
+                    passed = True
+                else:
+                    item, rec = await self.service.context(
+                        db, actor, row.import_id, write=True
+                    )
+                    passed = item.screening_result == 'PASSED'
+                if rec.id != row.session_id or not passed:
                     raise JdError(
                         409,
                         'Phiên hoặc kết quả sàng lọc đã thay đổi; cần HR kiểm tra lại.',

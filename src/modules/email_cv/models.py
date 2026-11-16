@@ -6,14 +6,18 @@ from sqlalchemy import (
     CheckConstraint,
     DateTime,
     ForeignKey,
+    Index,
+    Integer,
     String,
     Text,
     UniqueConstraint,
     func,
+    text,
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 from core.persistence.orm import AppBase
+from modules.cv.infrastructure.persistence.models.tables.cv import CvModel
 from modules.jobs.models import RecruitmentSessionModel
 from modules.users.infrastructure.persistence.models.orm import UserModel
 
@@ -109,14 +113,19 @@ class CandidateEmail(GmailTableBase):
     __tablename__ = 'candidate_emails'
     __table_args__ = (
         UniqueConstraint('import_id', 'kind', name='uq_candidate_emails_import_kind'),
+        Index('uq_candidate_emails_cv_kind', 'cv_id', 'kind', unique=True,
+              postgresql_where=text("status != 'CANCELLED'"), sqlite_where=text("status != 'CANCELLED'")),
         CheckConstraint(
-            "status IN ('QUEUED','SENDING','SENT','FAILED','UNKNOWN')",
+            "status IN ('DRAFT','QUEUED','SENDING','SENT','FAILED','UNKNOWN','CANCELLED')",
             name='ck_candidate_emails_status',
         ),
     )
     id: Mapped[UUID] = mapped_column(primary_key=True)
-    import_id: Mapped[str] = mapped_column(
-        ForeignKey(GmailCvImport.id, ondelete='RESTRICT'), index=True
+    import_id: Mapped[str | None] = mapped_column(
+        ForeignKey(GmailCvImport.id, ondelete='RESTRICT'), index=True, nullable=True
+    )
+    cv_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey(CvModel.id, ondelete='RESTRICT'), nullable=True, index=True
     )
     session_id: Mapped[UUID] = mapped_column(
         ForeignKey(RecruitmentSessionModel.id, ondelete='RESTRICT')
@@ -132,6 +141,7 @@ class CandidateEmail(GmailTableBase):
     )
     status: Mapped[str] = mapped_column(String(20), server_default='QUEUED', index=True)
     attempts: Mapped[int] = mapped_column(default=0, server_default='0')
+    revision: Mapped[int] = mapped_column(Integer, default=1, server_default='1')
     rfc_message_id: Mapped[str] = mapped_column(String(255), unique=True)
     gmail_message_id: Mapped[str | None] = mapped_column(String(255))
     gmail_thread_id: Mapped[str | None] = mapped_column(String(255))

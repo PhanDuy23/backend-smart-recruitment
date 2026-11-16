@@ -40,3 +40,15 @@ from modules.email_cv.candidate_email_worker import CandidateEmailWorker
 
 provider.provide(CandidateEmailService)
 provider.provide(CandidateEmailWorker)
+
+from modules.email_cv.invitation_service import InterviewInvitationService
+
+provider.provide(InterviewInvitationService)
+
+from modules.email_cv.template_service import EmailTemplateService
+
+provider.provide(EmailTemplateService)
+
+from modules.email_cv.draft_service import EmailDraftService
+
+provider.provide(EmailDraftService)

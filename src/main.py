@@ -30,6 +30,8 @@ from modules.cv.presentation.api.get_cv_detail import router as cv_detail_router
 from modules.cv.presentation.api.extraction import router as cv_extraction_router
 from modules.email_cv.api import router as gmail_router
 from modules.email_cv.candidate_email_api import router as candidate_email_router
+from modules.email_cv.invitation_api import router as invitation_email_router
+from modules.email_cv.template_api import router as email_template_router
 from modules.email_cv.di import provider as gmail_provider
 from modules.jobs.api import router as jobs_router
 from modules.jobs.di import provider as jobs_provider
@@ -55,6 +57,8 @@ app = create_default_app(
         availability_router,
         gmail_router,
         candidate_email_router,
+        invitation_email_router,
+        email_template_router,
         auth_router,
         users_router,
         cv_upload_router,
