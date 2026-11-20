@@ -16,6 +16,8 @@ from core.config import settings
 from modules.ai.extract.di import provider as extract_provider
 from modules.auth.di import provider as auth_provider
 from modules.auth.presentation.api import router as auth_router
+from modules.dashboard.api import router as dashboard_router
+from modules.dashboard.di import provider as dashboard_provider
 from modules.availability.api import router as availability_router
 from modules.availability.di import provider as availability_provider
 from modules.cv.di import cv_file_provider
@@ -42,6 +44,7 @@ from modules.users.presentation.api import router as users_router
 
 app = create_default_app(
     providers=[
+        dashboard_provider,
         jobs_provider,
         gmail_provider,
         auth_provider,
@@ -51,6 +54,7 @@ app = create_default_app(
         cv_file_provider,
     ],
     routers=[
+        dashboard_router,
         jobs_router,
         hr_manager_jobs_router,
         sessions_router,
