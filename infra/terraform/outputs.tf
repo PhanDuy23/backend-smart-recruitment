@@ -28,3 +28,48 @@ output "s3_bucket_region" {
   description = "AWS region containing the CV bucket"
   value       = aws_s3_bucket.cv_storage.region
 }
+
+output "ecs_instance_profile_name" {
+  description = "Instance profile to attach to the ECS EC2 container instance."
+  value       = aws_iam_instance_profile.ecs_instance.name
+}
+
+output "ecs_task_execution_role_arn" {
+  description = "Execution role ARN for the ECS task definition."
+  value       = aws_iam_role.ecs_task_execution.arn
+}
+
+output "ecs_task_role_arn" {
+  description = "Application role ARN for S3 access from the backend task."
+  value       = aws_iam_role.ecs_task.arn
+}
+
+output "github_deploy_role_arn" {
+  description = "IAM role ARN to configure as AWS_ROLE_ARN in GitHub Actions."
+  value       = aws_iam_role.github_deploy.arn
+}
+
+output "ecr_repository_arn" {
+  description = "ECR repository ARN expected by the GitHub Actions role."
+  value       = aws_ecr_repository.backend.arn
+}
+
+output "ecr_repository_url" {
+  description = "ECR image URL used by the backend build and deploy workflow."
+  value       = aws_ecr_repository.backend.repository_url
+}
+
+output "ecs_cluster_name" {
+  description = "ECS cluster name configured on the EC2 container instance."
+  value       = try(aws_ecs_cluster.backend[0].name, null)
+}
+
+output "ecs_instance_id" {
+  description = "EC2 container instance ID registered with ECS."
+  value       = try(aws_instance.ecs_container_instance[0].id, null)
+}
+
+output "ecs_instance_public_ip" {
+  description = "Public IPv4 address, if enabled, for the ECS EC2 host."
+  value       = try(aws_instance.ecs_container_instance[0].public_ip, null)
+}
