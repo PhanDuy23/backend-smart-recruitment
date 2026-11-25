@@ -24,6 +24,7 @@ from modules.cv.infrastructure.persistence.models.tables.cv import CvModel
 from modules.cv.infrastructure.persistence.models.tables.cv_file import CvFileModel
 from modules.email_cv.storage import S3CvStorage
 from modules.users.infrastructure.persistence.models.orm import UserModel
+from modules.notifications.events import notify_extraction
 
 logger = get_app_logger('cv.extraction_worker')
 
@@ -81,12 +82,14 @@ class CvExtractionWorker:
             if file is None:
                 return
             report = dict(file.extraction_report or {})
+            previous_status = file.processing_status
             report.update(stage='failed', error={'message': message})
             file.extraction_report = report
             file.processing_status = Status.FAILED
             cv = await db.get(CvModel, file.cv_id)
             if cv:
                 cv.processing_status = Status.FAILED
+            await notify_extraction(db, file, previous_status)
 
     async def tick(self):
         async with self.exclusive() as acquired:

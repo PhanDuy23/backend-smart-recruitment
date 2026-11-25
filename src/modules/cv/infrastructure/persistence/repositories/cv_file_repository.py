@@ -1,8 +1,12 @@
+from typing import Any
 from uuid import UUID
+
+from sqlalchemy import select
 
 from modules.cv.domain.entities.cv_file import CvFile
 from modules.cv.domain.interfaces.cv_file_repository import CvFileRepositoryABC
 from modules.cv.infrastructure.persistence.models.tables.cv_file import CvFileModel
+from modules.notifications.events import notify_extraction
 from shared.infrastructure.persistence.repositories.sqlactive import (
     SQLActiveRepository,
 )
@@ -14,6 +18,24 @@ class SQLCvFileRepository(
     @property
     def model_class(self) -> type[CvFileModel]:
         return CvFileModel
+
+    async def update(self, entity: CvFile, **_kwargs: Any) -> CvFile | None:
+        async with self._conn.async_sessionmaker() as session, session.begin():
+            model = (
+                await session.execute(
+                    select(CvFileModel)
+                    .where(CvFileModel.id == entity.id)
+                    .with_for_update()
+                )
+            ).scalar_one_or_none()
+            if model is None:
+                return None
+            previous_status = model.processing_status
+            self._apply_update(model, entity)
+            await notify_extraction(session, model, previous_status)
+            await session.flush()
+            await session.refresh(model)
+            return model.to_entity()
 
     def _apply_update(self, model: CvFileModel, entity: CvFile) -> None:  # type: ignore[override]
         model.cv_id = entity.cv_id

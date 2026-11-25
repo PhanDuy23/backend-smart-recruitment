@@ -153,9 +153,21 @@ class CandidateEmailService:
                     'Đã yêu cầu hoặc gửi thông báo đạt CV; không được đổi ngược kết quả.',
                 )
             if item.screening_result != dto.result or item.screening_note != dto.note:
+                result_changed = item.screening_result != dto.result
                 before = screening_data(item)
                 item.screening_result, item.screening_note = dto.result, dto.note
                 item.screened_by, item.screened_at = actor.id, datetime.now(UTC)
+                if result_changed:
+                    from modules.notifications.events import notify_session
+
+                    await notify_session(
+                        db,
+                        rec,
+                        actor.id,
+                        'CV_SCREENING_RESULT_CHANGED',
+                        'Kết quả sàng lọc CV đã cập nhật',
+                        recipients=(rec.hiring_manager_id,),
+                    )
                 db.add(
                     GmailIntakeEvent(
                         id=uuid4(),

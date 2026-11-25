@@ -47,7 +47,7 @@ async def create_session(
     actor: Annotated[User, Depends(require_hr_manager)],
     service: FromDishka[RecruitmentSessionService],
 ) -> DataResponse[SessionResponse]:
-    return data_response(await run(service.create(dto)))
+    return data_response(await run(service.create(dto, actor_id=actor.id)))
 
 
 @router.get('')
@@ -190,7 +190,7 @@ async def update_session(
     actor: Annotated[User, Depends(require_hr_manager)],
     service: FromDishka[RecruitmentSessionService],
 ) -> DataResponse[SessionResponse]:
-    return data_response(await run(service.update(identity, dto)))
+    return data_response(await run(service.update(identity, dto, actor_id=actor.id)))
 
 
 @router.post('/{identity}/close')
@@ -199,7 +199,7 @@ async def close_session(
     actor: Annotated[User, Depends(require_hr_manager)],
     service: FromDishka[RecruitmentSessionService],
 ) -> DataResponse[SessionResponse]:
-    return data_response(await run(service.close(identity)))
+    return data_response(await run(service.close(identity, actor_id=actor.id)))
 
 
 @router.delete('/{identity}')

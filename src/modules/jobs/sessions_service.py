@@ -18,6 +18,7 @@ from modules.jobs.dtos import (
 )
 from modules.jobs.models import JobDescriptionModel, RecruitmentSessionModel
 from modules.jobs.service import JdError
+from modules.notifications.events import notify_session
 from modules.users.domain.entities import User
 from modules.users.domain.enums import Role
 from modules.users.infrastructure.persistence.models.orm import UserModel
@@ -116,7 +117,9 @@ class RecruitmentSessionService:
             raise JdError(404, 'Không tìm thấy phiên tuyển dụng.')
         return rec_session
 
-    async def create(self, dto: CreateSessionRequest) -> SessionResponse:
+    async def create(
+        self, dto: CreateSessionRequest, *, actor_id: UUID | None = None
+    ) -> SessionResponse:
         async with self.conn.async_sessionmaker() as session, session.begin():
             # 1. Validate JD
             jd_query = select(JobDescriptionModel).where(
@@ -208,6 +211,22 @@ class RecruitmentSessionService:
             session.add(new_session)
             await session.flush()
             await session.refresh(new_session)
+            await notify_session(
+                session,
+                new_session,
+                actor_id,
+                'SESSION_ASSIGNED',
+                'Bạn được phân công phiên tuyển dụng',
+                recipients=(new_session.assigned_hr_id,),
+            )
+            await notify_session(
+                session,
+                new_session,
+                actor_id,
+                'SESSION_OPENED',
+                'Phiên tuyển dụng mới được mở',
+                recipients=(new_session.hiring_manager_id,),
+            )
 
             return SessionResponse(
                 id=new_session.id,
@@ -463,7 +482,7 @@ class RecruitmentSessionService:
             )
 
     async def update(
-        self, identity: UUID, dto: UpdateSessionRequest
+        self, identity: UUID, dto: UpdateSessionRequest, *, actor_id: UUID | None = None
     ) -> SessionResponse:
         async with self.conn.async_sessionmaker() as session, session.begin():
             rec = await self._get_session(session, identity, lock=True)
@@ -493,12 +512,31 @@ class RecruitmentSessionService:
                 )
 
             # Apply fields
+            previous_hr = rec.assigned_hr_id
             for key, value in dto.model_dump(exclude_unset=True).items():
                 setattr(rec, key, value)
             rec.updated_at = datetime.now(UTC)
 
             await session.flush()
             await session.refresh(rec)
+
+            if rec.assigned_hr_id != previous_hr:
+                await notify_session(
+                    session,
+                    rec,
+                    actor_id,
+                    'SESSION_ASSIGNED',
+                    'Bạn được phân công phiên tuyển dụng',
+                    recipients=(rec.assigned_hr_id,),
+                )
+                await notify_session(
+                    session,
+                    rec,
+                    actor_id,
+                    'SESSION_UNASSIGNED',
+                    'Phân công phiên tuyển dụng đã thay đổi',
+                    recipients=(previous_hr, rec.hiring_manager_id),
+                )
 
             jd = await session.get(JobDescriptionModel, rec.jd_id)
             hm = await session.get(UserModel, rec.hiring_manager_id)
@@ -537,11 +575,16 @@ class RecruitmentSessionService:
                 updated_at=rec.updated_at,
             )
 
-    async def close(self, identity: UUID) -> SessionResponse:
+    async def close(
+        self, identity: UUID, *, actor_id: UUID | None = None
+    ) -> SessionResponse:
         async with self.conn.async_sessionmaker() as session, session.begin():
             rec = await self._get_session(session, identity, lock=True)
             if rec.status != 'CLOSED':
                 rec.status = 'CLOSED'
+                await notify_session(
+                    session, rec, actor_id, 'SESSION_CLOSED', 'Phiên tuyển dụng đã đóng'
+                )
                 rec.updated_at = datetime.now(UTC)
                 await session.flush()
                 await session.refresh(rec)

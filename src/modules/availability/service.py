@@ -17,6 +17,7 @@ from modules.availability.models import (
     UserAvailabilitySlotModel,
 )
 from modules.jobs.models import JobDescriptionModel, RecruitmentSessionModel
+from modules.notifications.events import notify_availability
 from modules.users.domain.entities import User
 from modules.users.domain.enums import Role
 
@@ -46,16 +47,15 @@ class AvailabilityScheduleService:
         )
 
     async def _get_owned_schedule(
-        self, session, actor: User, schedule_id: UUID
+        self, session, actor: User, schedule_id: UUID, *, lock: bool = False
     ) -> UserAvailabilityScheduleModel:
-        schedule = (
-            await session.execute(
-                select(UserAvailabilityScheduleModel).where(
-                    UserAvailabilityScheduleModel.id == schedule_id,
-                    UserAvailabilityScheduleModel.user_id == actor.id,
-                )
-            )
-        ).scalar_one_or_none()
+        query = select(UserAvailabilityScheduleModel).where(
+            UserAvailabilityScheduleModel.id == schedule_id,
+            UserAvailabilityScheduleModel.user_id == actor.id,
+        )
+        if lock:
+            query = query.with_for_update()
+        schedule = (await session.execute(query)).scalar_one_or_none()
         if schedule is None:
             raise AvailabilityError(404, 'Không tìm thấy lịch rảnh.')
         return schedule
@@ -83,20 +83,22 @@ class AvailabilityScheduleService:
             ).scalar_one()
             offset = (page - 1) * page_size
             rows = (
-                await session.execute(
-                    select(UserAvailabilityScheduleModel)
-                    .where(*conditions)
-                    .order_by(
-                        UserAvailabilityScheduleModel.created_at.desc(),
-                        UserAvailabilityScheduleModel.id.desc(),
+                (
+                    await session.execute(
+                        select(UserAvailabilityScheduleModel)
+                        .where(*conditions)
+                        .order_by(
+                            UserAvailabilityScheduleModel.created_at.desc(),
+                            UserAvailabilityScheduleModel.id.desc(),
+                        )
+                        .offset(offset)
+                        .limit(page_size)
                     )
-                    .offset(offset)
-                    .limit(page_size)
                 )
-            ).scalars().all()
-            items = [
-                AvailabilityScheduleListItem.model_validate(row) for row in rows
-            ]
+                .scalars()
+                .all()
+            )
+            items = [AvailabilityScheduleListItem.model_validate(row) for row in rows]
             return items, int(total or 0)
 
     async def get_detail(
@@ -138,16 +140,20 @@ class AvailabilityScheduleService:
         if not schedule_ids:
             return {}
         rows = (
-            await session.execute(
-                select(UserAvailabilitySlotModel)
-                .where(UserAvailabilitySlotModel.schedule_id.in_(schedule_ids))
-                .order_by(
-                    UserAvailabilitySlotModel.schedule_id.asc(),
-                    UserAvailabilitySlotModel.slot_date.asc(),
-                    UserAvailabilitySlotModel.start_time.asc(),
+            (
+                await session.execute(
+                    select(UserAvailabilitySlotModel)
+                    .where(UserAvailabilitySlotModel.schedule_id.in_(schedule_ids))
+                    .order_by(
+                        UserAvailabilitySlotModel.schedule_id.asc(),
+                        UserAvailabilitySlotModel.slot_date.asc(),
+                        UserAvailabilitySlotModel.start_time.asc(),
+                    )
                 )
             )
-        ).scalars().all()
+            .scalars()
+            .all()
+        )
         grouped: dict[UUID, list[UserAvailabilitySlotModel]] = {
             sid: [] for sid in schedule_ids
         }
@@ -175,15 +181,19 @@ class AvailabilityScheduleService:
             if status is not None:
                 conditions.append(UserAvailabilityScheduleModel.status == status)
             schedules = (
-                await session.execute(
-                    select(UserAvailabilityScheduleModel)
-                    .where(*conditions)
-                    .order_by(
-                        UserAvailabilityScheduleModel.created_at.desc(),
-                        UserAvailabilityScheduleModel.id.desc(),
+                (
+                    await session.execute(
+                        select(UserAvailabilityScheduleModel)
+                        .where(*conditions)
+                        .order_by(
+                            UserAvailabilityScheduleModel.created_at.desc(),
+                            UserAvailabilityScheduleModel.id.desc(),
+                        )
                     )
                 )
-            ).scalars().all()
+                .scalars()
+                .all()
+            )
             schedule_ids = [s.id for s in schedules]
             slots_by_schedule = await self._load_schedule_slots(session, schedule_ids)
             return RecruitmentSessionAvailabilityResponse(
@@ -231,6 +241,15 @@ class AvailabilityScheduleService:
                 await session.flush()
 
             await session.refresh(model)
+            await notify_availability(
+                session,
+                session_ids={model.recruitment_session_id}
+                if model.recruitment_session_id
+                else set(),
+                actor_id=actor.id,
+                action='CREATED',
+                schedule_id=model.id,
+            )
             return self._build_schedule_response(model, slot_models)
 
     async def _sync_slots(
@@ -240,12 +259,16 @@ class AvailabilityScheduleService:
         slots_dto: list[AvailabilitySlotUpsert],
     ) -> None:
         existing_rows = (
-            await session.execute(
-                select(UserAvailabilitySlotModel).where(
-                    UserAvailabilitySlotModel.schedule_id == schedule_id
+            (
+                await session.execute(
+                    select(UserAvailabilitySlotModel).where(
+                        UserAvailabilitySlotModel.schedule_id == schedule_id
+                    )
                 )
             )
-        ).scalars().all()
+            .scalars()
+            .all()
+        )
         existing_by_id = {row.id: row for row in existing_rows}
         keep_ids: set[UUID] = set()
 
@@ -253,7 +276,9 @@ class AvailabilityScheduleService:
             if slot_dto.id is not None:
                 row = existing_by_id.get(slot_dto.id)
                 if row is None:
-                    raise AvailabilityError(404, 'Không tìm thấy khung giờ trong lịch này.')
+                    raise AvailabilityError(
+                        404, 'Không tìm thấy khung giờ trong lịch này.'
+                    )
                 row.slot_date = slot_dto.slot_date
                 row.start_time = slot_dto.start_time
                 row.end_time = slot_dto.end_time
@@ -279,7 +304,17 @@ class AvailabilityScheduleService:
         dto: UpdateAvailabilityScheduleRequest,
     ) -> AvailabilityScheduleResponse:
         async with self.conn.async_sessionmaker() as session, session.begin():
-            schedule = await self._get_owned_schedule(session, actor, schedule_id)
+            schedule = await self._get_owned_schedule(
+                session, actor, schedule_id, lock=True
+            )
+
+            old_session_id = schedule.recruitment_session_id
+            previous_slots = await self._load_schedule_slots(session, [schedule_id])
+            previous = self._availability_state(
+                self._build_schedule_response(
+                    schedule, previous_slots.get(schedule_id, [])
+                )
+            )
 
             fields = dto.model_fields_set
             if 'name' in fields:
@@ -303,18 +338,63 @@ class AvailabilityScheduleService:
             await session.flush()
             await session.refresh(schedule)
             slots = (
-                await session.execute(
-                    select(UserAvailabilitySlotModel)
-                    .where(UserAvailabilitySlotModel.schedule_id == schedule_id)
-                    .order_by(
-                        UserAvailabilitySlotModel.slot_date.asc(),
-                        UserAvailabilitySlotModel.start_time.asc(),
+                (
+                    await session.execute(
+                        select(UserAvailabilitySlotModel)
+                        .where(UserAvailabilitySlotModel.schedule_id == schedule_id)
+                        .order_by(
+                            UserAvailabilitySlotModel.slot_date.asc(),
+                            UserAvailabilitySlotModel.start_time.asc(),
+                        )
                     )
                 )
-            ).scalars().all()
-            return self._build_schedule_response(schedule, list(slots))
+                .scalars()
+                .all()
+            )
+            response = self._build_schedule_response(schedule, list(slots))
+            current = self._availability_state(response)
+            if previous != current:
+                await notify_availability(
+                    session,
+                    session_ids={
+                        sid
+                        for sid in (old_session_id, schedule.recruitment_session_id)
+                        if sid
+                    },
+                    actor_id=actor.id,
+                    action='UPDATED',
+                    schedule_id=schedule.id,
+                )
+            return response
 
     async def delete(self, actor: User, schedule_id: UUID) -> None:
         async with self.conn.async_sessionmaker() as session, session.begin():
-            schedule = await self._get_owned_schedule(session, actor, schedule_id)
+            schedule = await self._get_owned_schedule(
+                session, actor, schedule_id, lock=True
+            )
+            await notify_availability(
+                session,
+                session_ids={schedule.recruitment_session_id}
+                if schedule.recruitment_session_id
+                else set(),
+                actor_id=actor.id,
+                action='DELETED',
+                schedule_id=schedule.id,
+            )
             await session.delete(schedule)
+
+    @staticmethod
+    def _availability_state(response: AvailabilityScheduleResponse) -> dict:
+        state = response.model_dump(
+            mode='json', exclude={'created_at', 'updated_at', 'slots'}
+        )
+        # Replacing slots with identical times is not a new availability event.
+        state['slots'] = sorted(
+            (
+                slot.slot_date.isoformat(),
+                slot.start_time.isoformat(),
+                slot.end_time.isoformat(),
+            )
+            for slot in response.slots
+        )
+        return state

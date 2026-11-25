@@ -14,6 +14,7 @@ from modules.email_cv.models import CandidateEmail
 from modules.jobs.service import JdError
 from modules.users.infrastructure.persistence.models.orm import UserModel
 from core.logger import get_app_logger
+from modules.notifications.events import notify_email_problem
 
 logger = get_app_logger('candidate_email.worker')
 
@@ -50,7 +51,7 @@ class CandidateEmailWorker:
             return
         async with self.conn.async_sessionmaker() as db, db.begin():
             # Process termination after send may leave no acknowledgement in DB.
-            await db.execute(
+            interrupted = await db.execute(
                 update(CandidateEmail)
                 .where(
                     CandidateEmail.status == 'SENDING',
@@ -62,7 +63,20 @@ class CandidateEmailWorker:
                     last_error='Tiến trình gửi bị gián đoạn. Kiểm tra Sent của Gmail bằng Message-ID; không tự gửi lại.',
                     updated_at=datetime.now(UTC),
                 )
+                .returning(
+                    CandidateEmail.id,
+                    CandidateEmail.session_id,
+                    CandidateEmail.attempts,
+                )
             )
+            for email_id, session_id, attempts in interrupted.all():
+                await notify_email_problem(
+                    db,
+                    email_id=email_id,
+                    session_id=session_id,
+                    attempt=attempts,
+                    status='UNKNOWN',
+                )
             row = (
                 await db.execute(
                     select(CandidateEmail)
@@ -102,6 +116,7 @@ class CandidateEmailWorker:
                     'body',
                     'rfc_message_id',
                     'requested_by',
+                    'attempts',
                 )
             }
         from types import SimpleNamespace
@@ -116,7 +131,9 @@ class CandidateEmailWorker:
                 if row.cv_id is not None:
                     from modules.email_cv.invitation_service import invitation_context
 
-                    _, rec, _ = await invitation_context(db, actor, row.cv_id, write=True)
+                    _, rec, _ = await invitation_context(
+                        db, actor, row.cv_id, write=True
+                    )
                     passed = True
                 else:
                     item, rec = await self.service.context(
@@ -153,7 +170,7 @@ class CandidateEmailWorker:
                 error_type=type(failure).__name__,
             )
         async with self.conn.async_sessionmaker() as db, db.begin():
-            await db.execute(
+            saved = await db.execute(
                 update(CandidateEmail)
                 .where(
                     CandidateEmail.id == identity, CandidateEmail.status == 'SENDING'
@@ -167,3 +184,11 @@ class CandidateEmailWorker:
                     updated_at=datetime.now(UTC),
                 )
             )
+            if saved.rowcount == 1 and status in ('FAILED', 'UNKNOWN'):
+                await notify_email_problem(
+                    db,
+                    email_id=identity,
+                    session_id=row.session_id,
+                    attempt=row.attempts,
+                    status=status,
+                )

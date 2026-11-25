@@ -100,6 +100,7 @@ class UploadAndExtractCvHandler:
                 filename=result.cv_file.file_name,
                 s3_key=result.s3_key,
                 recruitment_session_id=result.recruitment_session_id,
+                actor_id=command.created_by,
             )
         except Exception as error:
             logger.exception(

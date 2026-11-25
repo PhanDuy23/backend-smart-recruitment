@@ -21,6 +21,14 @@ from modules.users.domain.enums import Role
 from modules.users.infrastructure.persistence.models.orm import UserModel
 
 
+@pytest.fixture(autouse=True)
+def mock_notification_transport(monkeypatch):
+    """Keep existing fake-session lifecycle tests independent of notification SQL."""
+    from modules.notifications.events import publisher
+
+    monkeypatch.setattr(publisher, 'publish', AsyncMock(return_value=1))
+
+
 class AsyncContextManagerMock:
     def __init__(self, value=None):
         self.value = value

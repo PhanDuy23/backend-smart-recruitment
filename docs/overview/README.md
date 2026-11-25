@@ -13,6 +13,8 @@ Tài liệu chi tiết hiện có: [AI](../ai/business.md), [xác thực](../aut
 
 > Các tài liệu tổng quan mô tả định hướng và thiết kế mục tiêu. Trạng thái đã triển khai cần được đối chiếu với mã nguồn và được ghi rõ tại từng tài liệu.
 
+Thông báo công việc giữa các vai trò: [API, luồng phát và người nhận](../notifications/README.md).
+
 ## Quyết định nghiệp vụ mới
 
 - [JD-FLOW-001 — Tạo và hoàn thiện JD](../jd/business.md): HM hoàn thiện chuyên môn → HR bổ sung thông tin → HR Manager duyệt → HR đăng tuyển. Dùng luồng này thay phần tạo JD cũ có bước gửi HM xác nhận lại.
