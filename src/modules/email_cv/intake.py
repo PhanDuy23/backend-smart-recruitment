@@ -298,6 +298,15 @@ class GmailIntakeService:
                     item.recruitment_session_id = chosen
                     item.routing_reason = 'MANUAL_ASSIGNMENT'
                     item.intake_status = 'PENDING_REVIEW'
+                    from modules.notifications.events import notify_cv_received
+
+                    await notify_cv_received(
+                        session,
+                        cv_id=item.cv_id,
+                        session_id=chosen,
+                        import_id=item.id,
+                        actor_id=actor_id,
+                    )
             if target:
                 item.intake_status = target
             session.add(

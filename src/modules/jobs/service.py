@@ -11,6 +11,7 @@ from modules.ai.embed.dto.jd_embed_input import JdEmbedInputDTO
 from modules.ai.embed.jd_embedding_main import build_jd_embed_input, embedding_jd
 from modules.jobs.dtos import CreateJd, JdResponse, UpdateJd
 from modules.jobs.models import JdApprovalEventModel, JobDescriptionModel
+from modules.notifications.events import notify_jd
 
 logger = get_app_logger('jobs')
 
@@ -153,6 +154,7 @@ class JdService:
                     'Điền đủ vị trí, cấp bậc, mô tả, kỹ năng và yêu cầu kinh nghiệm trước khi gửi.',
                 )
             jd.status = 'PENDING_COMPLETION'
+            await notify_jd(session, jd, actor, 'SUBMITTED')
             jd.updated_at = datetime.now(UTC)
             session.add(
                 JdApprovalEventModel(

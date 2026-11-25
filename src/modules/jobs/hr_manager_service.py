@@ -14,6 +14,7 @@ from modules.jobs.models import (
     RecruitmentSessionModel,
 )
 from modules.jobs.service import JdError, JdService
+from modules.notifications.events import notify_jd
 from modules.users.infrastructure.persistence.models.orm import UserModel
 
 VISIBLE = (
@@ -229,6 +230,7 @@ class HrManagerJdService(JdService):
                     ) from None
                 now = datetime.now(UTC)
                 jd.status = 'COMPLETED'
+                await notify_jd(session, jd, actor, 'COMPLETED')
                 jd.updated_at = now
                 session.add(
                     JdApprovalEventModel(
@@ -257,6 +259,7 @@ class HrManagerJdService(JdService):
                 )
             now = datetime.now(UTC)
             jd.status = 'APPROVED'
+            await notify_jd(session, jd, actor, 'APPROVED', reason=reason)
             jd.updated_at = now
             session.add(
                 JdApprovalEventModel(
@@ -284,6 +287,7 @@ class HrManagerJdService(JdService):
                 raise JdError(422, 'Lý do từ chối không được để trống.')
             now = datetime.now(UTC)
             jd.status = 'REJECTED'
+            await notify_jd(session, jd, actor, 'REJECTED', reason=clean_reason)
             jd.updated_at = now
             session.add(
                 JdApprovalEventModel(
@@ -313,6 +317,7 @@ class HrManagerJdService(JdService):
                 raise JdError(422, 'Nội dung yêu cầu chỉnh sửa không được để trống.')
             now = datetime.now(UTC)
             jd.status = 'REQUESTED_CHANGES'
+            await notify_jd(session, jd, actor, 'REQUESTED_CHANGES', reason=clean_reason)
             jd.updated_at = now
             session.add(
                 JdApprovalEventModel(

@@ -13,7 +13,9 @@ from sqlalchemy import insert, text
 
 from core.config import settings
 from core.logger import get_app_logger
-from modules.cv.domain.constants import ALLOWED_EMAIL_CV_EXTENSIONS as ALLOWED_CV_EXTENSIONS
+from modules.cv.domain.constants import (
+    ALLOWED_EMAIL_CV_EXTENSIONS as ALLOWED_CV_EXTENSIONS,
+)
 from modules.cv.domain.enums import CvFileType, CvProcessingStatus, CvStatus
 from modules.cv.infrastructure.persistence.models import (
     CandidateModel,
@@ -125,7 +127,9 @@ class GmailCvSyncService:
                         )
                         st = outcome['status']
                         result[st] += 1
-                        payload_out = {k: v for k, v in outcome.items() if k != 'status'}
+                        payload_out = {
+                            k: v for k, v in outcome.items() if k != 'status'
+                        }
                         result['items'].append(dict(item, status=st, **payload_out))
                     except GmailOAuthError as error:
                         result['failed'] += 1
@@ -273,6 +277,11 @@ class GmailCvSyncService:
                     routing_reason=route.reason,
                     imported_at=datetime.now(UTC),
                 )
+            )
+            from modules.notifications.events import notify_cv_received
+
+            await notify_cv_received(
+                session, cv_id=cv_id, session_id=route.session_id, import_id=identity
             )
         return {
             'status': 'imported',
