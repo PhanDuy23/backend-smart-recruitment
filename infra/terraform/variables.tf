@@ -30,7 +30,7 @@ variable "github_repository" {
 variable "github_branch" {
   description = "Only this branch may assume the GitHub Actions deploy role."
   type        = string
-  default     = "master"
+  default     = "main"
 }
 
 variable "ecs_instance_type" {
