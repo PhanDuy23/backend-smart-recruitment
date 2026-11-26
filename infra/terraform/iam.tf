@@ -158,6 +158,7 @@ resource "aws_iam_role_policy" "github_deploy" {
         Sid    = "PushBackendImage"
         Effect = "Allow"
         Action = [
+          "ecr:BatchGetImage",
           "ecr:BatchCheckLayerAvailability",
           "ecr:CompleteLayerUpload",
           "ecr:InitiateLayerUpload",
