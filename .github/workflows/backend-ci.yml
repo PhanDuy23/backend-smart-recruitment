@@ -39,7 +39,7 @@ jobs:
         run: uv run --no-sync ruff check . --select E9,F63,F7,F82
 
   build-and-push:
-    name: Build and push backend image to ECR
+    name: Build, push, and deploy backend to ECS
     needs: checks
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
@@ -77,4 +77,45 @@ jobs:
         run: |
           IMAGE_URI="$ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG"
           docker buildx build --pull --tag "$IMAGE_URI" --push .
+          echo "IMAGE_URI=$IMAGE_URI" >> "$GITHUB_ENV"
           echo "Pushed $IMAGE_URI"
+
+      - name: Update ECS task definition and service
+        env:
+          ECS_CLUSTER: smart-recruitment-cluster
+          ECS_SERVICE: smart-recruitment-backend
+          ECS_TASK_FAMILY: smart-recruitment-backend
+        run: |
+          aws ecs describe-task-definition \
+            --task-definition "$ECS_TASK_FAMILY" \
+            --query taskDefinition \
+            --output json > task-definition.json
+
+          jq --arg image "$IMAGE_URI" '
+            .containerDefinitions |= map(
+              if .name == "backend" then .image = $image else . end
+            )
+            | del(
+                .taskDefinitionArn,
+                .revision,
+                .status,
+                .requiresAttributes,
+                .compatibilities,
+                .registeredAt,
+                .registeredBy
+              )
+          ' task-definition.json > task-definition-register.json
+
+          TASK_DEFINITION_ARN=$(aws ecs register-task-definition \
+            --cli-input-json file://task-definition-register.json \
+            --query 'taskDefinition.taskDefinitionArn' \
+            --output text)
+
+          aws ecs update-service \
+            --cluster "$ECS_CLUSTER" \
+            --service "$ECS_SERVICE" \
+            --task-definition "$TASK_DEFINITION_ARN"
+
+          aws ecs wait services-stable \
+            --cluster "$ECS_CLUSTER" \
+            --services "$ECS_SERVICE"
