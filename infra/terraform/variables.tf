@@ -27,6 +27,18 @@ variable "github_repository" {
   }
 }
 
+variable "github_repository_owner_id" {
+  description = "Immutable GitHub owner ID used in the GitHub Actions OIDC subject claim."
+  type        = string
+  default     = "150098046"
+}
+
+variable "github_repository_id" {
+  description = "Immutable GitHub repository ID used in the GitHub Actions OIDC subject claim."
+  type        = string
+  default     = "1400322245"
+}
+
 variable "github_branch" {
   description = "Only this branch may assume the GitHub Actions deploy role."
   type        = string

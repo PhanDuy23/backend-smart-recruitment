@@ -51,12 +51,6 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v4
 
-      - name: Show GitHub OIDC subject for IAM matching
-        shell: bash
-        run: |
-          repo_name="${GITHUB_REPOSITORY#*/}"
-          echo "OIDC subject: repo:${GITHUB_REPOSITORY_OWNER}@${GITHUB_REPOSITORY_OWNER_ID}/${repo_name}@${GITHUB_REPOSITORY_ID}:ref:${GITHUB_REF}"
-
       - name: Configure AWS credentials with OIDC
         uses: aws-actions/configure-aws-credentials@v4
         with:
