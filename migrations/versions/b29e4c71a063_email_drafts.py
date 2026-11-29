@@ -10,23 +10,46 @@ depends_on = None
 
 
 def upgrade() -> None:
-    op.drop_constraint(
-        op.f('ck_candidate_emails_status'),
-        'candidate_emails',
-        type_='check',
-    )
+    inspector = sa.inspect(op.get_bind())
+    status_checks = [
+        constraint
+        for constraint in inspector.get_check_constraints('candidate_emails')
+        if 'status' in (constraint.get('sqltext') or '').lower()
+    ]
+    for constraint in status_checks:
+        op.drop_constraint(
+            op.f(constraint['name']), 'candidate_emails', type_='check'
+        )
     op.create_check_constraint(
         op.f('ck_candidate_emails_status'),
         'candidate_emails',
         "status IN ('DRAFT','QUEUED','SENDING','SENT','FAILED','UNKNOWN','CANCELLED')",
     )
-    op.add_column(
-        'candidate_emails',
-        sa.Column('revision', sa.Integer(), nullable=False, server_default='1'),
-    )
-    op.drop_constraint(
-        'uq_candidate_emails_cv_kind', 'candidate_emails', type_='unique'
-    )
+    candidate_columns = {
+        column['name'] for column in inspector.get_columns('candidate_emails')
+    }
+    if 'revision' not in candidate_columns:
+        op.add_column(
+            'candidate_emails',
+            sa.Column('revision', sa.Integer(), nullable=False, server_default='1'),
+        )
+
+    unique_constraints = {
+        constraint['name']
+        for constraint in inspector.get_unique_constraints('candidate_emails')
+    }
+    if 'uq_candidate_emails_cv_kind' in unique_constraints:
+        op.drop_constraint(
+            'uq_candidate_emails_cv_kind', 'candidate_emails', type_='unique'
+        )
+    else:
+        indexes = {
+            index['name'] for index in inspector.get_indexes('candidate_emails')
+        }
+        if 'uq_candidate_emails_cv_kind' in indexes:
+            op.drop_index(
+                'uq_candidate_emails_cv_kind', table_name='candidate_emails'
+            )
     op.create_index(
         'uq_candidate_emails_cv_kind',
         'candidate_emails',

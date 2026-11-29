@@ -37,6 +37,17 @@ resource "aws_security_group" "ecs_instance" {
     }
   }
 
+  dynamic "ingress" {
+    for_each = var.enable_frontend_infrastructure ? [data.aws_ec2_managed_prefix_list.cloudfront_origin_facing[0].id] : []
+    content {
+      description     = "Backend API from CloudFront origin-facing addresses"
+      from_port       = var.frontend_backend_origin_http_port
+      to_port         = var.frontend_backend_origin_http_port
+      protocol        = "tcp"
+      prefix_list_ids = [ingress.value]
+    }
+  }
+
   egress {
     from_port   = 0
     to_port     = 0

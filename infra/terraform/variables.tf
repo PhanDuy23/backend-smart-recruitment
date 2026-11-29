@@ -139,6 +139,51 @@ variable "frontend_cors_origins" {
   }
 }
 
+variable "enable_frontend_infrastructure" {
+  description = "Create the static frontend bucket, CloudFront distribution, and frontend GitHub Actions deploy role."
+  type        = bool
+  default     = false
+}
+
+variable "frontend_github_repository" {
+  description = "Frontend GitHub repository allowed to deploy, in owner/repository format."
+  type        = string
+  default     = "PhanDuy23/frontend-smart-recruitment"
+}
+
+variable "frontend_github_repository_id" {
+  description = "Immutable GitHub repository ID for the frontend OIDC trust policy. Set this before enabling frontend infrastructure."
+  type        = string
+  default     = null
+  nullable    = true
+}
+
+variable "frontend_github_branch" {
+  description = "Frontend branch allowed to deploy through GitHub Actions OIDC."
+  type        = string
+  default     = "main"
+}
+
+variable "frontend_s3_bucket_name" {
+  description = "Optional globally unique bucket name for the frontend build. If omitted, Terraform generates one with a project prefix."
+  type        = string
+  default     = null
+  nullable    = true
+}
+
+variable "frontend_backend_origin_domain" {
+  description = "Optional public DNS name for the existing backend EC2 instance. Defaults to the Terraform-managed ECS EC2 host."
+  type        = string
+  default     = null
+  nullable    = true
+}
+
+variable "frontend_backend_origin_http_port" {
+  description = "HTTP port exposed by the backend EC2 host to CloudFront."
+  type        = number
+  default     = 8000
+}
+
 variable "ecs_task_cpu" {
   description = "CPU units reserved for the backend task."
   type        = number

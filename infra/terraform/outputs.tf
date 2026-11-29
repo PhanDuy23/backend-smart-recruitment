@@ -73,3 +73,23 @@ output "ecs_instance_public_ip" {
   description = "Public IPv4 address, if enabled, for the ECS EC2 host."
   value       = try(aws_instance.ecs_container_instance[0].public_ip, null)
 }
+
+output "frontend_s3_bucket_name" {
+  description = "Private S3 bucket to which the frontend workflow uploads dist/."
+  value       = try(aws_s3_bucket.frontend[0].id, null)
+}
+
+output "frontend_cloudfront_distribution_id" {
+  description = "CloudFront distribution ID for frontend deployment invalidations."
+  value       = try(aws_cloudfront_distribution.frontend[0].id, null)
+}
+
+output "frontend_cloudfront_domain_name" {
+  description = "HTTPS CloudFront domain; use as VITE_APP_API_URL without /api/v1."
+  value       = try("https://${aws_cloudfront_distribution.frontend[0].domain_name}", null)
+}
+
+output "github_frontend_deploy_role_arn" {
+  description = "IAM role ARN to configure as AWS_ROLE_ARN in frontend repository Actions secrets."
+  value       = try(aws_iam_role.github_frontend_deploy[0].arn, null)
+}

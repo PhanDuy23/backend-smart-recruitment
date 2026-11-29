@@ -52,11 +52,30 @@ def upgrade() -> None:
     )
     op.create_index('ix_user_availability_slots_schedule_date', 'user_availability_slots', ['schedule_id', 'slot_date'], unique=False)
     op.create_index(op.f('ix_user_availability_slots_schedule_id'), 'user_availability_slots', ['schedule_id'], unique=False)
-    op.drop_constraint(op.f('candidate_emails_idempotency_key_key'), 'candidate_emails', type_='unique')
-    op.drop_constraint(op.f('candidate_emails_rfc_message_id_key'), 'candidate_emails', type_='unique')
-    op.create_unique_constraint(op.f('uq_candidate_emails_idempotency_key'), 'candidate_emails', ['idempotency_key'])
-    op.create_unique_constraint(op.f('uq_candidate_emails_rfc_message_id'), 'candidate_emails', ['rfc_message_id'])
-    op.drop_index(op.f('ix_gmail_cv_imports_intake_queue'), table_name='gmail_cv_imports')
+    inspector = sa.inspect(op.get_bind())
+    candidate_unique_constraints = {
+        constraint['name']
+        for constraint in inspector.get_unique_constraints('candidate_emails')
+    }
+    for old_name in (
+        op.f('candidate_emails_idempotency_key_key'),
+        op.f('candidate_emails_rfc_message_id_key'),
+    ):
+        if old_name in candidate_unique_constraints:
+            op.drop_constraint(old_name, 'candidate_emails', type_='unique')
+    for name, column in (
+        (op.f('uq_candidate_emails_idempotency_key'), 'idempotency_key'),
+        (op.f('uq_candidate_emails_rfc_message_id'), 'rfc_message_id'),
+    ):
+        if name not in candidate_unique_constraints:
+            op.create_unique_constraint(name, 'candidate_emails', [column])
+
+    gmail_import_indexes = {
+        index['name'] for index in inspector.get_indexes('gmail_cv_imports')
+    }
+    intake_queue_index = op.f('ix_gmail_cv_imports_intake_queue')
+    if intake_queue_index in gmail_import_indexes:
+        op.drop_index(intake_queue_index, table_name='gmail_cv_imports')
     op.alter_column('jd_embeddings', 'created_at',
                existing_type=postgresql.TIMESTAMP(),
                server_default=sa.text('now()'),
@@ -67,10 +86,34 @@ def upgrade() -> None:
                server_default=sa.text('now()'),
                type_=sa.DateTime(timezone=True),
                existing_nullable=False)
-    op.drop_index(op.f('uq_recruitment_sessions_open_jd'), table_name='recruitment_sessions', postgresql_where="((status)::text = 'OPEN'::text)")
-    op.drop_index(op.f('uq_recruitment_sessions_application_email'), table_name='recruitment_sessions')
-    op.create_unique_constraint(op.f('uq_recruitment_sessions_application_email'), 'recruitment_sessions', ['application_email'])
-    op.drop_column('users', 'must_change_password')
+    recruitment_indexes = {
+        index['name'] for index in inspector.get_indexes('recruitment_sessions')
+    }
+    open_jd_index = op.f('uq_recruitment_sessions_open_jd')
+    if open_jd_index in recruitment_indexes:
+        op.drop_index(open_jd_index, table_name='recruitment_sessions')
+
+    recruitment_unique_constraints = {
+        constraint['name']
+        for constraint in inspector.get_unique_constraints('recruitment_sessions')
+    }
+    application_email_constraint = op.f(
+        'uq_recruitment_sessions_application_email'
+    )
+    if application_email_constraint not in recruitment_unique_constraints:
+        if application_email_constraint in recruitment_indexes:
+            op.drop_index(
+                application_email_constraint, table_name='recruitment_sessions'
+            )
+        op.create_unique_constraint(
+            application_email_constraint,
+            'recruitment_sessions',
+            ['application_email'],
+        )
+
+    user_columns = {column['name'] for column in inspector.get_columns('users')}
+    if 'must_change_password' in user_columns:
+        op.drop_column('users', 'must_change_password')
     # ### end Alembic commands ###
 
 

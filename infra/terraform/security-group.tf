@@ -8,7 +8,7 @@ resource "aws_security_group" "rds_sg" {
   vpc_id      = data.aws_vpc.default.id
 
   ingress {
-    description = "PostgreSQL"
+    description = "PostgreSQL from anywhere (requested for team access)"
     from_port   = 5432
     to_port     = 5432
     protocol    = "tcp"
@@ -26,4 +26,9 @@ resource "aws_security_group" "rds_sg" {
     Name    = "${var.project_name}-rds-sg"
     Project = var.project_name
   }
+}
+
+data "aws_ec2_managed_prefix_list" "cloudfront_origin_facing" {
+  count = var.enable_frontend_infrastructure && var.enable_ecs_infrastructure ? 1 : 0
+  name  = "com.amazonaws.global.cloudfront.origin-facing"
 }

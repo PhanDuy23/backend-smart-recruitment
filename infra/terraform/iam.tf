@@ -194,3 +194,73 @@ resource "aws_iam_role_policy" "github_deploy" {
     ]
   })
 }
+locals {
+  frontend_github_owner = split("/", var.frontend_github_repository)[0]
+  frontend_github_repo  = split("/", var.frontend_github_repository)[1]
+  frontend_bucket_name  = var.frontend_s3_bucket_name
+}
+
+resource "aws_iam_role" "github_frontend_deploy" {
+  count = var.enable_frontend_infrastructure ? 1 : 0
+  name  = "${var.project_name}-github-frontend-deploy-role"
+
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect    = "Allow"
+      Principal = { Federated = aws_iam_openid_connect_provider.github.arn }
+      Action    = "sts:AssumeRoleWithWebIdentity"
+      Condition = {
+        StringEquals = {
+          "token.actions.githubusercontent.com:aud" = "sts.amazonaws.com"
+          "token.actions.githubusercontent.com:sub" = "repo:${local.frontend_github_owner}@${var.github_repository_owner_id}/${local.frontend_github_repo}@${var.frontend_github_repository_id}:ref:refs/heads/${var.frontend_github_branch}"
+        }
+      }
+    }]
+  })
+
+  lifecycle {
+    precondition {
+      condition     = var.frontend_github_repository_id != null && can(regex("^[0-9]+$", var.frontend_github_repository_id))
+      error_message = "Set frontend_github_repository_id to the numeric immutable repository ID before enabling frontend infrastructure."
+    }
+    precondition {
+      condition     = length(split("/", var.frontend_github_repository)) == 2
+      error_message = "frontend_github_repository must use owner/repository format."
+    }
+  }
+
+  tags = { Project = var.project_name }
+}
+
+resource "aws_iam_role_policy" "github_frontend_deploy" {
+  count = var.enable_frontend_infrastructure ? 1 : 0
+  name  = "${var.project_name}-github-frontend-s3-cloudfront-deploy"
+  role  = aws_iam_role.github_frontend_deploy[0].id
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Sid      = "ListFrontendBucket"
+        Effect   = "Allow"
+        Action   = ["s3:ListBucket"]
+        Resource = aws_s3_bucket.frontend[0].arn
+      },
+      {
+        Sid      = "UploadFrontendFiles"
+        Effect   = "Allow"
+        Action   = ["s3:PutObject", "s3:DeleteObject"]
+        Resource = "${aws_s3_bucket.frontend[0].arn}/*"
+      },
+      {
+        Sid      = "InvalidateFrontendDistribution"
+        Effect   = "Allow"
+        Action   = ["cloudfront:CreateInvalidation", "cloudfront:GetInvalidation"]
+        Resource = aws_cloudfront_distribution.frontend[0].arn
+      }
+    ]
+  })
+}
+
+
