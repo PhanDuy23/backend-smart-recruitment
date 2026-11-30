@@ -8,9 +8,11 @@ Phần đầu mô tả luồng cũ theo Gmail (03/11/2026). Luồng soạn thư 
 
 ## Nghiệp vụ
 
-`ACCEPTED` là tiếp nhận CV hợp lệ, không phải đạt sàng lọc. Chỉ HR đang phụ trách phiên OPEN được ghi kết quả sàng lọc PASSED/REJECTED cho CV đã tiếp nhận, còn tồn tại. HR Manager chỉ đọc kết quả và lịch sử, không quyết định/gửi thay HR. HR khác phiên không được đọc dữ liệu trao đổi. Phiên hết hạn nhận hồ sơ nhưng chưa đóng vẫn cho xử lý CV đã nhận.
+`ACCEPTED` là tiếp nhận CV hợp lệ, không phải đạt sàng lọc. HR được phân công xử lý CV ngay trong phiên: trước khi ghi PASSED/REJECTED, FE gọi `POST /recruitment-sessions/{session_id}/cvs/{import_id}/decision` với `action=approve` để tiếp nhận CV (idempotent nếu đã ACCEPTED), rồi mới gọi API screening. Không yêu cầu HR Manager xử lý thay. CV `INVALID` không được sàng lọc. HR Manager chỉ đọc kết quả và lịch sử; HR khác phiên không được đọc dữ liệu trao đổi. Phiên hết hạn nhận hồ sơ nhưng chưa đóng vẫn cho xử lý CV đã nhận.
 
 HR đánh dấu PASSED → BE không gửi thư. HR xem mẫu → kiểm tra người nhận, chỉnh tiêu đề/nội dung → xác nhận gửi → BE lưu QUEUED. Worker gửi từ Gmail chung; From có tên bộ phận, Reply-To về Gmail chung; chữ ký có tên HR. Không gửi từ email cá nhân, không CC/BCC nhiều ứng viên.
+
+CV status giữ nguyên enum DB lịch sử `DRAFT`/`ACTIVE`/`ARCHIVED`; các trạng thái tuyển dụng thêm sau dùng nhãn DB chữ thường như `cv_passed`. ORM ánh xạ rõ hai nhóm nhãn để cập nhật trạng thái không lỗi.
 
 Mẫu cảm ơn, thông báo qua vòng hồ sơ, đề nghị ứng viên phản hồi 2–3 khung giờ thuận tiện. Không tự hứa ngày giờ, không coi đây là lịch đã xác nhận hoặc offer. HR có thể chỉnh nội dung trước POST gửi. Người nhận gợi ý ưu tiên email trích xuất từ CV, dự phòng địa chỉ From của thư gốc; luôn yêu cầu HR xác nhận. Thiếu email hợp lệ thì preview trả null và POST không chấp nhận recipient rỗng/sai định dạng.
 
