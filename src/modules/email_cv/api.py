@@ -100,7 +100,7 @@ async def oauth_callback(
 @router.get('/connection')
 async def connection_status(
     response: Response,
-    actor: Annotated[User, Depends(require_hr_manager)],
+    actor: Annotated[User, Depends(require_hr)],
     service: FromDishka[GmailOAuthService],
     auto_sync: FromDishka[GmailAutoSyncService],
 ) -> dict:

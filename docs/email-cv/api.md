@@ -120,3 +120,8 @@ Callback dùng JSON lỗi rút gọn `success=false, message`; lỗi trên API H
 Google OAuth External ở Testing có thể cấp refresh token thời hạn ngắn (thường 7 ngày với quyền Gmail); khi hết hạn cần cấp quyền lại. Không coi token Testing là kết nối vĩnh viễn.
 
 Tham khảo: [Google OAuth web-server flow](https://developers.google.com/identity/protocols/oauth2/web-server), [Gmail getProfile](https://developers.google.com/workspace/gmail/api/reference/rest/v1/users/getProfile), [Google OAuth token expiration](https://developers.google.com/identity/protocols/oauth2#expiration). Xem lại [setup Gmail](setup-gmail.md).
+# Trạng thái kết nối Gmail
+
+- `GET /api/v1/email-cv/connection`: HR và HR Manager xem trạng thái; access token sắp hết hạn được BE tự gia hạn. Trả `configured`, `connected`, `requires_reconnect`, `mailbox`.
+- `POST /api/v1/email-cv/oauth/start`: chỉ HR Manager được kết nối/cấp lại quyền. Lỗi mạng khi kiểm tra không đồng nghĩa token bị thu hồi.
+

@@ -10,6 +10,16 @@ from modules.cv.domain.enums import CvProcessingStatus, CvStatus
 from modules.cv.infrastructure.persistence.models.orm import BaseModel
 
 
+def _cv_status_db_values(enum_cls: type[CvStatus]) -> list[str]:
+    # The original database enum labels are uppercase; recruitment outcomes
+    # added later use the lowercase labels introduced by their migration.
+    legacy_labels = {'DRAFT', 'ACTIVE', 'ARCHIVED'}
+    return [
+        member.name if member.name in legacy_labels else member.value
+        for member in enum_cls
+    ]
+
+
 class CvModel(BaseModel):
     __tablename__ = 'cvs'
 
@@ -48,7 +58,9 @@ class CvModel(BaseModel):
         default=CvProcessingStatus.PENDING,
     )
     status: Mapped[CvStatus] = mapped_column(
-        Enum(CvStatus), nullable=False, default=CvStatus.DRAFT
+        Enum(CvStatus, values_callable=_cv_status_db_values),
+        nullable=False,
+        default=CvStatus.DRAFT,
     )
     created_by: Mapped[UUID | None] = mapped_column(nullable=True)
     updated_by: Mapped[UUID | None] = mapped_column(nullable=True)
