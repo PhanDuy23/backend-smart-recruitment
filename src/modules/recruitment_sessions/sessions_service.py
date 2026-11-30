@@ -7,7 +7,7 @@ from sqlactive import DBConnection
 from sqlalchemy import exists, func, or_, select
 from sqlalchemy.exc import IntegrityError
 
-from modules.jobs.dtos import (
+from modules.recruitment_sessions.dtos import (
     CreateSessionRequest,
     SessionCvItemResponse,
     SessionDetailResponse,
@@ -16,8 +16,8 @@ from modules.jobs.dtos import (
     SessionUserSummary,
     UpdateSessionRequest,
 )
-from modules.jobs.models import JobDescriptionModel, RecruitmentSessionModel
-from modules.jobs.service import JdError
+from modules.recruitment_sessions.models import JobDescriptionModel, RecruitmentSessionModel
+from modules.recruitment_sessions.service import JdError
 from modules.notifications.events import notify_session
 from modules.users.domain.entities import User
 from modules.users.domain.enums import Role
@@ -49,7 +49,7 @@ class RecruitmentSessionService:
         self.conn = conn
 
     async def publication(self, actor: User, identity: UUID):
-        from modules.jobs.dtos import JdResponse
+        from modules.recruitment_sessions.dtos import JdResponse
 
         detail = await self.detail(actor, identity)
         deadline = detail.application_deadline
@@ -183,7 +183,7 @@ class RecruitmentSessionService:
                     )
 
             from core.config import settings
-            from modules.jobs.application_email import build_application_email
+            from modules.recruitment_sessions.application_email import build_application_email
 
             # Client may send intake_code (e.g. bound form fields); always ignore and generate.
             code = 'cv-' + uuid4().hex[:12]

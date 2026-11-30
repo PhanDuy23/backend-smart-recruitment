@@ -9,7 +9,7 @@ from uuid import UUID
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from modules.jobs.models import JobDescriptionModel, RecruitmentSessionModel
+from modules.recruitment_sessions.models import JobDescriptionModel, RecruitmentSessionModel
 from modules.users.domain.enums import Role
 from modules.users.infrastructure.persistence.models.orm import UserModel
 

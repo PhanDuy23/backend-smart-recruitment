@@ -11,7 +11,7 @@ import modules.company.models  # noqa: F401
 import modules.cv.infrastructure.persistence.models  # noqa: F401
 import modules.email_cv.models  # noqa: F401
 import modules.email_cv.template_model  # noqa: F401
-import modules.jobs.models  # noqa: F401
+import modules.recruitment_sessions.models  # noqa: F401
 import modules.notifications.models  # noqa: F401
 import modules.users.infrastructure.persistence.models  # noqa: F401
 

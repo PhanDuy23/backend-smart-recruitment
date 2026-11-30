@@ -11,7 +11,7 @@ from modules.email_cv.candidate_email_service import CandidateEmailService, emai
 from modules.email_cv.draft_dtos import CreateEmailDraft, UpdateEmailDraft
 from modules.email_cv.invitation_service import invitation_context, require_sending_hr
 from modules.email_cv.models import CandidateEmail
-from modules.jobs.service import JdError
+from modules.recruitment_sessions.service import JdError
 from modules.users.domain.entities import User
 
 

@@ -47,6 +47,10 @@ class JobDescriptionModel(AppBase):
             name='jd_employment_type',
         ),
         CheckConstraint("jsonb_typeof(skills) = 'array'", name='jd_skills_array'),
+        CheckConstraint(
+            "parse_status IN ('PENDING', 'PARSED', 'VERIFIED_BY_HR', 'FAILED')",
+            name='ck_job_descriptions_parse_status',
+        ),
     )
 
     id: Mapped[UUID] = mapped_column(
@@ -65,6 +69,19 @@ class JobDescriptionModel(AppBase):
     work_location: Mapped[str | None] = mapped_column(Text)
     work_mode: Mapped[str | None] = mapped_column(String(20))
     min_experience_months: Mapped[int | None] = mapped_column(Integer)
+    max_experience_months: Mapped[int | None] = mapped_column(Integer)
+    must_have_skills: Mapped[list] = mapped_column(JSONB, server_default='[]')
+    nice_to_have_skills: Mapped[list] = mapped_column(JSONB, server_default='[]')
+    domains: Mapped[list] = mapped_column(JSONB, server_default='[]')
+    technical_focus: Mapped[list] = mapped_column(JSONB, server_default='[]')
+    education: Mapped[dict] = mapped_column(JSONB, server_default='{}')
+    languages: Mapped[list] = mapped_column(JSONB, server_default='[]')
+    certifications: Mapped[dict] = mapped_column(JSONB, server_default='{}')
+    parse_status: Mapped[str] = mapped_column(String(30), server_default='PENDING')
+    scoring_weights: Mapped[dict] = mapped_column(
+        JSONB,
+        server_default='{"tech_skills":0.30,"experience_depth":0.35,"domain_semantic":0.15,"education":0.10,"language_cert":0.10}',
+    )
     status: Mapped[str] = mapped_column(String(30), server_default='DRAFT')
     reason: Mapped[str | None] = mapped_column(Text)
     created_by: Mapped[UUID] = mapped_column(

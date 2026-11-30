@@ -10,8 +10,8 @@ from modules.cv.domain.enums import CvProcessingStatus
 from modules.cv.infrastructure.persistence.models.tables.cv import CvModel
 from modules.cv.infrastructure.persistence.models.tables.cv_file import CvFileModel
 from modules.email_cv.models import GmailCvImport
-from modules.jobs.models import RecruitmentSessionModel
-from modules.jobs.service import JdError
+from modules.recruitment_sessions.models import RecruitmentSessionModel
+from modules.recruitment_sessions.service import JdError
 from modules.users.domain.enums import Role
 
 

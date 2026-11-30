@@ -36,7 +36,7 @@ from modules.cv.domain.constants import (
 from modules.cv.presentation.dtos import UploadCvFileResponseDTO
 from modules.cv.presentation.endpoints import CV_PREFIX, CV_UPLOAD
 from modules.email_cv.google_client import GmailOAuthError
-from modules.jobs.manual_upload_session import ManualUploadSessionError
+from modules.recruitment_sessions.manual_upload_session import ManualUploadSessionError
 from modules.users.domain.entities import User
 from shared.presentation.responses import DataResponse, data_response
 

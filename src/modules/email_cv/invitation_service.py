@@ -21,8 +21,8 @@ from modules.email_cv.candidate_email_service import (
 from modules.email_cv.models import CandidateEmail
 from modules.email_cv.template_dtos import render_template
 from modules.email_cv.template_model import EmailTemplateModel
-from modules.jobs.models import JobDescriptionModel, RecruitmentSessionModel
-from modules.jobs.service import JdError
+from modules.recruitment_sessions.models import JobDescriptionModel, RecruitmentSessionModel
+from modules.recruitment_sessions.service import JdError
 from modules.users.domain.entities import User
 from modules.users.domain.enums import Role
 
