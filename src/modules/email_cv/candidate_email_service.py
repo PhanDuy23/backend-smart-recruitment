@@ -14,8 +14,8 @@ from sqlactive import DBConnection
 from modules.email_cv.candidate_email_dtos import ScreeningDecision, SendCvPassedEmail
 from modules.email_cv.models import CandidateEmail, GmailCvImport, GmailIntakeEvent
 from modules.email_cv.service import GmailOAuthService
-from modules.jobs.models import RecruitmentSessionModel, JobDescriptionModel
-from modules.jobs.service import JdError
+from modules.recruitment_sessions.models import RecruitmentSessionModel, JobDescriptionModel
+from modules.recruitment_sessions.service import JdError
 from modules.users.domain.enums import Role
 
 EMAIL = TypeAdapter(EmailStr)

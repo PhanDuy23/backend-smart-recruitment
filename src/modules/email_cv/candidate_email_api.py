@@ -7,7 +7,7 @@ from modules.auth.presentation.dependencies import require_hr
 from modules.email_cv.candidate_email_dtos import ScreeningDecision, SendCvPassedEmail
 from modules.email_cv.candidate_email_service import CandidateEmailService
 from modules.email_cv.google_client import GmailOAuthError
-from modules.jobs.service import JdError
+from modules.recruitment_sessions.service import JdError
 from modules.users.domain.entities import User
 
 router = APIRouter(

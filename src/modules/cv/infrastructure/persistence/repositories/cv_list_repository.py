@@ -3,7 +3,7 @@ from uuid import UUID
 from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 from sqlactive import DBConnection, execute
-from modules.jobs.models import RecruitmentSessionModel
+from modules.recruitment_sessions.models import RecruitmentSessionModel
 
 from modules.cv.application.exceptions import JdCvSimilaritySortError
 from modules.cv.application.queries.list_cvs_criteria import CvListSortField, ListCvsCriteria

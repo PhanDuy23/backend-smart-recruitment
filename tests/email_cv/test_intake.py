@@ -13,7 +13,7 @@ from modules.email_cv.intake_api import IntakeDecision
 from core.persistence.orm import AppBase
 from modules.email_cv.models import GmailCvImport, GmailIntakeEvent
 from modules.email_cv.google_client import GmailOAuthError
-from modules.jobs.models import JobDescriptionModel, RecruitmentSessionModel
+from modules.recruitment_sessions.models import JobDescriptionModel, RecruitmentSessionModel
 from modules.users.infrastructure.persistence.models.orm import UserModel
 
 
@@ -176,8 +176,8 @@ def test_reject_requires_nonblank_reason():
 
 @pytest.mark.asyncio
 async def test_only_assigned_hr_can_review_once_in_open_session(intake):
-    from modules.jobs.sessions_service import RecruitmentSessionService
-    from modules.jobs.service import JdError
+    from modules.recruitment_sessions.sessions_service import RecruitmentSessionService
+    from modules.recruitment_sessions.service import JdError
     from modules.users.domain.enums import Role
 
     service, factory, manager_id, session_id = intake

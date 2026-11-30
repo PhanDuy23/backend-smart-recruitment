@@ -6,7 +6,7 @@ from uuid import UUID
 from sqlactive import DBConnection
 from sqlalchemy import select
 
-from modules.jobs.models import JobDescriptionModel, RecruitmentSessionModel
+from modules.recruitment_sessions.models import JobDescriptionModel, RecruitmentSessionModel
 from modules.users.domain.enums import Role
 from modules.users.infrastructure.persistence.models.orm import UserModel
 

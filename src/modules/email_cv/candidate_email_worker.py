@@ -11,7 +11,7 @@ from sqlalchemy import select, update
 from modules.email_cv.candidate_email_service import CandidateEmailService
 from modules.email_cv.google_client import GmailOAuthError, GmailSendUncertain
 from modules.email_cv.models import CandidateEmail
-from modules.jobs.service import JdError
+from modules.recruitment_sessions.service import JdError
 from modules.users.infrastructure.persistence.models.orm import UserModel
 from core.logger import get_app_logger
 from modules.notifications.events import notify_email_problem

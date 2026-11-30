@@ -18,7 +18,7 @@ from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 from core.persistence.orm import AppBase
 from modules.cv.infrastructure.persistence.models.tables.cv import CvModel
-from modules.jobs.models import RecruitmentSessionModel
+from modules.recruitment_sessions.models import RecruitmentSessionModel
 from modules.users.infrastructure.persistence.models.orm import UserModel
 
 

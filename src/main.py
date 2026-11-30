@@ -7,7 +7,7 @@ import modules.ai.embed.persistence.entity  # noqa: F401
 import modules.availability.models  # noqa: F401
 import modules.cv.infrastructure.persistence.models
 import modules.email_cv.models  # noqa: F401
-import modules.jobs.models  # noqa: F401
+import modules.recruitment_sessions.models  # noqa: F401
 import modules.notifications.models  # noqa: F401
 
 # Đăng ký DB models của từng module để init_db() tạo bảng khi khởi động
@@ -34,10 +34,11 @@ from modules.email_cv.candidate_email_api import router as candidate_email_route
 from modules.email_cv.invitation_api import router as invitation_email_router
 from modules.email_cv.template_api import router as email_template_router
 from modules.email_cv.di import provider as gmail_provider
-from modules.jobs.api import router as jobs_router
-from modules.jobs.di import provider as jobs_provider
-from modules.jobs.hr_manager_api import router as hr_manager_jobs_router
-from modules.jobs.sessions_api import router as sessions_router
+from modules.recruitment_sessions.di import provider as sessions_provider
+from modules.recruitment_sessions.sessions_api import router as sessions_router
+from modules.job_description.api.hm_api import router as jd_hm_router
+from modules.job_description.api.hr_api import router as jd_hr_router
+from modules.job_description.di import provider as jd_provider
 from modules.notifications.api import router as notifications_router
 from modules.notifications.di import provider as notifications_provider
 from modules.users.di import provider as users_provider
@@ -46,7 +47,8 @@ from modules.users.presentation.api import router as users_router
 app = create_default_app(
     providers=[
         notifications_provider,
-        jobs_provider,
+        sessions_provider,
+        jd_provider,
         gmail_provider,
         auth_provider,
         availability_provider,
@@ -56,9 +58,9 @@ app = create_default_app(
     ],
     routers=[
         notifications_router,
-        jobs_router,
-        hr_manager_jobs_router,
         sessions_router,
+        jd_hm_router,
+        jd_hr_router,
         availability_router,
         gmail_router,
         candidate_email_router,

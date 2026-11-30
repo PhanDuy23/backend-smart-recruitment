@@ -1,14 +1,13 @@
 """Generate an A4 JD PDF from saved, completed content only."""
 
 from html import escape
-from uuid import UUID
 from datetime import datetime
 from zoneinfo import ZoneInfo
 from urllib.parse import quote
 import pymupdf
 from starlette.concurrency import run_in_threadpool
-from modules.jobs.dtos import JdResponse
-from modules.jobs.service import JdError
+from modules.recruitment_sessions.dtos import JdResponse
+from modules.recruitment_sessions.service import JdError
 
 EMPLOYMENT = {
     'FULL_TIME': 'Toàn thời gian',

@@ -13,7 +13,7 @@ from modules.cv.application.use_cases.upload_and_extract_cv import (
     UploadAndExtractCvHandler,
 )
 from modules.cv.presentation.api.upload import upload_cv_file
-from modules.jobs.service import JdError
+from modules.recruitment_sessions.service import JdError
 from modules.users.domain.entities import User
 from shared.presentation.responses import data_response
 

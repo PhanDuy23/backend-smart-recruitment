@@ -2,7 +2,7 @@
 
 import re
 
-from modules.jobs.service import JdError
+from modules.recruitment_sessions.service import JdError
 
 
 def build_application_email(mailbox: str, code: str) -> str:
