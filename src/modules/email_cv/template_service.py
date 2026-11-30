@@ -8,7 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from modules.company.models import CompanyProfileModel
 from modules.email_cv.template_dtos import SaveEmailTemplate
 from modules.email_cv.template_model import EmailTemplateModel
-from modules.jobs.service import JdError
+from modules.recruitment_sessions.service import JdError
 from modules.users.domain.entities import User
 from modules.users.domain.enums import Role
 

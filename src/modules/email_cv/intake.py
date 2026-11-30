@@ -10,7 +10,7 @@ from sqlactive import DBConnection
 from modules.email_cv.google_client import GmailOAuthError
 from modules.email_cv.models import GmailCvImport, GmailIntakeEvent
 from modules.email_cv.storage import S3CvStorage
-from modules.jobs.models import JobDescriptionModel, RecruitmentSessionModel
+from modules.recruitment_sessions.models import JobDescriptionModel, RecruitmentSessionModel
 from modules.users.infrastructure.persistence.models.orm import UserModel
 from modules.users.domain.enums import Role
 

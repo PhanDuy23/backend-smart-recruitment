@@ -7,20 +7,27 @@ from modules.auth.presentation.dependencies import (
     require_hr_manager,
     require_session_viewer,
 )
-from modules.jobs.api import run
-from modules.jobs.dtos import (
+from modules.recruitment_sessions.dtos import (
     CreateSessionRequest,
     SessionCvDecisionRequest,
     SessionDetailResponse,
     SessionResponse,
     UpdateSessionRequest,
 )
-from modules.jobs.sessions_service import RecruitmentSessionService
+from modules.recruitment_sessions.sessions_service import RecruitmentSessionService
+from modules.recruitment_sessions.service import JdError
 from modules.users.domain.entities import User
 from shared.presentation.responses import DataResponse, data_response
 from fastapi.responses import Response
 from modules.email_cv.intake import GmailIntakeService
 from modules.email_cv.google_client import GmailOAuthError
+
+
+async def run(operation):
+    try:
+        return await operation
+    except JdError as error:
+        raise HTTPException(error.status, error.detail) from None
 
 
 router = APIRouter(
@@ -106,7 +113,7 @@ async def export_session_pdf(
     actor: Annotated[User, Depends(require_session_viewer)],
     service: FromDishka[RecruitmentSessionService],
 ) -> Response:
-    from modules.jobs.pdf import export_session_jd
+    from modules.recruitment_sessions.pdf import export_session_jd
 
     jd, detail = await run(service.publication(actor, identity))
     content = await run(

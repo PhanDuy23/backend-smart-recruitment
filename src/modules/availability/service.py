@@ -16,7 +16,7 @@ from modules.availability.models import (
     UserAvailabilityScheduleModel,
     UserAvailabilitySlotModel,
 )
-from modules.jobs.models import JobDescriptionModel, RecruitmentSessionModel
+from modules.recruitment_sessions.models import JobDescriptionModel, RecruitmentSessionModel
 from modules.notifications.events import notify_availability
 from modules.users.domain.entities import User
 from modules.users.domain.enums import Role

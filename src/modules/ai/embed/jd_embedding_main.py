@@ -9,7 +9,7 @@ from sqlactive import DBConnection
 
 from modules.ai.embed.dto.jd_embed_input import JdEmbedInputDTO
 from modules.ai.embed.service.jd_embed_batch import embed_jd_batch
-from modules.jobs.models import JobDescriptionModel
+from modules.recruitment_sessions.models import JobDescriptionModel
 
 logger = logging.getLogger(__name__)
 

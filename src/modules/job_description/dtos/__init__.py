@@ -1,0 +1,68 @@
+"""DTOs cho module job_description."""
+
+from .common import (
+    CertificationsRequirementDTO,
+    ContactInfoDTO,
+    EducationRequirementDTO,
+    EmploymentType,
+    ExperienceRangeDTO,
+    HrTransitionStatus,
+    JdStatus,
+    LanguageRequirementDTO,
+    LanguageRequirementType,
+    MustHaveSkillDTO,
+    NiceToHaveSkillDTO,
+    ParseStatus,
+    Proficiency,
+    RequiredDegree,
+    ScoringWeightsDTO,
+    SkillsConfigDTO,
+    WorkMode,
+    WorkplaceDTO,
+)
+from .jd_request import (
+    AutoFillJdRequest,
+    CreateJdRequest,
+    HrRecruitmentInfoRequest,
+    UpdateJdRequest,
+    UpdateStatusRequest,
+)
+from .jd_response import (
+    JdApprovalHistoryItem,
+    JdResponse,
+    JdSummaryResponse,
+    SkillsConfigResponseDTO,
+)
+
+__all__ = [
+    # common
+    'CertificationsRequirementDTO',
+    'ContactInfoDTO',
+    'EducationRequirementDTO',
+    'EmploymentType',
+    'ExperienceRangeDTO',
+    'HrTransitionStatus',
+    'JdStatus',
+    'LanguageRequirementDTO',
+    'LanguageRequirementType',
+    'MustHaveSkillDTO',
+    'NiceToHaveSkillDTO',
+    'ParseStatus',
+    'Proficiency',
+    'RequiredDegree',
+    'ScoringWeightsDTO',
+    'SkillsConfigDTO',
+    'WorkMode',
+    'WorkplaceDTO',
+    # request
+    'AutoFillJdRequest',
+    'CreateJdRequest',
+    'HrRecruitmentInfoRequest',
+    'UpdateJdRequest',
+    'UpdateStatusRequest',
+    # response
+    'JdApprovalHistoryItem',
+    'JdResponse',
+    'JdSummaryResponse',
+    'SkillsConfigResponseDTO',
+]

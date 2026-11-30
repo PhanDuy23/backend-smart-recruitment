@@ -26,7 +26,7 @@ from modules.cv.domain.enums import CvProcessingStatus
 from modules.cv.domain.interfaces.candidate_repository import CandidateRepositoryABC
 from modules.cv.domain.interfaces.cv_file_repository import CvFileRepositoryABC
 from modules.cv.domain.interfaces.cv_repository import CvRepositoryABC
-from modules.jobs.manual_upload_session import (
+from modules.recruitment_sessions.manual_upload_session import (
     ManualUploadSessionError,
     ensure_session_accepts_manual_upload,
 )
