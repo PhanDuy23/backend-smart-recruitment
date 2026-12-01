@@ -2,6 +2,8 @@
 
 Trạng thái triển khai và API thực tế: [README.md](README.md).
 
+> Đây là kế hoạch ban đầu của giai đoạn REST. Đến 01/12/2026, BE đã bổ sung WebSocket và kiểm chứng module notification ở local. Các đoạn bên dưới xem WebSocket là giai đoạn sau được giữ để thể hiện kế hoạch ban đầu. Trạng thái hiện tại xem [tổng kết triển khai](implementation-report.md) và [giao thức realtime](../notification-realtime.md).
+
 ## 1. Mục tiêu và phạm vi
 
 Bổ sung thông báo trong hệ thống Smart Recruitment để người dùng biết khi có công việc được bàn giao, thay đổi kết quả xử lý hoặc hồ sơ cần chú ý. Thông báo gắn với đối tượng nghiệp vụ để frontend có thể mở đúng JD, phiên tuyển dụng hoặc CV.

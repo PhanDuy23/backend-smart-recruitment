@@ -7,8 +7,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from modules.cv.domain.enums import CvProcessingStatus as Status
 from modules.cv.infrastructure.persistence.models.tables.cv import CvModel
 from modules.cv.infrastructure.persistence.models.tables.cv_file import CvFileModel
-from modules.recruitment_sessions.models import JobDescriptionModel, RecruitmentSessionModel
 from modules.notifications.publisher import NotificationPublisher, event_key
+from modules.recruitment_sessions.models import (
+    JobDescriptionModel,
+    RecruitmentSessionModel,
+)
 from shared.application.interfaces.notification_publisher import NotificationEvent
 
 publisher = NotificationPublisher()

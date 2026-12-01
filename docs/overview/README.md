@@ -15,6 +15,8 @@ Tài liệu chi tiết hiện có: [AI](../ai/business.md), [xác thực](../aut
 
 Thông báo công việc giữa các vai trò: [API, luồng phát và người nhận](../notifications/README.md).
 
+Kết quả triển khai BE notification và WebSocket, dùng cho báo cáo: [Tổng kết triển khai thông báo nội bộ](../notifications/implementation-report.md).
+
 ## Quyết định nghiệp vụ mới
 
 - [JD-FLOW-001 — Tạo và hoàn thiện JD](../jd/business.md): HM hoàn thiện chuyên môn → HR bổ sung thông tin → HR Manager duyệt → HR đăng tuyển. Dùng luồng này thay phần tạo JD cũ có bước gửi HM xác nhận lại.
