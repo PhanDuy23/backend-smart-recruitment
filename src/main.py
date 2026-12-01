@@ -151,6 +151,8 @@ async def application_lifespan(application):
         try:
             yield
         finally:
+            from modules.notifications.realtime import manager
+
             if extraction_task:
                 extraction_task.cancel()
                 with suppress(asyncio.CancelledError):
@@ -163,6 +165,7 @@ async def application_lifespan(application):
                 task.cancel()
                 with suppress(asyncio.CancelledError):
                     await task
+            await manager.shutdown()
 
 
 app.router.lifespan_context = application_lifespan

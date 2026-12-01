@@ -7,6 +7,7 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+import modules.notifications.realtime  # noqa: F401 - register transaction hooks
 from modules.notifications.models import NotificationModel
 from modules.users.domain.enums import Role
 from modules.users.infrastructure.persistence.models.orm import UserModel
@@ -63,5 +64,32 @@ class NotificationPublisher(NotificationPublisherABC):
                 ]
             )
             .on_conflict_do_nothing(index_elements=['event_id', 'recipient_id'])
+            .returning(
+                NotificationModel.id,
+                NotificationModel.recipient_id,
+                NotificationModel.event_type,
+            )
         )
-        return result.rowcount
+        inserted = result.all()
+        pending = session.sync_session.info.setdefault(
+            'notification_realtime_events', {}
+        )
+        transaction = (
+            session.sync_session.get_nested_transaction()
+            or session.sync_session.get_transaction()
+        )
+        entries = pending.setdefault(transaction, [])
+        for notification_id, recipient_id, event_type in inserted:
+            entries.append(
+                (
+                    recipient_id,
+                    {
+                        'type': 'notification.created',
+                        'data': {
+                            'id': str(notification_id),
+                            'event_type': event_type,
+                        },
+                    },
+                )
+            )
+        return len(inserted)
