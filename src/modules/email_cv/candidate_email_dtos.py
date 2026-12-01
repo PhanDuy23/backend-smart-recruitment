@@ -4,13 +4,13 @@ from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
 
 class ScreeningDecision(BaseModel):
-    model_config = ConfigDict(extra='forbid', str_strip_whitespace=True)
+    model_config = ConfigDict(extra='ignore', str_strip_whitespace=True)
     result: Literal['PASSED', 'REJECTED']
     note: str = Field(default='', max_length=2000)
 
 
 class SendCvPassedEmail(BaseModel):
-    model_config = ConfigDict(extra='forbid', str_strip_whitespace=True)
+    model_config = ConfigDict(extra='ignore', str_strip_whitespace=True)
     idempotency_key: UUID
     recipient: EmailStr = Field(max_length=255)
     subject: str = Field(min_length=1, max_length=200)

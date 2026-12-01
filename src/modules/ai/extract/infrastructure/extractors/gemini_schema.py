@@ -90,6 +90,9 @@ class ProjectSchema(DatedSection):
     achievements: str | None = None
     project_url: URL | None = None
     github_url: URL | None = None
+    # ── cv_structured v2 — LLM phân loại ngữ cảnh ───────────────────────────
+    domains: list[Name] = Field(default_factory=list, max_length=10)
+    technical_focus: list[Name] = Field(default_factory=list, max_length=10)
 
 
 class EducationSchema(DatedSection):
@@ -118,6 +121,9 @@ class WorkSchema(DatedSection):
     description: str | None = None
     responsibilities: str | None = None
     achievements: str | None = None
+    # ── cv_structured v2 — LLM phân loại ngữ cảnh ───────────────────────────
+    domains: list[Name] = Field(default_factory=list, max_length=10)
+    technical_focus: list[Name] = Field(default_factory=list, max_length=10)
 
     @model_validator(mode='after')
     def validate_current_work(self) -> Self:

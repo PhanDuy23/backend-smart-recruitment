@@ -21,13 +21,12 @@ from .common import (
 
 
 class SkillsConfigResponseDTO(BaseModel):
-    """Skills trong response — thêm flat `skills` list để tương thích ngược."""
+    """Skills trong response — cấu trúc must/nice_to_have thay cho flat list cũ."""
 
     model_config = ConfigDict(from_attributes=True)
 
     must_have_skills: list[MustHaveSkillDTO] = Field(default_factory=list)
     nice_to_have_skills: list[NiceToHaveSkillDTO] = Field(default_factory=list)
-    skills: list[str] = Field(default_factory=list)
 
 
 class JdResponse(BaseModel):
@@ -47,7 +46,6 @@ class JdResponse(BaseModel):
     technical_focus: list[str] = Field(default_factory=list)
 
     description: str
-    required_experience: str
     benefits: str | None = None
 
     education: EducationRequirementDTO
@@ -73,7 +71,6 @@ class JdSummaryResponse(BaseModel):
     id: UUID
     role: str
     level: str
-    skills: list[str] = Field(default_factory=list)
     work_mode: str | None = None
     work_location: str | None = None
     employment_type: str | None = None

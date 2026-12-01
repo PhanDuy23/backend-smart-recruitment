@@ -17,6 +17,10 @@ class EducationDTO(EntityResponseDTO):
     gpa: Decimal | None
     description: str | None
 
+    # ── cv_structured v2 ──────────────────────────────────────────────────────
+    is_tech_major: bool = False
+    gpa_scale: float | None = None
+
     @classmethod
     def from_entity(cls, e: Education) -> EducationDTO:
         return cls(
@@ -28,6 +32,8 @@ class EducationDTO(EntityResponseDTO):
             end_date=to_api_datetime(e.end_date),
             gpa=e.gpa,
             description=e.description,
+            is_tech_major=e.is_tech_major,
+            gpa_scale=e.gpa_scale,
             created_at=to_api_datetime(e.created_at),
             updated_at=to_api_datetime(e.updated_at),
         )

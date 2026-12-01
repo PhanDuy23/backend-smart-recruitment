@@ -53,6 +53,8 @@ class Skill:
     skill_type: int | None = None
     name: str | None = None
     description: str | None = None
+    # ── cv_structured v2 (Python-computed) ───────────────────────────────────
+    canonical: str | None = None
     created_at: datetime | None = None
     updated_at: datetime | None = None
 
@@ -84,6 +86,13 @@ class Project:
     achievements: str | None = None
     project_url: str | None = None
     github_url: str | None = None
+    # ── cv_structured v2 (Python-computed) ───────────────────────────────────
+    duration_months: int | None = None
+    has_public_repo: bool = False
+    skills_canonical: list[str] = field(default_factory=list)
+    domains: list[str] = field(default_factory=list)
+    technical_focus: list[str] = field(default_factory=list)
+    depth_evaluation: dict | None = None
     created_at: datetime | None = None
     updated_at: datetime | None = None
     created_by: UUID | None = None
@@ -101,6 +110,9 @@ class Education:
     end_date: date | None = None
     gpa: Decimal | None = None
     description: str | None = None
+    # ── cv_structured v2 (Python-computed) ───────────────────────────────────
+    is_tech_major: bool = False
+    gpa_scale: float | None = None
     created_at: datetime | None = None
     updated_at: datetime | None = None
     created_by: UUID | None = None
@@ -121,6 +133,12 @@ class WorkExperience:
     description: str | None = None
     responsibilities: str | None = None
     achievements: str | None = None
+    # ── cv_structured v2 (Python-computed / LLM-enriched) ────────────────────
+    duration_months: int | None = None
+    skills_canonical: list[str] = field(default_factory=list)
+    domains: list[str] = field(default_factory=list)
+    technical_focus: list[str] = field(default_factory=list)
+    depth_evaluation: dict | None = None
     created_at: datetime | None = None
     updated_at: datetime | None = None
     created_by: UUID | None = None
@@ -138,6 +156,8 @@ class Certificate:
     credential_id: str | None = None
     credential_url: str | None = None
     description: str | None = None
+    # ── cv_structured v2 (Python-computed) ───────────────────────────────────
+    credibility_tier: str | None = None
     created_at: datetime | None = None
     updated_at: datetime | None = None
     created_by: UUID | None = None

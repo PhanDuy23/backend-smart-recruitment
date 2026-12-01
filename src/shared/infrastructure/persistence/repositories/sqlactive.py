@@ -1,4 +1,5 @@
 from abc import abstractmethod
+from collections.abc import Sequence
 from typing import Any
 from uuid import UUID
 
@@ -76,6 +77,19 @@ class SQLActiveRepository[TEntity: Entity, TModel: ActiveRecordBaseModel](
         """Tìm entity theo khóa chính. Trả về None nếu không tìm thấy."""
         model = await self.model_class.get(id_)
         return model.to_entity() if model else None
+
+    async def get_by_ids(self, ids: Sequence[UUID]) -> dict[UUID, TEntity]:
+        """Lấy nhiều entity theo danh sách khóa chính trong MỘT query (WHERE ... IN).
+
+        Trả về dict map id -> entity; id không tồn tại đơn giản là vắng mặt.
+        """
+        unique_ids = list(dict.fromkeys(ids))
+        if not unique_ids:
+            return {}
+        models = await self.model_class.filter(
+            self.model_class.id.in_(unique_ids)
+        ).all()
+        return {model.id: model.to_entity() for model in models}
 
     async def all(self, odata_options: ODataQueryOptions) -> list[TEntity]:
         """Lấy danh sách entity có hỗ trợ lọc, sắp xếp và phân trang qua OData."""

@@ -6,7 +6,7 @@ from modules.users.domain.enums import Role
 
 
 class UserListQuery(BaseModel):
-    model_config = ConfigDict(extra='forbid')
+    model_config = ConfigDict(extra='ignore')
 
     page: int = Field(default=1, ge=1)
     page_size: int = Field(default=20, ge=1, le=100)

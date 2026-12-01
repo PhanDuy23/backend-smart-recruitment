@@ -24,7 +24,7 @@ from .common import (
 class CreateJdRequest(BaseModel):
     """HM tạo mới JD. Không gồm thông tin liên lạc/phúc lợi — HR bổ sung sau."""
 
-    model_config = ConfigDict(extra='forbid', str_strip_whitespace=True)
+    model_config = ConfigDict(extra='ignore', str_strip_whitespace=True)
 
     role: str = Field(min_length=1, max_length=255)
     level: str = Field(default='', max_length=50)
@@ -45,7 +45,7 @@ class CreateJdRequest(BaseModel):
 class UpdateJdRequest(BaseModel):
     """HM cập nhật một phần JD — chỉ ghi trường được gửi. Không gồm thông tin HR."""
 
-    model_config = ConfigDict(extra='forbid', str_strip_whitespace=True)
+    model_config = ConfigDict(extra='ignore', str_strip_whitespace=True)
 
     role: str | None = Field(default=None, min_length=1, max_length=255)
     level: str | None = Field(default=None, max_length=50)
@@ -73,7 +73,7 @@ class AutoFillJdRequest(BaseModel):
     Hiện tại trả hard-coded data. Sau sẽ gọi LLM để phân tích description.
     """
 
-    model_config = ConfigDict(extra='forbid', str_strip_whitespace=True)
+    model_config = ConfigDict(extra='ignore', str_strip_whitespace=True)
 
     description: str = Field(min_length=10, max_length=20000)
 
@@ -86,7 +86,7 @@ class AutoFillJdRequest(BaseModel):
 class HrRecruitmentInfoRequest(BaseModel):
     """HR bổ sung phúc lợi và thông tin liên lạc vào JD đang PENDING_COMPLETION."""
 
-    model_config = ConfigDict(extra='forbid', str_strip_whitespace=True)
+    model_config = ConfigDict(extra='ignore', str_strip_whitespace=True)
 
     benefits: str | None = Field(default=None, max_length=20000)
     contact_email: str | None = Field(default=None, max_length=255)
@@ -130,7 +130,7 @@ class UpdateStatusRequest(BaseModel):
     - REQUESTED_CHANGES : Yêu cầu HM chỉnh sửa lại — bắt buộc có reason.
     """
 
-    model_config = ConfigDict(extra='forbid', str_strip_whitespace=True)
+    model_config = ConfigDict(extra='ignore', str_strip_whitespace=True)
 
     status: HrTransitionStatus
     reason: str | None = Field(default=None, max_length=2000)

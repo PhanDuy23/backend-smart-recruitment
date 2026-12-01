@@ -10,7 +10,7 @@ from shared.presentation.dtos import RequestDTO, ResponseDTO
 
 
 class UpdateCvNoteRequestDTO(RequestDTO):
-    model_config = ConfigDict(extra='forbid', str_strip_whitespace=False)
+    model_config = ConfigDict(extra='ignore', str_strip_whitespace=False)
 
     note: str | None = Field(
         ...,

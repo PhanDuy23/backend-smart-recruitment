@@ -17,6 +17,9 @@ class Certificate(Entity):
     credential_url: str | None = Field(default=None, max_length=500)
     description: str | None = None
 
+    # ── cv_structured v2 fields (Python-computed) ─────────────────────────────
+    credibility_tier: str | None = None  # 'industry_recognized'|'course_completion'|'other'
+
     created_by: UUID | None = None
     updated_by: UUID | None = None
 
@@ -32,6 +35,7 @@ class Certificate(Entity):
             self._credential_id = None
             self._credential_url = None
             self._description = None
+            self._credibility_tier = None
             self._created_by = None
             self._updated_by = None
 
@@ -67,6 +71,10 @@ class Certificate(Entity):
             self._description = description
             return self
 
+        def with_credibility_tier(self, credibility_tier: str | None) -> Self:
+            self._credibility_tier = credibility_tier
+            return self
+
         def with_created_by(self, created_by: UUID | None) -> Self:
             self._created_by = created_by
             return self
@@ -87,6 +95,7 @@ class Certificate(Entity):
                     'credential_id': self._credential_id,
                     'credential_url': self._credential_url,
                     'description': self._description,
+                    'credibility_tier': self._credibility_tier,
                     'created_by': self._created_by,
                     'updated_by': self._updated_by,
                 }

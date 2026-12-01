@@ -6,7 +6,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
 class AvailabilitySlotInput(BaseModel):
-    model_config = ConfigDict(extra='forbid')
+    model_config = ConfigDict(extra='ignore')
 
     slot_date: date
     start_time: time
@@ -20,7 +20,7 @@ class AvailabilitySlotInput(BaseModel):
 
 
 class CreateAvailabilityScheduleRequest(BaseModel):
-    model_config = ConfigDict(extra='forbid', str_strip_whitespace=True)
+    model_config = ConfigDict(extra='ignore', str_strip_whitespace=True)
 
     name: str = Field(min_length=1, max_length=255)
     description: str | None = Field(default=None, max_length=5000)
@@ -30,7 +30,7 @@ class CreateAvailabilityScheduleRequest(BaseModel):
 
 
 class AvailabilitySlotUpsert(BaseModel):
-    model_config = ConfigDict(extra='forbid')
+    model_config = ConfigDict(extra='ignore')
 
     id: UUID | None = None
     slot_date: date
@@ -45,7 +45,7 @@ class AvailabilitySlotUpsert(BaseModel):
 
 
 class UpdateAvailabilityScheduleRequest(BaseModel):
-    model_config = ConfigDict(extra='forbid', str_strip_whitespace=True)
+    model_config = ConfigDict(extra='ignore', str_strip_whitespace=True)
 
     name: str | None = Field(default=None, min_length=1, max_length=255)
     description: str | None = Field(default=None, max_length=5000)

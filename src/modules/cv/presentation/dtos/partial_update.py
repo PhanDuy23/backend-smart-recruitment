@@ -16,7 +16,7 @@ from shared.presentation.dtos import RequestDTO
 class PartialUpdateCandidateNestedDTO(RequestDTO):
     """Nested candidate patch inside PATCH /cvs/{id} (no standalone empty-body rule)."""
 
-    model_config = ConfigDict(extra='forbid', str_strip_whitespace=True)
+    model_config = ConfigDict(extra='ignore', str_strip_whitespace=True)
 
     full_name: str | None = Field(default=None, min_length=1, max_length=255)
     email: EmailStr | None = None
@@ -54,7 +54,7 @@ class PartialUpdateCandidateRequestDTO(PartialUpdateCandidateNestedDTO):
 
 
 class WorkExperiencePatchDTO(RequestDTO):
-    model_config = ConfigDict(extra='forbid', str_strip_whitespace=True)
+    model_config = ConfigDict(extra='ignore', str_strip_whitespace=True)
 
     id: str | None = None
     company_name: str | None = None
@@ -70,7 +70,7 @@ class WorkExperiencePatchDTO(RequestDTO):
 
 
 class EducationPatchDTO(RequestDTO):
-    model_config = ConfigDict(extra='forbid', str_strip_whitespace=True)
+    model_config = ConfigDict(extra='ignore', str_strip_whitespace=True)
 
     id: str | None = None
     institution: str | None = None
@@ -83,7 +83,7 @@ class EducationPatchDTO(RequestDTO):
 
 
 class ProjectPatchDTO(RequestDTO):
-    model_config = ConfigDict(extra='forbid', str_strip_whitespace=True)
+    model_config = ConfigDict(extra='ignore', str_strip_whitespace=True)
 
     id: str | None = None
     name: str | None = None
@@ -99,7 +99,7 @@ class ProjectPatchDTO(RequestDTO):
 
 
 class CertificatePatchDTO(RequestDTO):
-    model_config = ConfigDict(extra='forbid', str_strip_whitespace=True)
+    model_config = ConfigDict(extra='ignore', str_strip_whitespace=True)
 
     id: str | None = None
     name: str | None = None
@@ -112,7 +112,7 @@ class CertificatePatchDTO(RequestDTO):
 
 
 class SkillPatchDTO(RequestDTO):
-    model_config = ConfigDict(extra='forbid', str_strip_whitespace=True)
+    model_config = ConfigDict(extra='ignore', str_strip_whitespace=True)
 
     cv_skill_id: str | None = None
     skill_id: str | None = None
@@ -130,7 +130,7 @@ class SkillPatchDTO(RequestDTO):
 
 
 class LanguagePatchDTO(RequestDTO):
-    model_config = ConfigDict(extra='forbid', str_strip_whitespace=True)
+    model_config = ConfigDict(extra='ignore', str_strip_whitespace=True)
 
     cv_language_id: str | None = None
     language_id: str | None = None
@@ -141,7 +141,7 @@ class LanguagePatchDTO(RequestDTO):
 
 
 class PartialUpdateCvRequestDTO(RequestDTO):
-    model_config = ConfigDict(extra='forbid', str_strip_whitespace=True)
+    model_config = ConfigDict(extra='ignore', str_strip_whitespace=True)
 
     title: str | None = Field(default=None, min_length=1, max_length=255)
     summary: str | None = Field(default=None, max_length=50_000)

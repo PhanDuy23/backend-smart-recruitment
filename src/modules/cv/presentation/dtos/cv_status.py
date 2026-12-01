@@ -11,7 +11,7 @@ from shared.presentation.dtos import RequestDTO, ResponseDTO
 
 
 class UpdateCvStatusRequestDTO(RequestDTO):
-    model_config = ConfigDict(extra='forbid', str_strip_whitespace=True)
+    model_config = ConfigDict(extra='ignore', str_strip_whitespace=True)
 
     status: CvStatus = Field(
         ...,

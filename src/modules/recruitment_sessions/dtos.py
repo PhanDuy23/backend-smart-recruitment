@@ -58,7 +58,7 @@ class JdResponse(BaseModel):
 
 
 class CreateSessionRequest(BaseModel):
-    model_config = ConfigDict(extra='forbid', str_strip_whitespace=True)
+    model_config = ConfigDict(extra='ignore', str_strip_whitespace=True)
     jd_id: UUID
     hiring_manager_id: UUID | None = None
     assigned_hr_id: UUID | None = None
@@ -114,7 +114,7 @@ class CreateSessionRequest(BaseModel):
 
 
 class UpdateSessionRequest(BaseModel):
-    model_config = ConfigDict(extra='forbid', str_strip_whitespace=True)
+    model_config = ConfigDict(extra='ignore', str_strip_whitespace=True)
     assigned_hr_id: UUID | None = None
     department_id: UUID | None = None
     intake_code: str | None = Field(default=None, max_length=40)
@@ -233,6 +233,6 @@ class SessionCvItemResponse(BaseModel):
 
 
 class SessionCvDecisionRequest(BaseModel):
-    model_config = ConfigDict(extra='forbid', str_strip_whitespace=True)
+    model_config = ConfigDict(extra='ignore', str_strip_whitespace=True)
     action: Literal['approve', 'reject']
     reason: str = Field(default='', max_length=2000)

@@ -357,12 +357,10 @@ class HiringManagerJdService(BaseJdService):
                     NiceToHaveSkillDTO(name='Redis', canonical='redis'),
                     NiceToHaveSkillDTO(name='Docker', canonical='docker'),
                 ],
-                skills=['Python', 'FastAPI', 'PostgreSQL', 'Redis', 'Docker'],
             ),
             domains=['Fintech', 'SaaS'],
             technical_focus=['api_design', 'database_optimization'],
             description=dto.description,
-            required_experience='Tối thiểu 2 năm kinh nghiệm backend.',
             benefits=None,
             education=EducationRequirementDTO(
                 required_degree='bachelor',

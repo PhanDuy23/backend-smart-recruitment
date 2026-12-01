@@ -14,6 +14,10 @@ from modules.ai.extract.domain.exceptions import ExtractionError
 from modules.cv.application.extracted_profile_mapper import map_extracted_profile
 from modules.cv.application.extraction_detail_writer import ExtractionDetailWriter
 from modules.cv.application.manual_cv_intake import record_manual_cv_import
+from modules.cv.application.services.cv_enrichment import (
+    CvEnrichmentService,
+    build_structured_json,
+)
 from modules.cv.application.use_cases.upload_cv_file import (
     UploadCvFileCommand,
     UploadCvFileHandler,
@@ -113,6 +117,94 @@ class UploadAndExtractCvHandler:
             return Ok(result)
         return await self._process_after_upload(command, result)
 
+    async def _evaluate_depth(self, cv_id, enriched_profile) -> None:
+        """Đánh giá chiều sâu work/project bằng LLM rubric rồi UPDATE rows."""
+        import asyncio
+        from uuid import UUID as _UUID
+
+        from sqlalchemy import select as sa_select
+
+        from modules.ai.extract.application.services.depth_evaluation import (
+            DepthEntry,
+            DepthEvaluationService,
+        )
+        from modules.cv.infrastructure.persistence.models.tables.project import (
+            ProjectModel,
+        )
+        from modules.cv.infrastructure.persistence.models.tables.work_experience import (
+            WorkExperienceModel,
+        )
+
+        assert isinstance(cv_id, _UUID)
+
+        def _text(*parts) -> str:
+            return '\n'.join(part for part in parts if part) or '(no text)'
+
+        entries: list[DepthEntry] = []
+        async with self._db_conn.async_sessionmaker() as db:
+            works = (
+                (
+                    await db.execute(
+                        sa_select(WorkExperienceModel)
+                        .where(WorkExperienceModel.cv_id == cv_id)
+                        .order_by(WorkExperienceModel.created_at, WorkExperienceModel.id)
+                    )
+                )
+                .scalars()
+                .all()
+            )
+            for row in works:
+                entries.append(
+                    DepthEntry(
+                        kind='work',
+                        position_or_role=row.position,
+                        company_or_name=row.company_name,
+                        text=_text(
+                            row.description, row.responsibilities, row.achievements
+                        ),
+                    )
+                )
+            projects = (
+                (
+                    await db.execute(
+                        sa_select(ProjectModel)
+                        .where(ProjectModel.cv_id == cv_id)
+                        .order_by(ProjectModel.created_at, ProjectModel.id)
+                    )
+                )
+                .scalars()
+                .all()
+            )
+            for row in projects:
+                entries.append(
+                    DepthEntry(
+                        kind='project',
+                        position_or_role=row.role,
+                        company_or_name=row.name,
+                        text=_text(
+                            row.description, row.responsibilities, row.achievements
+                        ),
+                    )
+                )
+        if not entries:
+            return
+
+        service = DepthEvaluationService()
+        results = await asyncio.to_thread(service.evaluate, entries)
+
+        targets = [*works, *projects]
+        if len(results) != len(targets):
+            logger.warning(
+                'Depth evaluation count mismatch; skipping row update.',
+                expected=len(targets),
+                got=len(results),
+            )
+            return
+        async with self._db_conn.async_sessionmaker() as db, db.begin():
+            for row, result in zip(targets, results):
+                row.depth_evaluation = result.model_dump()
+            db.add_all(targets)
+
     async def _process_after_upload(
         self, command: UploadCvFileCommand, result: UploadCvFileResult
     ) -> Result[UploadCvFileResult, Exception]:
@@ -202,9 +294,12 @@ class UploadAndExtractCvHandler:
             profile = _unwrap(extracted, CvExtractionError)
             if authorize is not None:
                 await authorize()
+            step = 'enrich_profile'
+            enricher = CvEnrichmentService()
+            enriched_profile, proven, stats, flags = enricher.enrich(profile)
             step = 'map_extracted_profile'
             dto = map_extracted_profile(
-                profile, candidate=result.candidate, cv=result.cv
+                enriched_profile, candidate=result.candidate, cv=result.cv
             )
             step = 'save_cv_detail'
             saved = await self._detail.handle(
@@ -216,6 +311,44 @@ class UploadAndExtractCvHandler:
                 )
             )
             detail = _unwrap(saved, CvPersistenceError)
+            step = 'save_cv_structured_json'
+            try:
+                structured = build_structured_json(
+                    enriched_profile, proven, stats, flags
+                )
+                from sqlalchemy import update as sa_update
+
+                from modules.cv.infrastructure.persistence.models.tables.cv import (
+                    CvModel,
+                )
+
+                async with self._db_conn.async_sessionmaker() as session, session.begin():
+                    await session.execute(
+                        sa_update(CvModel)
+                        .where(CvModel.id == detail.cv.id)
+                        .values(
+                            cv_structured_json=structured,
+                            experience_stats=structured['experience_stats'],
+                            proven_skills=structured['proven_skills'],
+                            red_flags=structured['red_flags'],
+                        )
+                    )
+            except Exception:
+                logger.warning(
+                    'cv_structured_json snapshot could not be saved; '
+                    'CV detail is still complete.',
+                    cv_id=str(detail.cv.id),
+                )
+            step = 'depth_evaluation'
+            try:
+                await self._evaluate_depth(detail.cv.id, enriched_profile)
+            except Exception as error:
+                # Không fail job — depth_evaluation có thể backfill sau.
+                logger.warning(
+                    'Depth evaluation failed; entries keep NULL depth.',
+                    cv_id=str(detail.cv.id),
+                    error_type=type(error).__name__,
+                )
             temporary_cv_id = result.cv.id
             temporary_candidate_id = result.candidate.id
             if detail.cv.id != temporary_cv_id:

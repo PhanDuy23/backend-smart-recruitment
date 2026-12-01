@@ -55,7 +55,7 @@ class LoginResponseDTO(RequestDTO):
 
 
 class ChangePasswordRequestDTO(RequestDTO):
-    model_config = ConfigDict(extra='forbid')
+    model_config = ConfigDict(extra='ignore')
 
     current_password: SecretStr = Field(min_length=1, max_length=72)
     new_password: SecretStr = Field(min_length=8, max_length=72)

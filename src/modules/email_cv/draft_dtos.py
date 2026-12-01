@@ -9,7 +9,7 @@ EmailStatus = Literal[
 
 
 class DraftContent(BaseModel):
-    model_config = ConfigDict(extra='forbid', str_strip_whitespace=True)
+    model_config = ConfigDict(extra='ignore', str_strip_whitespace=True)
     recipient: EmailStr | None = Field(default=None, max_length=255)
     subject: str = Field(default='', max_length=200)
     body: str = Field(default='', max_length=20000)
@@ -32,5 +32,5 @@ class UpdateEmailDraft(DraftContent):
 
 
 class EmailRevision(BaseModel):
-    model_config = ConfigDict(extra='forbid')
+    model_config = ConfigDict(extra='ignore')
     expected_revision: int = Field(ge=1)

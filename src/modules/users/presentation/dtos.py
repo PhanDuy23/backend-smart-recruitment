@@ -14,7 +14,7 @@ from shared.presentation.dtos import EntityResponseDTO, RequestDTO
 
 
 class CreateUserRequestDTO(RequestDTO):
-    model_config = ConfigDict(populate_by_name=True, extra='forbid')
+    model_config = ConfigDict(populate_by_name=True, extra='ignore')
 
     username: str = Field(
         min_length=3,
@@ -48,7 +48,7 @@ class UpdateUserRequestDTO(CreateUserRequestDTO):
 
 
 class PartialUpdateUserRequestDTO(RequestDTO):
-    model_config = ConfigDict(extra='forbid')
+    model_config = ConfigDict(extra='ignore')
 
     username: str | None = Field(
         None, min_length=3, max_length=15, pattern=r'^[A-Za-z0-9_.-]+$'
@@ -86,7 +86,7 @@ class PartialUpdateUserRequestDTO(RequestDTO):
 
 
 class UserStatusRequestDTO(RequestDTO):
-    model_config = ConfigDict(extra='forbid')
+    model_config = ConfigDict(extra='ignore')
     is_active: StrictBool
 
 

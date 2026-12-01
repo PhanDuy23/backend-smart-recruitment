@@ -111,12 +111,10 @@ def to_response(jd: JobDescriptionModel) -> JdResponse:
         skills_config=SkillsConfigResponseDTO(
             must_have_skills=must_have,
             nice_to_have_skills=nice_to_have,
-            skills=jd.skills or [],
         ),
         domains=jd.domains or [],
         technical_focus=jd.technical_focus or [],
         description=jd.description,
-        required_experience=jd.required_experience or '',
         benefits=jd.benefits,
         education=EducationRequirementDTO(**(jd.education or {})),
         languages=[LanguageRequirementDTO(**lang) for lang in (jd.languages or [])],
