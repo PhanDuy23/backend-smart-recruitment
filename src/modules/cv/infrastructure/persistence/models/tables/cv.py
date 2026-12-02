@@ -12,13 +12,8 @@ from modules.cv.infrastructure.persistence.models.orm import BaseModel
 
 
 def _cv_status_db_values(enum_cls: type[CvStatus]) -> list[str]:
-    # The original database enum labels are uppercase; recruitment outcomes
-    # added later use the lowercase labels introduced by their migration.
-    legacy_labels = {'DRAFT', 'ACTIVE', 'ARCHIVED'}
-    return [
-        member.name if member.name in legacy_labels else member.value
-        for member in enum_cls
-    ]
+    # All CvStatus values are uppercase and match their DB enum labels directly.
+    return [member.value for member in enum_cls]
 
 
 class CvModel(BaseModel):

@@ -16,9 +16,9 @@ class UpdateCvStatusRequestDTO(RequestDTO):
     status: CvStatus = Field(
         ...,
         description=(
-            'Trạng thái CV: draft, active, archived; '
-            'cv_passed, cv_failed (vòng CV); '
-            'interview_passed, interview_failed (vòng phỏng vấn).'
+            'Trạng thái CV: DRAFT, ACTIVE, ARCHIVED; '
+            'CV_PASSED, CV_FAILED (vòng CV); '
+            'INTERVIEW_PASSED, INTERVIEW_FAILED (vòng phỏng vấn).'
         ),
     )
 

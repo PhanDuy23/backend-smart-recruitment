@@ -32,13 +32,14 @@ class Gender(StrEnum):
 
 
 class CvStatus(StrEnum):
-    DRAFT = 'draft'
-    ACTIVE = 'active'
-    ARCHIVED = 'archived'
-    CV_PASSED = 'cv_passed'
-    CV_FAILED = 'cv_failed'
-    INTERVIEW_PASSED = 'interview_passed'
-    INTERVIEW_FAILED = 'interview_failed'
+    DRAFT = 'DRAFT'
+    ACTIVE = 'ACTIVE'
+    ARCHIVED = 'ARCHIVED'
+    CV_PASSED = 'CV_PASSED'
+    CV_FAILED = 'CV_FAILED'
+    INTERVIEW_PASSED = 'INTERVIEW_PASSED'
+    INTERVIEW_FAILED = 'INTERVIEW_FAILED'
+    HIRED = 'HIRED'
 
 
 class CvProcessingStatus(StrEnum):

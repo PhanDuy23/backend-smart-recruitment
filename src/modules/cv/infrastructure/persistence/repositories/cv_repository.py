@@ -48,10 +48,10 @@ class SQLCvRepository(SQLActiveRepository[Cv, CvModel], CvRepositoryABC):
                     }[action],
                 )
             if previous_status != model.status and model.status in (
-                'cv_passed',
-                'cv_failed',
-                'interview_passed',
-                'interview_failed',
+                'CV_PASSED',
+                'CV_FAILED',
+                'INTERVIEW_PASSED',
+                'INTERVIEW_FAILED',
             ):
                 await notify_cv_change(
                     session,
