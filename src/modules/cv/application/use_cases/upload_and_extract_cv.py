@@ -1,12 +1,15 @@
 """Upload a CV and persist extracted information before returning to the client."""
 
 import tempfile
+import uuid
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
 from simple_result import Err, Ok, Result
 from sqlactive import DBConnection
 
+from core.config import settings
 from core.logger import get_app_logger
 from modules.ai.embed.embeding_main import build_embed_input, embedding_cv
 from modules.ai.extract.application.extract_cv import ExtractCVHandler
@@ -112,10 +115,60 @@ class UploadAndExtractCvHandler:
                 cv_id=str(result.cv.id),
             )
             return Err(CvPersistenceError(str(error)))
+        if (
+            background_tasks is not None
+            and command.created_by is not None
+            and settings.extraction.worker_enabled
+        ):
+            await self._enqueue_background_extraction(result, command.created_by)
+            return Ok(result)
         if background_tasks is not None:
             background_tasks.add_task(self._process_after_upload, command, result)
             return Ok(result)
         return await self._process_after_upload(command, result)
+
+    async def _enqueue_background_extraction(
+        self, result: UploadCvFileResult, requested_by: uuid.UUID
+    ) -> None:
+        """Hand the fresh manual upload to the durable worker queue.
+
+        The file is already PENDING; recording ``job.requested_by`` makes it
+        claimable by ``CvExtractionWorker``. If the process dies before the
+        worker claims it, the file keeps ``job`` and the worker's stale-file
+        cleanup can fail it visibly instead of leaving it PENDING forever.
+        """
+        from sqlalchemy import select as sa_select
+        from sqlalchemy import update as sa_update
+
+        from modules.cv.infrastructure.persistence.models.tables.cv_file import (
+            CvFileModel,
+        )
+
+        async with self._db_conn.async_sessionmaker() as session, session.begin():
+            row = (
+                await session.execute(
+                    sa_select(CvFileModel.extraction_report).where(
+                        CvFileModel.id == result.cv_file.id
+                    )
+                )
+            ).scalar_one_or_none()
+            report = dict(row or {})
+            if report.get('job'):
+                return
+            report.update(
+                stage='queued',
+                error=None,
+                job={
+                    'requested_by': str(requested_by),
+                    'queued_at': datetime.now(UTC).isoformat(),
+                },
+            )
+            await session.execute(
+                sa_update(CvFileModel)
+                .where(CvFileModel.id == result.cv_file.id)
+                .values(extraction_report=report)
+            )
+        result.cv_file.extraction_report = report
 
     async def _evaluate_depth(self, cv_id, enriched_profile) -> None:
         """Đánh giá chiều sâu work/project bằng LLM rubric rồi UPDATE rows."""
@@ -256,6 +309,16 @@ class UploadAndExtractCvHandler:
         step = 'set_processing_status'
         report = dict(result.cv_file.extraction_report or {})
         try:
+            if updated_by is not None and not (report.get('job') or {}).get(
+                'requested_by'
+            ):
+                # In-process background fallback: record the owner so the
+                # durable worker can fail this run visibly (not silently
+                # repeat Gemini) if the process dies mid-extraction.
+                report['job'] = {
+                    'requested_by': str(updated_by),
+                    'queued_at': datetime.now(UTC).isoformat(),
+                }
             report.update(stage='parsing', error=None)
             result.cv_file.extraction_report = report
             await self._set_status(result, CvProcessingStatus.PROCESSING)

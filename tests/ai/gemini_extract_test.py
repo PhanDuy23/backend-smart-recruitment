@@ -31,7 +31,7 @@ def test_experience_is_integer_months_and_decimal_schema_is_numeric():
     assert profile.skills[0].months_of_experience == 18
     assert profile.total_months_of_experience == 24
     schema = response_schema()
-    duration = schema['$defs']['CVSkillSchema']['properties']['months_of_experience']
+    duration = schema['$defs']['SkillSchema']['properties']['months_of_experience']
     assert {v['type'] for v in duration['anyOf']} == {'integer', 'null'}
     gpa = schema['$defs']['EducationSchema']['properties']['gpa']
     assert {v['type'] for v in gpa['anyOf']} == {'number', 'null'}
@@ -48,10 +48,12 @@ def test_experience_rejects_text_fractional_and_negative_months(value):
 def cv_json():
     return {
         'candidate': {'full_name': 'Nguyễn Văn A', 'phone_number': '0901234567'},
-        'skills': [{'skill': {'name': 'Python', 'skill_type': 1}}],
-        'languages': [{'language': {'name': 'English'}, 'proficiency': 'advanced'}],
+        'skills': [{'name': 'Python', 'months_of_experience': None}],
+        'languages': [{'name': 'English', 'proficiency': 'advanced'}],
         'projects': [{'name': 'API', 'start_date': '2024-01-12'}],
-        'educations': [{'institution': 'University', 'gpa': '3.5'}],
+        'educations': [
+            {'institution': 'University', 'gpa': '3.5', 'gpa_scale': None}
+        ],
         'work_experiences': [{'company_name': 'Company', 'is_current': True}],
         'certificates': [{'name': 'Certificate', 'credential_id': 'CERT-123'}],
     }
@@ -199,13 +201,13 @@ def test_unknown_fields_remain_null():
     data['candidate'] = {}
     profile = GeminiCVSchema.model_validate(data).to_profile()
     assert profile.candidate.full_name is None
-    assert profile.expected_salary is None
+    assert profile.educations[0].gpa_scale is None
 
 
 def test_duplicate_skill_and_language_mentions_do_not_create_duplicate_links():
     data = cv_json()
-    data['skills'].append({'skill': {'name': 'python', 'skill_type': 1}})
-    data['languages'].append({'language': {'name': 'English'}})
+    data['skills'].append({'name': 'python'})
+    data['languages'].append({'name': 'English'})
     profile = GeminiCVSchema.model_validate(data).to_profile()
     assert len(profile.skills) == 1
     assert len(profile.languages) == 1

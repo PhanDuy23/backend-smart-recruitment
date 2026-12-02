@@ -3,7 +3,7 @@
 import asyncio
 import tempfile
 from contextlib import asynccontextmanager
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from urllib.parse import urlparse
 from uuid import UUID, uuid4
@@ -22,9 +22,10 @@ from modules.cv.domain.enums import CvProcessingStatus as Status
 from modules.cv.infrastructure.persistence.models.tables.candidate import CandidateModel
 from modules.cv.infrastructure.persistence.models.tables.cv import CvModel
 from modules.cv.infrastructure.persistence.models.tables.cv_file import CvFileModel
+from modules.email_cv.models import GmailCvImport
 from modules.email_cv.storage import S3CvStorage
-from modules.users.infrastructure.persistence.models.orm import UserModel
 from modules.notifications.events import notify_extraction
+from modules.users.infrastructure.persistence.models.orm import UserModel
 
 logger = get_app_logger('cv.extraction_worker')
 
@@ -91,32 +92,99 @@ class CvExtractionWorker:
                 cv.processing_status = Status.FAILED
             await notify_extraction(db, file, previous_status)
 
+    async def _cleanup_stale_files(self) -> None:
+        """Fail runs that no consumer can finish.
+
+        A previous consumer holding this lock cannot still be processing;
+        interrupted jobs fail visibly — never silently repeat Gemini calls.
+        Timestamps columns are naive (server time); compare in naive UTC.
+        """
+        stale_before = (
+            datetime.now(UTC).replace(tzinfo=None)
+            - timedelta(minutes=settings.extraction.stale_processing_minutes)
+        )
+        async with self.conn.async_sessionmaker() as db:
+            interrupted = (
+                (
+                    await db.execute(
+                        select(CvFileModel.id).where(
+                            CvFileModel.processing_status == Status.PROCESSING,
+                            CvFileModel.extraction_report['job']['requested_by']
+                            .as_string()
+                            .is_not(None),
+                            # Only worker-claimed runs carry claim_id; runs
+                            # started by the in-process background fallback
+                            # must not be failed while still alive.
+                            CvFileModel.extraction_report['claim_id']
+                            .as_string()
+                            .is_not(None),
+                        )
+                    )
+                )
+                .scalars()
+                .all()
+            )
+            orphaned_background = (
+                (
+                    await db.execute(
+                        select(CvFileModel.id).where(
+                            CvFileModel.processing_status == Status.PROCESSING,
+                            CvFileModel.extraction_report['job']['requested_by']
+                            .as_string()
+                            .is_not(None),
+                            CvFileModel.extraction_report['claim_id']
+                            .as_string()
+                            .is_(None),
+                            CvFileModel.updated_at < stale_before,
+                        )
+                    )
+                )
+                .scalars()
+                .all()
+            )
+            stale_manual_uploads = (
+                (
+                    await db.execute(
+                        select(CvFileModel.id)
+                        .join(
+                            GmailCvImport,
+                            GmailCvImport.cv_file_id == CvFileModel.id,
+                        )
+                        .where(
+                            CvFileModel.processing_status == Status.PENDING,
+                            GmailCvImport.mailbox == 'manual',
+                            CvFileModel.extraction_report['job']['requested_by']
+                            .as_string()
+                            .is_(None),
+                            CvFileModel.created_at < stale_before,
+                        )
+                    )
+                )
+                .scalars()
+                .all()
+            )
+        for identity in interrupted:
+            await self.fail(
+                identity,
+                'Extraction was interrupted. Review the status and request a retry.',
+            )
+        for identity in orphaned_background:
+            await self.fail(
+                identity,
+                'Background extraction stopped responding. '
+                'Review the status and request a retry.',
+            )
+        for identity in stale_manual_uploads:
+            await self.fail(
+                identity,
+                'Uploaded CV was never processed. Please upload it again.',
+            )
+
     async def tick(self):
         async with self.exclusive() as acquired:
             if not acquired:
                 return
-            # A previous consumer holding this lock cannot still be processing.
-            # Interrupted jobs fail visibly; never silently repeat Gemini calls.
-            async with self.conn.async_sessionmaker() as db:
-                interrupted = (
-                    (
-                        await db.execute(
-                            select(CvFileModel.id).where(
-                                CvFileModel.processing_status == Status.PROCESSING,
-                                CvFileModel.extraction_report['job']['requested_by']
-                                .as_string()
-                                .is_not(None),
-                            )
-                        )
-                    )
-                    .scalars()
-                    .all()
-                )
-            for identity in interrupted:
-                await self.fail(
-                    identity,
-                    'Extraction was interrupted. Review the status and request a retry.',
-                )
+            await self._cleanup_stale_files()
             async with self.conn.async_sessionmaker() as db, db.begin():
                 file = (
                     await db.execute(

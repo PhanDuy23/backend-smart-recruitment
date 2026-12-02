@@ -7,11 +7,13 @@ class SkillType(IntEnum):
 
 
 class EmploymentType(StrEnum):
-    FULL_TIME = 'full_time'
-    PART_TIME = 'part_time'
-    CONTRACT = 'contract'
-    INTERNSHIP = 'internship'
-    FREELANCE = 'freelance'
+    # Giá trị khớp nhãn DB (SQLAlchemy Enum lưu member NAME) và Literal
+    # 'FULL_TIME'... của module job_description.
+    FULL_TIME = 'FULL_TIME'
+    PART_TIME = 'PART_TIME'
+    CONTRACT = 'CONTRACT'
+    INTERNSHIP = 'INTERNSHIP'
+    FREELANCE = 'FREELANCE'
 
 
 class Proficiency(StrEnum):

@@ -60,9 +60,9 @@ def _merge_skill_items(
             SkillDetailDTO(
                 cv_skill_id=data.get('cv_skill_id') or str(uuid.uuid4()),
                 skill_id=data.get('skill_id') or str(uuid.uuid4()),
-                skill_type=data['skill_type'],
+                skill_type=data.get('skill_type') or 'TECHNICAL',
                 name=data['name'],
-                description=data.get('description'),
+                description=None,
                 months_of_experience=data.get('months_of_experience'),
             )
         )
@@ -101,9 +101,6 @@ def merge_cv_detail(
         'note',
         'interview_schedule',
         'total_months_of_experience',
-        'expected_salary',
-        'currency',
-        'available_from',
     )
     for key in scalar_keys:
         if key in dto.model_fields_set:

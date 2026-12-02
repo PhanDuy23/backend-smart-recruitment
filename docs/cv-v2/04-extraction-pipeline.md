@@ -29,7 +29,7 @@ class ProjectSchema(DatedSection):
     technical_focus: list[str] = []
 ```
 
-> **Không thêm** `depth_evaluation`, `skills_canonical`, `duration_months` vào `GeminiCVSchema`. Những field đó do bước riêng tính toán.
+> **Không thêm** `depth_evaluation`, `skills_canonical`, `duration_months` vào `GeminiCVSchema`. Những field đó do bước riêng tính toán. Riêng `skills_used` (tên kỹ năng raw có bằng chứng trong mỗi mục) **đã được thêm** — LLM nhận diện, Python chuẩn hóa về canonical.
 
 ---
 
@@ -174,12 +174,17 @@ Không thay đổi logic chính. Chỉ cần đảm bảo `response_schema()` đ
 
 ---
 
-## 6. Lưu ý về `skills_canonical` trong work/project
+## 6. Lưu ý về `skills_canonical` trong work/project (đã cập nhật 2026-12-02)
 
-`skills_canonical` **không** do LLM trích xuất thẳng. Luồng:
+Luồng hiện tại — LLM nhận diện, Python chuẩn hóa:
 
-1. LLM trích xuất `responsibilities` và `achievements` (plain text).
-2. `CvEnrichmentService._resolve_canonical_skills()` tạo ra `canonical` cho các skills trong `listed_skills`.
-3. Backend match canonical skills vào text của work/project bằng simple substring/token matching.
-
-Việc này thực hiện trong `_classify_proven_skills()` — xem `03-enrichment-service.md`.
+1. LLM trích xuất `skills_used` (mục mới trong `WorkSchema`/`ProjectSchema`):
+   danh sách **tên kỹ năng raw, nguyên văn trong CV** có bằng chứng sử dụng
+   trong mục đó (nhận diện theo ngữ cảnh responsibilities/achievements).
+2. `CvEnrichmentService._canonical_from_llm()` ánh xạ mỗi tên raw về
+   `canonical` qua `skill_synonyms.json` — LLM không tự sinh canonical
+   vì không biết từ điển synonym của hệ thống.
+3. `_match_skills_in_text()` (substring) chỉ còn là **fallback** hợp nhất
+   sau LLM, phòng trường hợp LLM bỏ sót.
+4. Kết quả hợp nhất ghi vào `skills_canonical` của work/project, rồi
+   `_classify_proven_skills()` tổng hợp `proven_skills`.

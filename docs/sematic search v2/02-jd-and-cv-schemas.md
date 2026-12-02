@@ -297,7 +297,8 @@ LLM nhận văn bản CV thô và phải trả về JSON khớp đúng schema n�
       "achievements": "Giảm 40% thời gian xử lý CV...",
       "project_url": null,
       "github_url": "https://github.com/nguyenvana/smart-recruit",
-      "description": null
+      "description": null,
+      "skills_used": ["C#", "FastAPI", "PostgreSQL"]
     }
   ],
   "educations": [
@@ -315,14 +316,15 @@ LLM nhận văn bản CV thô và phải trả về JSON khớp đúng schema n�
     {
       "company_name": "FPT Software",
       "position": "Backend Developer",
-      "employment_type": "full_time",
+      "employment_type": "FULL_TIME",
       "location": "Hà Nội",
       "start_date": "2020-07-01",
       "end_date": null,
       "is_current": true,
       "description": "Phát triển backend cho hệ thống Fintech...",
       "responsibilities": "Thiết kế RESTful API, tối ưu query PostgreSQL...",
-      "achievements": "Cải thiện hiệu năng API 60%..."
+      "achievements": "Cải thiện hiệu năng API 60%...",
+      "skills_used": [".NET Core", "PostgreSQL", "Redis"]
     }
   ],
   "certificates": [
@@ -353,6 +355,12 @@ LLM nhận văn bản CV thô và phải trả về JSON khớp đúng schema n�
 - `work_experiences[].is_current = true` không được đi kèm `end_date`.
 - `certificates[].expiration_date` không được trước `issue_date`.
 - Trùng tên skill hoặc ngôn ngữ (case-insensitive) → chỉ giữ bản ghi đầu tiên.
+
+**`skills_used` (work/project):** tên kỹ năng raw (nguyên văn trong CV) có bằng chứng
+sử dụng trong mục đó — LLM nhận diện theo ngữ cảnh. Backend Python chuẩn hóa các tên
+này về `canonical` qua synonym dictionary (`skill_synonyms.json`) rồi mới ghi vào
+`skills_canonical`; substring matching chỉ còn vai trò fallback khi LLM bỏ sót.
+LLM **không** tự sinh `canonical` — nó không biết từ điển synonym của hệ thống.
 
 ---
 

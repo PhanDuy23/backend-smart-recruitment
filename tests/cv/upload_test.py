@@ -180,6 +180,11 @@ def clear_repos(
         'modules.cv.application.use_cases.upload_and_extract_cv.record_manual_cv_import',
         AsyncMock(),
     )
+    # These tests exercise the in-process background fallback; the durable
+    # queue path requires a real DBConnection for the enqueue update.
+    monkeypatch.setattr(
+        'core.config.settings.extraction.worker_enabled', False
+    )
     return
 
 

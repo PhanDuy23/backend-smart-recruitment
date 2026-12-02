@@ -116,9 +116,8 @@ class SkillPatchDTO(RequestDTO):
 
     cv_skill_id: str | None = None
     skill_id: str | None = None
-    skill_type: Literal['TECHNICAL', 'SOFT']
+    skill_type: Literal['TECHNICAL', 'SOFT'] | None = None
     name: str = Field(..., min_length=1, max_length=255)
-    description: str | None = None
     months_of_experience: int | None = Field(default=None, ge=0)
 
     @field_validator('skill_type', mode='before')
@@ -148,9 +147,6 @@ class PartialUpdateCvRequestDTO(RequestDTO):
     note: str | None = Field(default=None, max_length=200_000)
     interview_schedule: str | None = Field(default=None, max_length=2000)
     total_months_of_experience: int | None = Field(default=None, ge=0)
-    expected_salary: Decimal | None = Field(default=None, ge=0)
-    currency: str | None = Field(default=None, max_length=10)
-    available_from: datetime | None = None
     cv_level_id: UUID | None = None
 
     candidate: PartialUpdateCandidateNestedDTO | None = None

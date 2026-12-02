@@ -56,7 +56,7 @@ class UpsertCvDetailCommand:
       "id": "<we_id>",
       "company_name": "Tech Corp",
       "position": "Senior Backend Engineer",
-      "employment_type": "full_time",
+      "employment_type": "FULL_TIME",
       "location": "Ho Chi Minh City",
       "start_date": 1609459200.0,
       "end_date": null,

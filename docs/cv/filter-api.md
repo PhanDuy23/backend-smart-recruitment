@@ -281,7 +281,7 @@ HTTP `200 OK`. Wrapper thống nhất với các list API khác (`PaginatedRespo
         "id": "aa0e8400-e29b-41d4-a716-446655440005",
         "company_name": "Tech Corp",
         "position": "Senior Backend Engineer",
-        "employment_type": "full_time",
+        "employment_type": "FULL_TIME",
         "location": "Ho Chi Minh City",
         "start_date": "2021-01-01T00:00:00+00:00",
         "end_date": null,

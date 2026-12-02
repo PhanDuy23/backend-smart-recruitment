@@ -6,8 +6,6 @@ representing the full state of a CV.
 
 from __future__ import annotations
 
-from datetime import datetime
-from decimal import Decimal
 from uuid import UUID
 
 from pydantic import Field
@@ -55,9 +53,6 @@ class CvDetailDTO(EntityResponseDTO):
     note: str | None = None
     interview_schedule: str | None = None
     total_months_of_experience: int | None
-    expected_salary: Decimal | None
-    currency: str | None
-    available_from: datetime | None
     processing_status: str
     status: str
 

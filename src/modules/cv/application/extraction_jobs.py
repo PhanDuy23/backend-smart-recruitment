@@ -24,17 +24,41 @@ class CvExtractionJobs:
         if write:
             query = query.with_for_update()
         file = (await db.execute(query)).scalar_one_or_none()
-        if file is None or actor.role not in (Role.HR, Role.HR_MANAGER):
+        imported_probe = (
+            (
+                await db.execute(
+                    select(GmailCvImport).where(GmailCvImport.cv_file_id == file_id)
+                )
+            )
+            .scalar_one_or_none()
+            if file is not None
+            else None
+        )
+        is_manual = imported_probe is not None and imported_probe.mailbox == 'manual'
+        allowed_roles = (
+            (Role.HR, Role.HR_MANAGER, Role.HIRING_MANAGER)
+            if is_manual
+            else (Role.HR, Role.HR_MANAGER)
+        )
+        if file is None or actor.role not in allowed_roles:
             raise JdError(404, 'CV file not found.')
         cv = await db.get(CvModel, file.cv_id)
         if cv is None or cv.deleted_at is not None:
             raise JdError(404, 'CV file not found.')
-        imported = (
-            await db.execute(
-                select(GmailCvImport).where(GmailCvImport.cv_file_id == file_id)
-            )
-        ).scalar_one_or_none()
-        if imported is not None:
+        imported = imported_probe
+        if is_manual:
+            # Manual uploads were deliberately submitted by the uploader and
+            # are accepted at intake; only the uploader (or an HR Manager)
+            # may queue/requeue their extraction. The session does not need to
+            # stay OPEN for the already-uploaded CV to be processed.
+            if write and not (
+                actor.id == file.created_by or actor.role == Role.HR_MANAGER
+            ):
+                raise JdError(
+                    409,
+                    'Chỉ người đã upload CV này hoặc HR Manager mới được chạy lại trích xuất.',
+                )
+        elif imported is not None:
             rec = (
                 await db.get(RecruitmentSessionModel, imported.recruitment_session_id)
                 if imported.recruitment_session_id

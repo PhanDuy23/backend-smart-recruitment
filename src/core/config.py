@@ -121,6 +121,10 @@ class OcrConfig(BaseModel):
 class ExtractionConfig(BaseModel):
     worker_enabled: bool = True
     worker_interval_seconds: int = Field(default=5, ge=1, le=300)
+    # Files stuck in PROCESSING (no worker claim) or PENDING (manual upload
+    # whose background run never started) older than this are failed by the
+    # worker so no CV is left in a permanent in-progress state.
+    stale_processing_minutes: int = Field(default=30, ge=5, le=1440)
     api_key: Secret[str] = Secret('')
     model: str = Field(default='gemini-2.5-flash', pattern=r'^[a-zA-Z0-9._-]+$')
     # Zero disables the corresponding timeout for manual extraction runs.
