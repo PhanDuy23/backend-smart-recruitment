@@ -5,6 +5,7 @@ Read the CV text in the user message and return ONE JSON object matching the sch
 ## Global rules
 
 - Extract only what the CV explicitly states. Never infer or fabricate.
+- Language rule: if the CV is Vietnamese, every free-text value in the response must be Vietnamese; if the CV is English, free-text values must be English; any other input language → respond in English.
 - Missing scalar → `null`. Missing array → `[]`.
 - Dates: `DD-MM-YYYY`. "March 2024" → `01-04-2024`. "2024" → `2024`.
 - Skill names: copy exactly as written (keep "ReactJS", not "React"). The backend normalizes them.
@@ -39,8 +40,8 @@ Read the CV text in the user message and return ONE JSON object matching the sch
 Per project:
 - Copy `responsibilities`, `achievements` as-is; join bullets with `\n`.
 - `domains`: pick from `E-commerce | Fintech | EdTech | HRTech | HealthTech | Logistics | SaaS | PropTech | LegalTech | GovTech | Media | Gaming | IoT | Other`. Judge from description. Fallback `["Other"]`, never `[]`.
-- `technical_focus`: pick from `api_design | database_optimization | frontend | background_jobs | devops | security | mobile | microservices | data_analysis | data_visualization | etl_pipeline | ml_modeling | data_engineering | real_time_processing | system_design | testing`. Never `[]`.
-  Dashboard/BI → `data_visualization` (not `frontend`). EDA/statistics → `data_analysis`. Cleaning/ETL → `etl_pipeline`. ML training → `ml_modeling`.
+- `technical_focus`: pick from the shared JD↔CV vocabulary `api_design | database_optimization | high_concurrency | microservices | distributed_systems | message_queue | event_driven_architecture | real_time_processing | data_pipeline | etl_pipeline | data_engineering | data_analysis | data_visualization | ml_modeling | cloud_infrastructure | devops | ci_cd | infrastructure_as_code | security | frontend | frontend_performance | mobile | system_design | testing | background_jobs`. Never `[]`.
+  Dashboard/BI → `data_visualization` (not `frontend`). EDA/statistics → `data_analysis`. Cleaning/ETL → `etl_pipeline`. ML training → `ml_modeling`. Kafka/RabbitMQ → `message_queue`. K8s/cloud → `cloud_infrastructure`.
 - `skills_used`: raw names ONLY when explicitly named in that project's description/tech stack/responsibilities ("truy vấn SQL" → `SQL`). Forbidden to infer from generic wording ("optimized performance", "worked with data", "collaborated with team"). When in doubt, omit — false additions corrupt scoring.
 
 ### educations

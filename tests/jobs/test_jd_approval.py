@@ -37,6 +37,13 @@ from modules.users.infrastructure.persistence.models.orm import UserModel
 # Helpers
 # ---------------------------------------------------------------------------
 
+class StubJdExtractor:
+    """auto_fill không nằm trong các test này — extractor không được gọi."""
+
+    async def extract(self, description: str):  # pragma: no cover - guard
+        raise AssertionError('JD extractor should not be called in these tests.')
+
+
 @pytest.fixture(autouse=True)
 def mock_notification_transport(monkeypatch):
     from modules.notifications.events import publisher
@@ -111,7 +118,7 @@ def make_session_mock(jd: JobDescriptionModel):
 async def test_submit_jd_success():
     jd = make_jd('DRAFT')
     session_mock, added_events = make_session_mock(jd)
-    service = HiringManagerJdService(make_conn(session_mock))
+    service = HiringManagerJdService(make_conn(session_mock), StubJdExtractor())
 
     result = await service.submit(jd.created_by, jd.id)
     assert result.status == 'PENDING_COMPLETION'
@@ -122,7 +129,7 @@ async def test_submit_jd_success():
 async def test_submit_jd_idempotent():
     jd = make_jd('PENDING_COMPLETION')
     session_mock, added_events = make_session_mock(jd)
-    service = HiringManagerJdService(make_conn(session_mock))
+    service = HiringManagerJdService(make_conn(session_mock), StubJdExtractor())
 
     result = await service.submit(jd.created_by, jd.id)
     assert result.status == 'PENDING_COMPLETION'
@@ -133,7 +140,7 @@ async def test_submit_jd_idempotent():
 async def test_submit_jd_missing_role():
     jd = make_jd('DRAFT', role='')
     session_mock, _ = make_session_mock(jd)
-    service = HiringManagerJdService(make_conn(session_mock))
+    service = HiringManagerJdService(make_conn(session_mock), StubJdExtractor())
 
     with pytest.raises(JdDomainError) as exc:
         await service.submit(jd.created_by, jd.id)
@@ -145,7 +152,7 @@ async def test_submit_jd_missing_role():
 async def test_submit_jd_wrong_status():
     jd = make_jd('APPROVED')
     session_mock, _ = make_session_mock(jd)
-    service = HiringManagerJdService(make_conn(session_mock))
+    service = HiringManagerJdService(make_conn(session_mock), StubJdExtractor())
 
     with pytest.raises(JdDomainError) as exc:
         await service.submit(jd.created_by, jd.id)
@@ -160,7 +167,7 @@ async def test_submit_jd_wrong_status():
 async def test_update_jd_skills_config():
     jd = make_jd('DRAFT')
     session_mock, _ = make_session_mock(jd)
-    service = HiringManagerJdService(make_conn(session_mock))
+    service = HiringManagerJdService(make_conn(session_mock), StubJdExtractor())
 
     dto = UpdateJdRequest(
         skills_config=SkillsConfigDTO(
@@ -182,7 +189,7 @@ async def test_update_jd_skills_config():
 async def test_update_jd_locked_when_pending():
     jd = make_jd('PENDING_COMPLETION')
     session_mock, _ = make_session_mock(jd)
-    service = HiringManagerJdService(make_conn(session_mock))
+    service = HiringManagerJdService(make_conn(session_mock), StubJdExtractor())
 
     with pytest.raises(JdDomainError) as exc:
         await service.update(jd.created_by, jd.id, UpdateJdRequest(role='New Role'))
@@ -361,7 +368,7 @@ async def test_request_changes_and_resubmit():
     conn = SimpleNamespace(async_sessionmaker=lambda: AsyncContextManagerMock(session_mock))
 
     hr_service = HrManagerJdService(conn)
-    hm_service = HiringManagerJdService(conn)
+    hm_service = HiringManagerJdService(conn, StubJdExtractor())
 
     # HR yêu cầu chỉnh sửa
     changed = await hr_service.update_status(
