@@ -122,7 +122,7 @@ def test_configuration_errors_are_not_retried(status):
 
 def test_transient_error_retries_without_repeating_upload(monkeypatch):
     monkeypatch.setattr(
-        'modules.ai.extract.infrastructure.extractors.gemini_extractor.sleep',
+        'modules.ai.extract.infrastructure.extractors.gemini_client.sleep',
         lambda _seconds: None,
     )
     calls = []
