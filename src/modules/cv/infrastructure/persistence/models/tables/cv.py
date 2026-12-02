@@ -12,13 +12,8 @@ from modules.cv.infrastructure.persistence.models.orm import BaseModel
 
 
 def _cv_status_db_values(enum_cls: type[CvStatus]) -> list[str]:
-    # The original database enum labels are uppercase; recruitment outcomes
-    # added later use the lowercase labels introduced by their migration.
-    legacy_labels = {'DRAFT', 'ACTIVE', 'ARCHIVED'}
-    return [
-        member.name if member.name in legacy_labels else member.value
-        for member in enum_cls
-    ]
+    # All CvStatus values are uppercase and match their DB enum labels directly.
+    return [member.value for member in enum_cls]
 
 
 class CvModel(BaseModel):
@@ -45,13 +40,6 @@ class CvModel(BaseModel):
     )
     total_months_of_experience: Mapped[int | None] = mapped_column(
         Integer, nullable=True
-    )
-    expected_salary: Mapped[Decimal | None] = mapped_column(
-        Numeric(12, 2), nullable=True
-    )
-    currency: Mapped[str | None] = mapped_column(String(10), nullable=True)
-    available_from: Mapped[datetime | None] = mapped_column(
-        DateTime(timezone=True), nullable=True
     )
     processing_status: Mapped[CvProcessingStatus] = mapped_column(
         Enum(CvProcessingStatus),
@@ -135,11 +123,6 @@ class CvModel(BaseModel):
             note=self.note,
             interview_schedule=self.interview_schedule,
             total_months_of_experience=self.total_months_of_experience,
-            expected_salary=self.expected_salary,
-            currency=self.currency,
-            available_from=(
-                self.available_from.timestamp() if self.available_from else None
-            ),
             processing_status=self.processing_status,
             status=self.status,
             created_by=self.created_by,
@@ -165,13 +148,6 @@ class CvModel(BaseModel):
             note=entity.note,
             interview_schedule=entity.interview_schedule,
             total_months_of_experience=entity.total_months_of_experience,
-            expected_salary=entity.expected_salary,
-            currency=entity.currency,
-            available_from=(
-                datetime.fromtimestamp(entity.available_from, tz=UTC)
-                if entity.available_from
-                else None
-            ),
             processing_status=entity.processing_status,
             status=entity.status,
             created_by=entity.created_by,

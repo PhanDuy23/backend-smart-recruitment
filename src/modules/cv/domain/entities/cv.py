@@ -19,9 +19,6 @@ class Cv(Entity):
     interview_schedule: str | None = None
 
     total_months_of_experience: int | None = None
-    expected_salary: Decimal | None = None
-    currency: str | None = Field(default=None, max_length=10)
-    available_from: float | None = None  # Unix timestamp (date precision)
 
     processing_status: CvProcessingStatus = CvProcessingStatus.PENDING
     status: CvStatus = CvStatus.DRAFT
@@ -57,9 +54,6 @@ class Cv(Entity):
             self._note = None
             self._interview_schedule = None
             self._total_months_of_experience = None
-            self._expected_salary = None
-            self._currency = None
-            self._available_from = None
             self._processing_status = CvProcessingStatus.PENDING
             self._status = CvStatus.DRAFT
             self._cv_structured_json = None
@@ -104,16 +98,13 @@ class Cv(Entity):
             self._total_months_of_experience = total_months_of_experience
             return self
 
-        def with_expected_salary(self, expected_salary: Decimal | None) -> Self:
-            self._expected_salary = expected_salary
+        def with_expected_salary(self, expected_salary: object) -> Self:  # noqa: ARG002 — kept for call-site compatibility during migration
             return self
 
-        def with_currency(self, currency: str | None) -> Self:
-            self._currency = currency
+        def with_currency(self, currency: object) -> Self:  # noqa: ARG002
             return self
 
-        def with_available_from(self, available_from: float | None) -> Self:
-            self._available_from = available_from
+        def with_available_from(self, available_from: object) -> Self:  # noqa: ARG002
             return self
 
         def with_processing_status(
@@ -166,9 +157,6 @@ class Cv(Entity):
                     'note': self._note,
                     'interview_schedule': self._interview_schedule,
                     'total_months_of_experience': self._total_months_of_experience,
-                    'expected_salary': self._expected_salary,
-                    'currency': self._currency,
-                    'available_from': self._available_from,
                     'processing_status': self._processing_status,
                     'status': self._status,
                     'cv_structured_json': self._cv_structured_json,

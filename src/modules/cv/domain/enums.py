@@ -7,11 +7,13 @@ class SkillType(IntEnum):
 
 
 class EmploymentType(StrEnum):
-    FULL_TIME = 'full_time'
-    PART_TIME = 'part_time'
-    CONTRACT = 'contract'
-    INTERNSHIP = 'internship'
-    FREELANCE = 'freelance'
+    # Giá trị khớp nhãn DB (SQLAlchemy Enum lưu member NAME) và Literal
+    # 'FULL_TIME'... của module job_description.
+    FULL_TIME = 'FULL_TIME'
+    PART_TIME = 'PART_TIME'
+    CONTRACT = 'CONTRACT'
+    INTERNSHIP = 'INTERNSHIP'
+    FREELANCE = 'FREELANCE'
 
 
 class Proficiency(StrEnum):
@@ -30,13 +32,14 @@ class Gender(StrEnum):
 
 
 class CvStatus(StrEnum):
-    DRAFT = 'draft'
-    ACTIVE = 'active'
-    ARCHIVED = 'archived'
-    CV_PASSED = 'cv_passed'
-    CV_FAILED = 'cv_failed'
-    INTERVIEW_PASSED = 'interview_passed'
-    INTERVIEW_FAILED = 'interview_failed'
+    DRAFT = 'DRAFT'
+    ACTIVE = 'ACTIVE'
+    ARCHIVED = 'ARCHIVED'
+    CV_PASSED = 'CV_PASSED'
+    CV_FAILED = 'CV_FAILED'
+    INTERVIEW_PASSED = 'INTERVIEW_PASSED'
+    INTERVIEW_FAILED = 'INTERVIEW_FAILED'
+    HIRED = 'HIRED'
 
 
 class CvProcessingStatus(StrEnum):

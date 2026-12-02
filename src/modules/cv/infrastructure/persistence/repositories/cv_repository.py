@@ -48,10 +48,10 @@ class SQLCvRepository(SQLActiveRepository[Cv, CvModel], CvRepositoryABC):
                     }[action],
                 )
             if previous_status != model.status and model.status in (
-                'cv_passed',
-                'cv_failed',
-                'interview_passed',
-                'interview_failed',
+                'CV_PASSED',
+                'CV_FAILED',
+                'INTERVIEW_PASSED',
+                'INTERVIEW_FAILED',
             ):
                 await notify_cv_change(
                     session,
@@ -73,13 +73,6 @@ class SQLCvRepository(SQLActiveRepository[Cv, CvModel], CvRepositoryABC):
         model.note = entity.note
         model.interview_schedule = entity.interview_schedule
         model.total_months_of_experience = entity.total_months_of_experience
-        model.expected_salary = entity.expected_salary
-        model.currency = entity.currency
-        model.available_from = (
-            datetime.fromtimestamp(entity.available_from, tz=UTC)
-            if entity.available_from is not None
-            else None
-        )
         model.processing_status = entity.processing_status
         model.status = entity.status
         model.updated_by = entity.updated_by

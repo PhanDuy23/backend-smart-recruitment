@@ -3,6 +3,7 @@
 .logs/
 .temp/
 .ignore/
+.kiro/
 
 # Uploaded CV files (runtime data, not source code)
 uploads/

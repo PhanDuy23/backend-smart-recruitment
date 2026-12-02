@@ -81,7 +81,7 @@ async def auto_fill_jd(
     Trả về JdResponse với các trường được điền tự động.
     Dữ liệu chưa được lưu vào DB — HM xem xét rồi gọi POST / để tạo chính thức.
     """
-    return data_response(await _run(service.auto_fill(dto)))
+    return data_response(await _run(service.auto_fill(actor.id, dto)))
 
 
 @router.get('/{jd_id}')

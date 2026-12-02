@@ -3,6 +3,12 @@
 Tài liệu này mô tả **contract** giữa API `POST /hiring-manager/jds/auto-fill` và extract service (LLM layer).  
 Extract service nhận `description` thô và phải trả về đúng cấu trúc bên dưới để `hm_service.auto_fill()` có thể map sang `JdResponse`.
 
+**Đã hiện thực hóa:**
+- Domain model: `src/modules/ai/extract/domain/extracted_jd.py` (`ExtractedJdData`)
+- Gemini service: `src/modules/ai/extract/application/services/jd_extraction.py` (`JdExtractionService`)
+- System prompt: `src/modules/ai/extract/system-prompt/system prompt jd.md`
+- Mapping → `JdResponse`: `HiringManagerJdService._to_auto_fill_response()`
+
 ---
 
 ## Luồng tổng quát
@@ -12,9 +18,9 @@ Frontend
   │  POST /hiring-manager/jds/auto-fill
   │  { "description": "<mô tả JD thô>" }
   ▼
-hm_service.auto_fill(dto)
+hm_service.auto_fill(actor_id, dto)
   │
-  ├─ Gọi extract service (LLM)
+  ├─ Gọi JdExtractionService.extract(dto.description) — Gemini
   │    input : dto.description  (string)
   │    output: ExtractedJdData  (xem bên dưới)
   │
@@ -73,9 +79,6 @@ Các trường nullable có thể bỏ qua nếu không tìm thấy thông tin t
   "domains": ["Fintech", "SaaS"],
   "technical_focus": ["api_design", "database_optimization", "high_concurrency"],
 
-  "description": "Phát triển và duy trì các RESTful API phục vụ hệ thống thanh toán nội bộ...",
-  "required_experience": "Tối thiểu 2 năm kinh nghiệm backend với Python hoặc tương đương.",
-
   "education": {
     "required_degree": "bachelor",
     "preferred_majors": ["Software Engineering", "Computer Science", "Information Technology"],
@@ -86,7 +89,7 @@ Các trường nullable có thể bỏ qua nếu không tìm thấy thông tin t
     {
       "language": "English",
       "requirement_type": "preferred_reading",
-      "min_level": "technical_reading"
+      "min_level": "intermediate"
     }
   ],
 
@@ -113,7 +116,8 @@ Bắt buộc. Tên vị trí ngắn gọn, chuẩn hóa tiếng Anh.
 ---
 
 ### `level`
-Suy luận từ từ khóa hoặc số năm kinh nghiệm, trả `null` nếu không xác định.
+Suy luận từ **từ khóa cấp bậc** hoặc **thâm niên ghi rõ trong text**, trả `null` nếu không xác định.
+(Khác với `experience_range` — số tháng chỉ lấy con số có thật, không suy diễn.)
 
 | Từ khóa / Số năm | `level` |
 |---|---|
@@ -148,6 +152,9 @@ Chỉ chuyển đổi sang tháng, **không suy luận** nếu văn bản không
 | yêu cầu / bắt buộc / required / must / cần có / mandatory | `must_have_skills` |
 | ưu tiên / là lợi thế / nice to have / preferred / plus / bonus | `nice_to_have_skills` |
 | không rõ | `must_have_skills` (mặc định) |
+| dạng OR — "A hoặc B" (chỉ cần một trong các lựa chọn) | 1 kỹ năng đại diện vào `must_have_skills`, còn lại `nice_to_have_skills` |
+
+> **Vì sao:** hệ thống chưa có khái niệm nhóm thay thế (skill-group). Nếu tách cả nhóm thành must-have thì ứng viên chỉ biết 1 trong 2 bị coi là thiếu must-have và rớt oan. Giải pháp trung gian: kỹ năng đại diện (ưu tiên cái nêu đầu/chính) giữ vai trò bắt buộc, các lựa chọn còn lại thành lợi thế.
 
 **Chuẩn hóa `canonical`** — lowercase, bỏ dấu, bỏ ký tự đặc biệt:
 
@@ -162,6 +169,8 @@ Chỉ chuyển đổi sang tháng, **không suy luận** nếu văn bản không
 | `AWS` | `aws` |
 | `Google Cloud` / `GCP` | `gcp` |
 | `CI/CD` | `cicd` |
+
+> **Lưu ý:** backend đối chiếu lại `canonical` qua bảng `src/shared/data/skill_synonyms.json` — bảng dùng chung với pipeline CV. Canonical LLM chỉ mang tính gợi ý; giá trị cuối cùng luôn nằm trong vocabulary của CV.
 
 **Suy luận `min_proficiency`:**
 
@@ -193,16 +202,21 @@ Trả `[]` nếu không xác định được.
 
 ### `technical_focus`
 Mảng kỹ thuật trọng tâm của vị trí, dùng **snake_case**.  
-Chọn từ danh sách gợi ý sau, có thể thêm nếu phù hợp:
+**Chỉ chọn từ vocabulary đóng dùng chung với CV** (matching JD↔CV dựa trên danh sách này):
 
 `api_design` · `database_optimization` · `high_concurrency` · `microservices` ·  
-`ci_cd` · `cloud_infrastructure` · `mobile_development` · `data_pipeline` ·  
-`security` · `realtime_systems` · `frontend_performance` · `machine_learning` ·  
-`devops` · `infrastructure_as_code` · `event_driven_architecture`
+`distributed_systems` · `message_queue` · `event_driven_architecture` ·  
+`real_time_processing` · `data_pipeline` · `etl_pipeline` · `data_engineering` ·  
+`data_analysis` · `data_visualization` · `ml_modeling` · `cloud_infrastructure` ·  
+`devops` · `ci_cd` · `infrastructure_as_code` · `security` · `frontend` ·  
+`frontend_performance` · `mobile` · `system_design` · `testing` · `background_jobs`
 
 ---
 
 ### `education`
+
+`preferred_majors` chuẩn hóa tên ngành về tiếng Anh chuẩn (khớp `field_of_study` của CV):
+CNTT → `Information Technology` · KTMT → `Computer Engineering` · Kỹ thuật phần mềm → `Software Engineering` · Khoa học máy tính → `Computer Science`.
 
 | Văn bản gốc | `required_degree` | `is_strict` |
 |---|---|---|
@@ -222,6 +236,29 @@ Chọn từ danh sách gợi ý sau, có thể thêm nếu phù hợp:
 | "giao tiếp tiếng Anh tốt / communicate in English" | `"preferred_communication"` |
 | "đọc tài liệu kỹ thuật tiếng Anh / read technical docs" | `"preferred_reading"` |
 | không đề cập | bỏ qua, trả `[]` |
+
+`min_level` dùng **cùng scale proficiency với CV** (enum đóng):
+
+| Văn bản gốc | `min_level` |
+|---|---|
+| "đọc tài liệu kỹ thuật tốt / technical reading" | `"intermediate"` |
+| "giao tiếp tốt" | `"intermediate"` |
+| "thành thạo / proficient" | `"advanced"` |
+| "fluent / thông thạo" | `"fluent"` |
+| không đề cập | `null` |
+
+Giá trị hợp lệ: `beginner | elementary | intermediate | advanced | fluent | native`.
+
+Nếu JD nêu chứng chỉ/thang điểm ("TOEIC 650+", "IELTS 6.0") — map mức, đừng trả null:
+TOEIC ≥600 / IELTS ≥5.5 → `intermediate` · TOEIC ≥750 / IELTS ≥6.5 → `advanced` · TOEIC ≥900 / IELTS ≥7.5 → `fluent`.
+
+### `certifications`
+- Chỉ trích chứng chỉ JD nhắc tới ("AWS Certified Solutions Architect – Associate", "CKA", "PMP").
+- Không suy ra chứng chỉ từ tech stack: JD có "Docker" không tự thêm "CKA"; có "AWS" không tự thêm "AWS Certified".
+- Chứng chỉ ngôn ngữ (TOEIC/IELTS/TOEFL) xử lý ở `languages`, không đưa vào đây.
+
+### `skills` (flat)
+LLM không sinh danh sách `skills` flat — backend tự tổng hợp từ `must_have_skills` + `nice_to_have_skills`.
 
 ---
 
@@ -279,8 +316,6 @@ Tốt nghiệp đại học ngành Kỹ thuật phần mềm hoặc tương đư
   },
   "domains": ["Fintech"],
   "technical_focus": ["api_design", "database_optimization", "high_concurrency"],
-  "description": "Công ty Fintech đang tìm kiếm Backend Developer (Middle level) để tham gia phát triển hệ thống xử lý giao dịch thanh toán tốc độ cao.",
-  "required_experience": "2-4 năm kinh nghiệm backend.",
   "education": {
     "required_degree": "bachelor",
     "preferred_majors": ["Software Engineering", "Computer Science"],
@@ -290,7 +325,7 @@ Tốt nghiệp đại học ngành Kỹ thuật phần mềm hoặc tương đư
     {
       "language": "English",
       "requirement_type": "preferred_reading",
-      "min_level": "technical_reading"
+      "min_level": "intermediate"
     }
   ],
   "certifications": {
@@ -306,6 +341,8 @@ Tốt nghiệp đại học ngành Kỹ thuật phần mềm hoặc tương đư
 
 | Không làm | Ai xử lý |
 |---|---|
+| Trích xuất `description` | Backend dùng nguyên văn bản gốc HM gửi |
+| Trích xuất `required_experience` (văn bản mô tả) | Không có trường tương ứng trong `JdResponse` |
 | Tính `scoring_weights` | Backend gán mặc định |
 | Điền `contact_info`, `benefits` | HR Manager bổ sung sau |
 | Lưu kết quả vào DB | Backend không lưu, chỉ trả response |

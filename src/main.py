@@ -9,6 +9,7 @@ import modules.cv.infrastructure.persistence.models
 import modules.email_cv.models  # noqa: F401
 import modules.recruitment_sessions.models  # noqa: F401
 import modules.notifications.models  # noqa: F401
+import modules.offers.models  # noqa: F401
 
 # Đăng ký DB models của từng module để init_db() tạo bảng khi khởi động
 import modules.users.infrastructure.persistence.models  # noqa: F401
@@ -41,6 +42,8 @@ from modules.job_description.api.hr_api import router as jd_hr_router
 from modules.job_description.di import provider as jd_provider
 from modules.notifications.api import router as notifications_router
 from modules.notifications.di import provider as notifications_provider
+from modules.offers.di import provider as offers_provider
+from modules.offers.offer_api import router as offers_router
 from modules.users.di import provider as users_provider
 from modules.users.presentation.api import router as users_router
 
@@ -55,6 +58,7 @@ app = create_default_app(
         extract_provider,
         users_provider,
         cv_file_provider,
+        offers_provider,
     ],
     routers=[
         notifications_router,
@@ -75,6 +79,7 @@ app = create_default_app(
         cv_download_router,
         cv_detail_router,
         candidate_profile_router,
+        offers_router,
     ],
 )
 

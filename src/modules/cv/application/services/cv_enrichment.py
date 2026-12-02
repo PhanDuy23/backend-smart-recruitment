@@ -42,6 +42,13 @@ def load_recognized_certs() -> frozenset[str]:
     return frozenset(_load_json('recognized_certs.json'))
 
 
+def load_skill_categories() -> dict[str, str]:
+    raw = dict(_load_json('skill_categories.json'))
+    # strip the _comment key if present
+    raw.pop('_comment', None)
+    return raw
+
+
 _FORMAL_TYPES = frozenset({'FULL_TIME', 'CONTRACT', 'FREELANCE'})
 _INTERNSHIP_TYPES = frozenset({'INTERNSHIP', 'PART_TIME'})
 
@@ -67,10 +74,12 @@ class CvEnrichmentService:
         synonym_dict: dict[str, str] | None = None,
         tech_majors: frozenset[str] | None = None,
         recognized_certs: frozenset[str] | None = None,
+        skill_categories: dict[str, str] | None = None,
     ) -> None:
         self._synonyms = synonym_dict or load_skill_synonyms()
         self._tech_majors = tech_majors or load_tech_majors()
         self._recognized_certs = recognized_certs or load_recognized_certs()
+        self._categories = skill_categories or load_skill_categories()
 
     # ── Public API ────────────────────────────────────────────────────────────
 
@@ -119,7 +128,9 @@ class CvEnrichmentService:
                 for part in (w.description, w.responsibilities, w.achievements)
                 if part
             )
-            canonicals = self._match_skills_in_text(text)
+            canonicals = self._merge_canonicals(
+                getattr(w, 'skills_used', None), text
+            )
             out.append(
                 dataclasses.replace(
                     w,
@@ -145,7 +156,9 @@ class CvEnrichmentService:
                 for part in (p.description, p.responsibilities, p.achievements)
                 if part
             )
-            canonicals = self._match_skills_in_text(text)
+            canonicals = self._merge_canonicals(
+                getattr(p, 'skills_used', None), text
+            )
             out.append(
                 dataclasses.replace(
                     p,
@@ -157,13 +170,21 @@ class CvEnrichmentService:
         return out
 
     def _enrich_skills(self, profile: CVProfile):
-        """Gán canonical cho Skill master records (case-insensitive)."""
+        """Gán canonical và skill_type cho Skill master records (case-insensitive)."""
+        from modules.cv.domain.enums import SkillType  # noqa: PLC0415
         out = []
         for cv_skill in profile.skills:
             skill = cv_skill.skill
             key = (skill.name or '').strip().lower()
             canonical = self._synonyms.get(key, key.replace(' ', '_'))
-            new_skill = dataclasses.replace(skill, canonical=canonical)
+            category = self._categories.get(canonical, 'other')
+            # Map category → SkillType int (all known technical categories → TECHNICAL)
+            skill_type_int = SkillType.TECHNICAL.value  # default; soft skills not extracted
+            new_skill = dataclasses.replace(
+                skill,
+                canonical=canonical,
+                skill_type=skill_type_int,
+            )
             out.append(dataclasses.replace(cv_skill, skill=new_skill))
         return out
 
@@ -199,6 +220,32 @@ class CvEnrichmentService:
                 tier = 'other'
             out.append(dataclasses.replace(cert, credibility_tier=tier))
         return out
+
+    def _canonical_from_llm(self, used: list[str] | None) -> list[str]:
+        """Chuẩn hóa tên kỹ năng raw do LLM nhận diện về canonical."""
+        out: list[str] = []
+        seen: set[str] = set()
+        for name in used or []:
+            key = (name or '').strip().lower()
+            if not key:
+                continue
+            canonical = self._synonyms.get(key, key.replace(' ', '_'))
+            if canonical not in seen:
+                out.append(canonical)
+                seen.add(canonical)
+        return out
+
+    def _merge_canonicals(
+        self, llm_used: list[str] | None, text: str
+    ) -> list[str]:
+        """LLM là nguồn chính; substring match bổ sung khi LLM bỏ sót."""
+        canonicals = self._canonical_from_llm(llm_used)
+        seen = set(canonicals)
+        for extra in self._match_skills_in_text(text):
+            if extra not in seen:
+                canonicals.append(extra)
+                seen.add(extra)
+        return canonicals
 
     def _match_skills_in_text(self, text: str) -> list[str]:
         """Match các canonical đã biết vào text; thứ tự theo synonym dict."""

@@ -1,16 +1,39 @@
 """Hiring Manager service — tạo, đọc, cập nhật, gửi và xóa JD."""
 
 from datetime import UTC, datetime
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from sqlalchemy import func, or_, select
+from sqlactive import DBConnection
 
+from modules.ai.extract.application.services.jd_extraction import (
+    JdExtractionService,
+)
+from modules.ai.extract.domain.exceptions import (
+    ExtractionConfigError,
+    ExtractionInputError,
+    ExtractionOutputError,
+    ExtractionTimeoutError,
+    ExtractionUnavailableError,
+)
+from modules.ai.extract.domain.extracted_jd import ExtractedJdData
+from modules.cv.application.services.cv_enrichment import load_skill_synonyms
 from modules.job_description.dtos import (
     AutoFillJdRequest,
+    CertificationsRequirementDTO,
+    ContactInfoDTO,
     CreateJdRequest,
+    EducationRequirementDTO,
+    ExperienceRangeDTO,
     JdResponse,
     JdStatus,
+    LanguageRequirementDTO,
+    MustHaveSkillDTO,
+    NiceToHaveSkillDTO,
+    ScoringWeightsDTO,
+    SkillsConfigResponseDTO,
     UpdateJdRequest,
+    WorkplaceDTO,
 )
 from modules.job_description.errors import JdDomainError
 from modules.job_description.services.base import BaseJdService, to_response
@@ -19,6 +42,12 @@ from modules.notifications.events import notify_jd
 
 
 class HiringManagerJdService(BaseJdService):
+
+    def __init__(
+        self, conn: DBConnection, jd_extractor: JdExtractionService
+    ) -> None:
+        super().__init__(conn)
+        self.jd_extractor = jd_extractor
 
     # ------------------------------------------------------------------
     # List
@@ -310,77 +339,109 @@ class HiringManagerJdService(BaseJdService):
     # Auto-fill từ description thô
     # ------------------------------------------------------------------
 
-    async def auto_fill(self, dto: AutoFillJdRequest) -> JdResponse:
-        """Trích xuất thông tin JD từ description thô.
+    async def auto_fill(self, actor_id: UUID, dto: AutoFillJdRequest) -> JdResponse:
+        """Trích xuất thông tin JD từ description thô bằng LLM.
 
-        Hiện tại trả hard-coded data để kiểm thử luồng API.
-        TODO: Thay bằng LLM call để phân tích dto.description và trả về
-              các trường JD đã được điền tự động.
+        Không lưu DB — HM xem xét kết quả rồi gọi create() để tạo chính thức.
         """
-        from uuid import uuid4
-        from datetime import UTC, datetime
-        from modules.job_description.dtos import (
-            CertificationsRequirementDTO,
-            ContactInfoDTO,
-            EducationRequirementDTO,
-            ExperienceRangeDTO,
-            LanguageRequirementDTO,
-            MustHaveSkillDTO,
-            NiceToHaveSkillDTO,
-            ScoringWeightsDTO,
-            SkillsConfigResponseDTO,
-            WorkplaceDTO,
-        )
+        try:
+            data = await self.jd_extractor.extract(dto.description)
+        except ExtractionInputError as error:
+            raise JdDomainError(422, str(error)) from None
+        except ExtractionConfigError as error:
+            raise JdDomainError(503, str(error)) from None
+        except (
+            ExtractionTimeoutError,
+            ExtractionUnavailableError,
+        ) as error:
+            raise JdDomainError(503, str(error)) from None
+        except ExtractionOutputError:
+            raise JdDomainError(
+                502,
+                'Không trích xuất được JD từ mô tả này; vui lòng thử lại.',
+            ) from None
 
-        # --- Hard-coded stub — sẽ thay bằng LLM output ---
+        return self._to_auto_fill_response(actor_id, dto, data)
+
+    @staticmethod
+    def _canonical(name: str, llm_canonical: str | None) -> str:
+        """Chuẩn hóa canonical qua bảng synonym dùng chung với CV.
+
+        Đảm bảo JD và CV cùng vocabulary khi matching kỹ năng.
+        """
+        key = name.strip().lower()
+        return load_skill_synonyms().get(key, llm_canonical or key.replace(' ', '_'))
+
+    def _to_auto_fill_response(
+        self,
+        actor_id: UUID,
+        dto: AutoFillJdRequest,
+        data: ExtractedJdData,
+    ) -> JdResponse:
+        """Map ExtractedJdData → JdResponse; backend tự gán các trường mặc định."""
         now = datetime.now(UTC)
+        workplace = data.workplace
+        experience = data.experience_range
+        skills = data.skills_config
+
         return JdResponse(
             id=uuid4(),
-            role='Backend Developer',
-            level='Middle',
+            role=data.role,
+            level=data.level or '',
             workplace=WorkplaceDTO(
-                employment_type='FULL_TIME',
-                work_mode='HYBRID',
-                work_location='Hà Nội',
+                employment_type=workplace.employment_type,
+                work_mode=workplace.work_mode,
+                work_location=workplace.work_location,
             ),
             experience_range=ExperienceRangeDTO(
-                min_experience_months=24,
-                max_experience_months=48,
+                min_experience_months=experience.min_experience_months,
+                max_experience_months=experience.max_experience_months,
             ),
             skills_config=SkillsConfigResponseDTO(
                 must_have_skills=[
-                    MustHaveSkillDTO(name='Python', canonical='python', min_proficiency='working'),
-                    MustHaveSkillDTO(name='FastAPI', canonical='fastapi', min_proficiency='working'),
-                    MustHaveSkillDTO(name='PostgreSQL', canonical='postgresql', min_proficiency='basic'),
+                    MustHaveSkillDTO(
+                        name=s.name,
+                        canonical=self._canonical(s.name, s.canonical),
+                        min_proficiency=s.min_proficiency,
+                    )
+                    for s in skills.must_have_skills
                 ],
                 nice_to_have_skills=[
-                    NiceToHaveSkillDTO(name='Redis', canonical='redis'),
-                    NiceToHaveSkillDTO(name='Docker', canonical='docker'),
+                    NiceToHaveSkillDTO(
+                        name=s.name,
+                        canonical=self._canonical(s.name, s.canonical),
+                    )
+                    for s in skills.nice_to_have_skills
                 ],
             ),
-            domains=['Fintech', 'SaaS'],
-            technical_focus=['api_design', 'database_optimization'],
+            domains=data.domains,
+            technical_focus=data.technical_focus,
             description=dto.description,
             benefits=None,
             education=EducationRequirementDTO(
-                required_degree='bachelor',
-                preferred_majors=['Software Engineering', 'Computer Science'],
-                is_strict=False,
+                required_degree=data.education.required_degree,
+                preferred_majors=data.education.preferred_majors,
+                is_strict=data.education.is_strict,
             ),
             languages=[
                 LanguageRequirementDTO(
-                    language='English',
-                    requirement_type='preferred_reading',
-                    min_level='technical_reading',
+                    language=lang.language,
+                    requirement_type=lang.requirement_type,
+                    min_level=lang.min_level,
                 )
+                for lang in data.languages
             ],
-            certifications=CertificationsRequirementDTO(required=[], preferred=[]),
+            certifications=CertificationsRequirementDTO(
+                required=data.certifications.required,
+                preferred=data.certifications.preferred,
+            ),
             scoring_weights=ScoringWeightsDTO(),
             contact_info=ContactInfoDTO(),
             status='DRAFT',
             parse_status='PENDING',
             reason=None,
-            created_by=uuid4(),
+            created_by=actor_id,
             created_at=now,
             updated_at=now,
         )
+

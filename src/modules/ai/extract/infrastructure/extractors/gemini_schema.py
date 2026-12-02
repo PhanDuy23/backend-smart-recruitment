@@ -93,6 +93,8 @@ class ProjectSchema(DatedSection):
     # ── cv_structured v2 — LLM phân loại ngữ cảnh ───────────────────────────
     domains: list[Name] = Field(default_factory=list, max_length=10)
     technical_focus: list[Name] = Field(default_factory=list, max_length=10)
+    # Tên kỹ năng (raw) thực sự dùng trong mục này; Python chuẩn hóa canonical.
+    skills_used: list[Name] = Field(default_factory=list, max_length=30)
 
 
 class EducationSchema(DatedSection):
@@ -100,6 +102,9 @@ class EducationSchema(DatedSection):
     degree: Name | None = None
     field_of_study: Name | None = None
     gpa: Amount | None = None
+    # Chỉ điền khi CV ghi rõ scale ("3.38/4.0", "thang điểm 10");
+    # null → Python fallback heuristic (≤4 → 4.0, ≤10 → 10.0, ≤100 → 100.0).
+    gpa_scale: Amount | None = None
     description: str | None = None
 
 
@@ -108,11 +113,11 @@ class WorkSchema(DatedSection):
     position: Name | None = None
     employment_type: (
         Literal[
-            'full_time',
-            'part_time',
-            'contract',
-            'internship',
-            'freelance',
+            'FULL_TIME',
+            'PART_TIME',
+            'CONTRACT',
+            'INTERNSHIP',
+            'FREELANCE',
         ]
         | None
     ) = None
@@ -124,6 +129,8 @@ class WorkSchema(DatedSection):
     # ── cv_structured v2 — LLM phân loại ngữ cảnh ───────────────────────────
     domains: list[Name] = Field(default_factory=list, max_length=10)
     technical_focus: list[Name] = Field(default_factory=list, max_length=10)
+    # Tên kỹ năng (raw) thực sự dùng trong mục này; Python chuẩn hóa canonical.
+    skills_used: list[Name] = Field(default_factory=list, max_length=30)
 
     @model_validator(mode='after')
     def validate_current_work(self) -> Self:
@@ -156,22 +163,12 @@ class CertificateSchema(Section):
 
 class SkillSchema(Section):
     name: Annotated[str, Field(min_length=1, max_length=100)]
-    skill_type: Literal[1, 2] | None = None
-    description: str | None = None
-
-
-class CVSkillSchema(Section):
-    skill: SkillSchema
     months_of_experience: Months | None = None
 
 
 class LanguageSchema(Section):
     name: Annotated[str, Field(min_length=1, max_length=100)]
     code: Annotated[str, Field(max_length=20)] | None = None
-
-
-class CVLanguageSchema(Section):
-    language: LanguageSchema
     proficiency: (
         Literal[
             'beginner',
@@ -190,12 +187,9 @@ class GeminiCVSchema(Section):
     title: Name | None = None
     summary: str | None = None
     total_months_of_experience: Months | None = None
-    expected_salary: Amount | None = None
-    currency: Annotated[str, Field(max_length=10)] | None = None
-    available_from: date | None = None
     candidate: CandidateSchema
-    skills: list[CVSkillSchema]
-    languages: list[CVLanguageSchema]
+    skills: list[SkillSchema]
+    languages: list[LanguageSchema]
     projects: list[ProjectSchema]
     educations: list[EducationSchema]
     work_experiences: list[WorkSchema]
@@ -203,17 +197,39 @@ class GeminiCVSchema(Section):
 
     def to_profile(self) -> CVProfile:
         """Validate nested dataclasses and dates without accepting model-owned IDs."""
-        profile = TypeAdapter(CVProfile).validate_python(self.model_dump())
-        # Lookup names are shared globally; repeated mentions must not
-        # produce duplicate join rows. Preserve the first entry's details.
-        skills = {}
-        for item in profile.skills:
-            skills.setdefault(item.skill.name.casefold(), item)
-        profile.skills = list(skills.values())
-        languages = {}
-        for item in profile.languages:
-            languages.setdefault(item.language.name.casefold(), item)
-        profile.languages = list(languages.values())
+        from modules.ai.extract.domain.cv_profile import CVLanguage, CVSkill, Language, Skill  # noqa: PLC0415
+
+        # skills: flat list[SkillSchema] → list[CVSkill]
+        cv_skills: list[CVSkill] = []
+        seen_skills: set[str] = set()
+        for item in self.skills:
+            key = item.name.casefold()
+            if key in seen_skills:
+                continue
+            seen_skills.add(key)
+            cv_skills.append(CVSkill(
+                skill=Skill(name=item.name),
+                months_of_experience=item.months_of_experience,
+            ))
+
+        # languages: flat list[LanguageSchema] → list[CVLanguage]
+        cv_languages: list[CVLanguage] = []
+        seen_langs: set[str] = set()
+        for item in self.languages:
+            key = item.name.casefold()
+            if key in seen_langs:
+                continue
+            seen_langs.add(key)
+            cv_languages.append(CVLanguage(
+                language=Language(name=item.name, code=item.code),
+                proficiency=item.proficiency,
+                certificate=item.certificate,
+            ))
+
+        data = self.model_dump(exclude={'skills', 'languages'})
+        profile = TypeAdapter(CVProfile).validate_python(data)
+        profile.skills = cv_skills
+        profile.languages = cv_languages
         return profile
 
 

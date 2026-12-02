@@ -36,7 +36,9 @@ async def record_manual_cv_import(
                 cv_file_id=cv_file_id,
                 recruitment_session_id=recruitment_session_id,
                 recipient_addresses='[]',
-                intake_status='PENDING_REVIEW',
+                # A manual upload is intentionally submitted by the uploader;
+                # it must not wait in the Gmail intake review queue.
+                intake_status='ACCEPTED',
                 routing_reason='MANUAL_UPLOAD',
                 imported_at=datetime.now(UTC),
             )

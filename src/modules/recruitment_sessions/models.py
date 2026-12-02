@@ -127,6 +127,7 @@ class RecruitmentSessionModel(AppBase):
         index=True,
     )
     headcount: Mapped[int] = mapped_column(Integer, server_default='1')
+    hired_count: Mapped[int] = mapped_column(Integer, server_default='0')
     salary_min: Mapped[Decimal | None] = mapped_column(Numeric(18, 2))
     salary_max: Mapped[Decimal | None] = mapped_column(Numeric(18, 2))
     currency: Mapped[str | None] = mapped_column(String(3))

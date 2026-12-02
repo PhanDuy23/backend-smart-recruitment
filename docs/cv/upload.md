@@ -109,15 +109,22 @@ upload.py → UploadAndExtractCvHandler.handle(background_tasks=…)
       │
       ├─ [đồng bộ] ensure_session_accepts_manual_upload
       ├─ [đồng bộ] UploadCvFileHandler: validate → S3 put → INSERT candidate, cv, cv_file
-      ├─ [đồng bộ] record_manual_cv_import
+      ├─ [đồng bộ] record_manual_cv_import (intake_status = ACCEPTED)
       └─ 201 { processing_status: pending }
-            ▼ (BackgroundTasks)
-      ├─ processing_status → processing
-      ├─ Parse PDF/DOCX → text; Gemini extract → CvDetailDTO
-      ├─ UpsertCvDetailHandler
-      ├─ embedding_cv (lỗi: log, vẫn completed nếu upsert OK)
-      └─ processing_status = completed | failed
+            ▼
+      Worker bật (EXTRACTION__WORKER_ENABLED, mặc định):
+      ├─ ghi extraction_report.job.requested_by = uploader
+      ├─ CvExtractionWorker claim (claim_id, PROCESSING) → parse → Gemini →
+      │   ExtractedCvDetailWriter (một transaction) → embedding → completed
+      └─ worker tick dọn: run worker bị gián đoạn, background mồ côi >30',
+          upload manual PENDING bỏ hoang >30' → FAILED (retry được)
+      Worker tắt: fallback BackgroundTasks chạy process() trong process
+      (job.requested_by vẫn được ghi để worker dọn khi bật lại)
 ```
+
+Lưu ý race candidate: migration `j01_candidates_unique_contact` gộp trùng
+theo lower(email)/phone, thêm unique index; `ExtractedCvDetailWriter` retry
+một lần khi IntegrityError để merge vào bản ghi thắng cuộc.
 
 ---
 

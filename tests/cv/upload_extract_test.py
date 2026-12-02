@@ -55,6 +55,11 @@ def pipeline(tmp_path, monkeypatch, mock_profile_extractor):
         'modules.cv.application.use_cases.upload_and_extract_cv.record_manual_cv_import',
         AsyncMock(),
     )
+    # In-process background fallback: the durable-queue path needs a real
+    # DBConnection for the enqueue SQL update.
+    monkeypatch.setattr(
+        'core.config.settings.extraction.worker_enabled', False
+    )
     candidates = MockCandidateRepository()
     cvs = MockCvRepository()
     files = MockCvFileRepository()

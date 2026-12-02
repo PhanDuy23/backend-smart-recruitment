@@ -294,9 +294,6 @@ class UpsertCvDetailHandler:
             .with_note(note)
             .with_interview_schedule(interview_schedule)
             .with_total_months_of_experience(dto.total_months_of_experience)
-            .with_expected_salary(dto.expected_salary)
-            .with_currency(dto.currency)
-            .with_available_from(to_domain_timestamp(dto.available_from))
             .with_processing_status(CvProcessingStatus(dto.processing_status))
             .with_status(CvStatus(dto.status))
             .with_updated_by(updated_by)
@@ -352,7 +349,8 @@ class UpsertCvDetailHandler:
         for s in dto.skills:
             skill = await self._skill_repo.get_or_create(
                 name=s.name,
-                skill_type=SkillType[s.skill_type].value,
+                skill_type=SkillType[s.skill_type].value if s.skill_type else SkillType.TECHNICAL.value,
+                canonical=s.canonical,
             )
             cv_skill = (
                 CvSkill.Builder()
@@ -423,6 +421,10 @@ class UpsertCvDetailHandler:
             .with_description(dto.description)
             .with_responsibilities(dto.responsibilities)
             .with_achievements(dto.achievements)
+            .with_duration_months(dto.duration_months)
+            .with_skills_canonical(dto.skills_canonical or [])
+            .with_domains(dto.domains or [])
+            .with_technical_focus(dto.technical_focus or [])
             .with_updated_by(updated_by)
             .build()
         )
@@ -444,6 +446,8 @@ class UpsertCvDetailHandler:
             .with_end_date(to_domain_timestamp(dto.end_date))
             .with_gpa(dto.gpa)
             .with_description(dto.description)
+            .with_is_tech_major(dto.is_tech_major or False)
+            .with_gpa_scale(dto.gpa_scale)
             .with_updated_by(updated_by)
             .build()
         )
@@ -468,6 +472,11 @@ class UpsertCvDetailHandler:
             .with_achievements(dto.achievements)
             .with_project_url(dto.project_url)
             .with_github_url(dto.github_url)
+            .with_duration_months(dto.duration_months)
+            .with_has_public_repo(dto.has_public_repo or False)
+            .with_skills_canonical(dto.skills_canonical or [])
+            .with_domains(dto.domains or [])
+            .with_technical_focus(dto.technical_focus or [])
             .with_updated_by(updated_by)
             .build()
         )
@@ -489,6 +498,7 @@ class UpsertCvDetailHandler:
             .with_credential_id(dto.credential_id)
             .with_credential_url(dto.credential_url)
             .with_description(dto.description)
+            .with_credibility_tier(dto.credibility_tier)
             .with_updated_by(updated_by)
             .build()
         )

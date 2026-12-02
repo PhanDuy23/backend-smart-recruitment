@@ -20,6 +20,7 @@ class _MockSkillModel(BaseModel):
     skill_type: int
     name: str
     description: str | None = None
+    canonical: str | None = None
     created_at: float = 0.0
     updated_at: float = 0.0
 
@@ -29,6 +30,7 @@ class _MockSkillModel(BaseModel):
             skill_type=SkillType(self.skill_type),
             name=self.name,
             description=self.description,
+            canonical=self.canonical,
             created_at=self.created_at,
             updated_at=self.updated_at,
         )
@@ -40,6 +42,7 @@ class _MockSkillModel(BaseModel):
             skill_type=int(e.skill_type),
             name=e.name,
             description=e.description,
+            canonical=e.canonical,
             created_at=e.created_at,
             updated_at=e.updated_at,
         )
@@ -49,14 +52,22 @@ class MockSkillRepository(MockRepository[Skill, _MockSkillModel], SkillRepositor
     def _to_mock_model(self, entity: Skill, **_kwargs: Any) -> _MockSkillModel:
         return _MockSkillModel.from_entity(entity)
 
-    async def get_or_create(self, name: str, skill_type: int) -> Skill:
+    async def get_or_create(
+        self,
+        name: str,
+        skill_type: int,
+        canonical: str | None = None,
+    ) -> Skill:
         for m in self._storage.values():
             if m.name == name:
+                if canonical and not m.canonical:
+                    m.canonical = canonical
                 return m.to_entity()
         skill = (
             Skill.Builder()
             .with_skill_type(SkillType(skill_type))
             .with_name(name)
+            .with_canonical(canonical)
             .build()
         )
         return await self.create(skill)

@@ -90,6 +90,8 @@ class Project:
     duration_months: int | None = None
     has_public_repo: bool = False
     skills_canonical: list[str] = field(default_factory=list)
+    # Tên kỹ năng raw do LLM nhận diện trong project này (chưa chuẩn hóa).
+    skills_used: list[str] = field(default_factory=list)
     domains: list[str] = field(default_factory=list)
     technical_focus: list[str] = field(default_factory=list)
     depth_evaluation: dict | None = None
@@ -136,6 +138,8 @@ class WorkExperience:
     # ── cv_structured v2 (Python-computed / LLM-enriched) ────────────────────
     duration_months: int | None = None
     skills_canonical: list[str] = field(default_factory=list)
+    # Tên kỹ năng raw do LLM nhận diện trong mục này (chưa chuẩn hóa).
+    skills_used: list[str] = field(default_factory=list)
     domains: list[str] = field(default_factory=list)
     technical_focus: list[str] = field(default_factory=list)
     depth_evaluation: dict | None = None
@@ -214,9 +218,6 @@ class CVProfile:
     title: str | None = None
     summary: str | None = None
     total_months_of_experience: int | None = None
-    expected_salary: Decimal | None = None
-    currency: str | None = None
-    available_from: date | None = None
     file_name: str | None = None
     file_path: str | None = None
     file_type: str | None = None

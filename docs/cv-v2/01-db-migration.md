@@ -2,13 +2,21 @@
 
 ## Tổng quan
 
-Migration này thêm các cột hỗ trợ `cv_structured` vào 6 bảng hiện có và migrate enum `employment_type` từ lowercase sang SCREAMING_CASE.
+Migration này thêm các cột hỗ trợ `cv_structured` vào 6 bảng hiện có.
+
+> **Cập nhật 2026-12-02 (đã xác minh):** Mục "migrate enum `employment_type`" dưới đây
+> **không cần thiết nữa** — PostgreSQL ENUM `employmenttype` vốn đã có label
+> SCREAMING_CASE ngay từ migration `3640515d393f_add_cv_module_tables`
+> (SQLAlchemy `Enum(EmploymentType)` lưu theo member NAME, không phải value).
+> Việc còn thiếu chỉ là đổi **value** của `EmploymentType` StrEnum trong
+> `modules/cv/domain/enums.py` sang SCREAMING_CASE (đã làm) và `GeminiCVSchema`
+> trả `FULL_TIME` (đã làm). Không cần `ALTER TYPE ... RENAME VALUE`.
 
 Tên migration file gợi ý: `h01_cv_structured_v2_columns.py`
 
 ---
 
-## 1. Migrate enum `employment_type`
+## 1. Migrate enum `employment_type` (ĐÃ HOÀN THÀNH — không cần rename)
 
 ### Hiện trạng
 

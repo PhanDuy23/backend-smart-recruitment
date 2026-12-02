@@ -28,6 +28,12 @@ from modules.cv.infrastructure.persistence.repositories.certificate_repository i
 from modules.cv.infrastructure.persistence.repositories.education_repository import (
     SQLEducationRepository,
 )
+from modules.cv.infrastructure.persistence.repositories.project_repository import (
+    SQLProjectRepository,
+)
+from modules.cv.infrastructure.persistence.repositories.work_experience_repository import (
+    SQLWorkExperienceRepository,
+)
 
 
 @pytest.mark.asyncio
@@ -57,11 +63,27 @@ async def test_upload_with_mock_gemini_persists_structured_sections(
         seen_text.append(body['contents'][0]['parts'][0]['text'])
         data = {
             'candidate': {'full_name': 'Test Candidate', 'email': 'test@example.com'},
-            'skills': [{'skill': {'name': 'Python', 'skill_type': 1}}],
-            'languages': [{'language': {'name': 'English'}, 'proficiency': 'advanced'}],
-            'projects': [{'name': 'API project'}],
+            'skills': [{'name': 'Python'}],
+            'languages': [{'name': 'English', 'proficiency': 'advanced'}],
+            'projects': [
+                {
+                    'name': 'API project',
+                    'start_date': '2024-01-01',
+                    'end_date': '2024-06-30',
+                    'github_url': 'https://github.com/test/api-project',
+                }
+            ],
             'educations': [{'institution': 'Test University', 'gpa': '3.5'}],
-            'work_experiences': [{'company_name': 'Test Company', 'is_current': True}],
+            'work_experiences': [
+                {
+                    'company_name': 'Test Company',
+                    'is_current': True,
+                    'start_date': '2024-01-01',
+                    'employment_type': 'FULL_TIME',
+                    'responsibilities': 'Xay dung API bang Python va Docker',
+                    'skills_used': ['Python', 'Docker'],
+                }
+            ],
             'certificates': [{'name': 'Test certificate', 'credential_id': 'CERT-123'}],
         }
         return httpx.Response(
@@ -110,6 +132,17 @@ async def test_upload_with_mock_gemini_persists_structured_sections(
             0
         ]
         assert certificate.credential_id == 'CERT-123'
+        work = (
+            await SQLWorkExperienceRepository(conn).all_by_cv(uploaded.cv.id)
+        )[0]
+        # v2: enum SCREAMING_CASE + canonical từ skills_used của LLM
+        assert work.employment_type.value == 'FULL_TIME'
+        assert 'python' in (work.skills_canonical or [])
+        assert 'docker' in (work.skills_canonical or [])
+        assert work.duration_months is not None and work.duration_months > 12
+        project = (await SQLProjectRepository(conn).all_by_cv(uploaded.cv.id))[0]
+        assert project.has_public_repo is True
+        assert project.duration_months == 5
     finally:
         await container.close()
         await conn.close()

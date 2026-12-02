@@ -11,6 +11,7 @@ from sqlactive import DBConnection
 from sqlalchemy import DateTime, delete, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import noload
 
 from core.logger import get_app_logger
@@ -187,6 +188,37 @@ class ExtractedCvDetailWriter:
     ) -> Result[UpsertCvDetailResult, Exception]:
         started = monotonic()
         try:
+            result: Result[UpsertCvDetailResult, Exception] | None = None
+            # A concurrent job may insert the same candidate contact between
+            # our lookup and insert; the unique index turns that into an
+            # IntegrityError. Retry once — the second attempt resolves the
+            # existing candidate by email/phone and merges into it.
+            for attempt in (1, 2):
+                try:
+                    result = await self._attempt(command, started)
+                    break
+                except IntegrityError:
+                    if attempt == 2:
+                        raise
+                    logger.warning(
+                        'Candidate contact race while saving extracted CV; '
+                        'retrying merge once.'
+                    )
+            assert result is not None
+            logger.info(
+                'Extracted CV snapshot saved',
+                cv_id=str(result.unwrap_value().cv.id),
+                duration_ms=round((monotonic() - started) * 1000, 2),
+            )
+            return result
+        except Exception as error:
+            return Err(error)
+
+    async def _attempt(
+        self, command: UpsertCvDetailCommand, started: float
+    ) -> Result[UpsertCvDetailResult, Exception]:
+        try:
+            result: Result[UpsertCvDetailResult, Exception] | None = None
             async with self.conn.async_sessionmaker() as session, session.begin():
                 # Avoid an implicit flush on each query during snapshot assembly.
                 session.autoflush = False
@@ -213,7 +245,13 @@ class ExtractedCvDetailWriter:
                     languages.setdefault(item.name, item)
                 await repos[6].prepare_names(
                     {
-                        name: {'skill_type': SkillType[item.skill_type]}
+                        name: {
+                            'skill_type': (
+                                SkillType[item.skill_type]
+                                if item.skill_type
+                                else SkillType.TECHNICAL
+                            )
+                        }
                         for name, item in skills.items()
                     }
                 )
@@ -238,11 +276,9 @@ class ExtractedCvDetailWriter:
                             delete(repo.model).where(repo.model.id.in_(repo.removed))
                         )
                 await session.flush()
-            logger.info(
-                'Extracted CV snapshot saved',
-                cv_id=str(result.unwrap_value().cv.id),
-                duration_ms=round((monotonic() - started) * 1000, 2),
-            )
             return result
+        except IntegrityError:
+            # Bubble up so handle() can retry the merge against the winner.
+            raise
         except Exception as error:
             return Err(error)

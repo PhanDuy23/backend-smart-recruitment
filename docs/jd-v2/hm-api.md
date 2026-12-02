@@ -177,10 +177,16 @@ HM gửi mô tả công việc thô, hệ thống tự động trích xuất và
 
 `description` tối thiểu 10 ký tự, tối đa 20.000 ký tự.
 
-**Response 200:** `JdResponse` với các trường được điền tự động. `id`, `created_by`, `created_at`, `updated_at` là giá trị tạm — không tồn tại trong DB.
+**Response 200:** `JdResponse` với các trường được trích xuất bởi Gemini (`JdExtractionService` — `src/modules/ai/extract/application/services/jd_extraction.py`). `id`, `created_by`, `created_at`, `updated_at` là giá trị tạm — không tồn tại trong DB. `description` trong response giữ nguyên văn bản gốc HM gửi. `scoring_weights` dùng mặc định; `benefits`/`contact_info` để HR bổ sung sau.
 
-> **Trạng thái hiện tại:** Trả hard-coded data để kiểm thử luồng API.  
-> **Kế hoạch:** Thay bằng LLM call phân tích `description` và trả về các trường đã trích xuất.
+**Error codes riêng:**
+
+| Code | Nguyên nhân |
+|---|---|
+| 502 | LLM trả dữ liệu không hợp lệ |
+| 503 | Gemini chưa cấu hình API key / quá tải / timeout |
+
+> Trích xuất thật (không còn hard-coded). Contract chi tiết với LLM: `docs/jd-v2/auto-fill-extraction.md`.
 
 ---
 

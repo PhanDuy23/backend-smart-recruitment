@@ -14,16 +14,27 @@ class SQLSkillRepository(SQLActiveRepository[Skill, SkillModel], SkillRepository
         model.skill_type = entity.skill_type
         model.name = entity.name
         model.description = entity.description
+        model.canonical = entity.canonical
 
-    async def get_or_create(self, name: str, skill_type: int) -> Skill:
+    async def get_or_create(
+        self,
+        name: str,
+        skill_type: int,
+        canonical: str | None = None,
+    ) -> Skill:
         existing = await SkillModel.filter(name=name).all()
         if existing:
-            return existing[0].to_entity()
+            model = existing[0]
+            if canonical and not model.canonical:
+                model.canonical = canonical
+                await model.save()
+            return model.to_entity()
 
         skill = (
             Skill.Builder()
             .with_name(name)
             .with_skill_type(SkillType(skill_type))
+            .with_canonical(canonical)
             .build()
         )
         return await self.create(skill)

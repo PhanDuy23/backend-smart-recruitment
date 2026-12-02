@@ -165,3 +165,77 @@ async def _check_child_queries(conn, cv_id) -> None:
         assert isinstance(await repo.all_by_cv(cv_id), list)
         await repo.delete_by_cv(cv_id)
         assert await repo.all_by_cv(cv_id) == []
+
+
+class _NoBackgroundTasks:
+    """Sentinel object: its presence enables the durable-queue path."""
+
+
+@pytest.mark.asyncio
+async def test_upload_records_job_for_durable_worker(
+    tmp_path,
+    monkeypatch,
+    mock_profile_extractor,
+) -> None:
+    """With the worker enabled, an upload must queue job.requested_by so the
+    durable worker can claim it and clean it up after crashes."""
+    session_id = uuid4()
+    actor_id = uuid4()
+    monkeypatch.setattr(
+        'modules.ai.extract.di.GeminiProfileExtractor',
+        lambda _config: mock_profile_extractor,
+    )
+    monkeypatch.setattr(
+        'modules.cv.application.use_cases.upload_and_extract_cv.ensure_session_accepts_manual_upload',
+        AsyncMock(),
+    )
+    monkeypatch.setattr(
+        'modules.cv.application.use_cases.upload_and_extract_cv.record_manual_cv_import',
+        AsyncMock(),
+    )
+    monkeypatch.setattr(
+        'modules.cv.application.use_cases.upload_cv_file.S3CvStorage.put',
+        AsyncMock(),
+    )
+    monkeypatch.setattr(
+        'modules.cv.application.use_cases.upload_cv_file.S3CvStorage.configured',
+        lambda self: None,
+    )
+    # The durable-queue path is gated by this flag (locally disabled in .env).
+    monkeypatch.setattr(
+        'core.config.settings.extraction.worker_enabled', True
+    )
+    conn = DBConnection('sqlite+aiosqlite:///:memory:')
+    await conn.init_db(BaseModel)
+    db_provider = Provider(scope=Scope.APP)
+    db_provider.provide(lambda: conn, provides=DBConnection)
+    container = make_async_container(db_provider, cv_file_provider, extract_provider)
+    try:
+        handler = await container.get(UploadAndExtractCvHandler)
+        sample = Path(__file__).parents[1] / 'fixtures' / 'cv' / 'Sample CV.docx'
+
+        result = await handler.handle(
+            UploadCvFileCommand(
+                original_filename=sample.name,
+                file_content=sample.read_bytes(),
+                recruitment_session_id=session_id,
+                created_by=actor_id,
+            ),
+            background_tasks=_NoBackgroundTasks(),
+        )
+        assert result, str(result.unwrap_error()) if not result else ''
+        uploaded = result.unwrap_value()
+        # Nothing is extracted in-process; the file waits for the worker.
+        assert uploaded.cv_file.processing_status.value == 'pending'
+        assert uploaded.cv_file.extracted_text is None
+        assert uploaded.cv.processing_status.value == 'pending'
+
+        row = await SQLCvFileRepository(conn).get_by_id(uploaded.cv_file.id)
+        job = (row.extraction_report or {}).get('job')
+        assert job and job['requested_by'] == str(actor_id)
+        assert (row.extraction_report or {}).get('stage') == 'queued'
+        # No candidate contact merge happened yet (upload-only placeholder).
+        assert uploaded.candidate.full_name == 'Sample CV'
+    finally:
+        await container.close()
+        await conn.close()

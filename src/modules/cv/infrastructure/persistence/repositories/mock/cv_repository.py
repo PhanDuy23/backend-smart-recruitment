@@ -1,6 +1,5 @@
 """Mock in-memory repository cho Cv — dùng trong test."""
 
-from decimal import Decimal
 from typing import Any
 from uuid import UUID
 
@@ -23,9 +22,6 @@ class _MockCvModel(BaseModel):
     note: str | None = None
     interview_schedule: str | None = None
     total_months_of_experience: int | None = None
-    expected_salary: Decimal | None = None
-    currency: str | None = None
-    available_from: float | None = None
     processing_status: str = CvProcessingStatus.PENDING
     status: str = CvStatus.DRAFT
     created_by: UUID | None = None
@@ -45,9 +41,6 @@ class _MockCvModel(BaseModel):
             note=self.note,
             interview_schedule=self.interview_schedule,
             total_months_of_experience=self.total_months_of_experience,
-            expected_salary=self.expected_salary,
-            currency=self.currency,
-            available_from=self.available_from,
             processing_status=self.processing_status,  # type: ignore[arg-type]
             status=self.status,  # type: ignore[arg-type]
             created_by=self.created_by,
@@ -69,9 +62,6 @@ class _MockCvModel(BaseModel):
             note=entity.note,
             interview_schedule=entity.interview_schedule,
             total_months_of_experience=entity.total_months_of_experience,
-            expected_salary=entity.expected_salary,
-            currency=entity.currency,
-            available_from=entity.available_from,
             processing_status=entity.processing_status.value,
             status=entity.status.value,
             created_by=entity.created_by,

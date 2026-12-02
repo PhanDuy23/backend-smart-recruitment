@@ -66,8 +66,9 @@ def map_extracted_profile(
             skill_id=str(uuid4()),
             name=item.skill.name,
             skill_type=SkillType(item.skill.skill_type or SkillType.TECHNICAL).name,
-            description=item.skill.description,
+            description=None,
             months_of_experience=item.months_of_experience,
+            canonical=item.skill.canonical,
         )
         for item in profile.skills
         if item.skill and item.skill.name
@@ -92,9 +93,9 @@ def map_extracted_profile(
         title=profile.title or cv.title,
         summary=profile.summary,
         total_months_of_experience=profile.total_months_of_experience,
-        expected_salary=profile.expected_salary,
-        currency=profile.currency,
-        available_from=_timestamp(profile.available_from),
+        expected_salary=None,
+        currency=None,
+        available_from=None,
         processing_status=cv.processing_status.value,
         status=cv.status.value,
         candidate=CandidateDTO(**candidate_data),
