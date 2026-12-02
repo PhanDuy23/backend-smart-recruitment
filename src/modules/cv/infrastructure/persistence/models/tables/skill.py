@@ -25,6 +25,9 @@ class SkillModel(BaseModel):
     name: Mapped[str] = mapped_column(String(100), nullable=False)
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
 
+    # ── cv_structured v2 ──────────────────────────────────────────────────────
+    canonical: Mapped[str | None] = mapped_column(String(100), nullable=True)
+
     # ── Relationships ──────────────────────────────────────────────────────────
     cv_skills: Mapped[list['CvSkillModel']] = relationship(
         'CvSkillModel',
@@ -38,6 +41,7 @@ class SkillModel(BaseModel):
             skill_type=self.skill_type,
             name=self.name,
             description=self.description,
+            canonical=self.canonical,
             created_at=self.created_at.timestamp(),
             updated_at=self.updated_at.timestamp(),
         )
@@ -49,6 +53,7 @@ class SkillModel(BaseModel):
             skill_type=entity.skill_type,
             name=entity.name,
             description=entity.description,
+            canonical=entity.canonical,
         )
 
 

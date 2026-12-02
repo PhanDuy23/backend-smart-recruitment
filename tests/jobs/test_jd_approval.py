@@ -174,8 +174,8 @@ async def test_update_jd_skills_config():
         )
     )
     result = await service.update(jd.created_by, jd.id, dto)
-    assert 'Python' in result.skills_config.skills
-    assert 'Redis' in result.skills_config.skills
+    assert 'Python' in {s.name for s in result.skills_config.must_have_skills}
+    assert 'Redis' in {s.name for s in result.skills_config.nice_to_have_skills}
 
 
 @pytest.mark.asyncio
@@ -383,7 +383,7 @@ async def test_request_changes_and_resubmit():
             )
         )
     )
-    assert 'Terraform' in updated.skills_config.skills
+    assert 'Terraform' in {s.name for s in updated.skills_config.must_have_skills}
 
     # HM gửi lại
     resubmitted = await hm_service.submit(hm_id, jd.id)

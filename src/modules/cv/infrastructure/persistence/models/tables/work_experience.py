@@ -1,11 +1,13 @@
 from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
-from sqlalchemy import DateTime, Enum, ForeignKey, String, Text
+from sqlalchemy import DateTime, Enum, ForeignKey, Integer, String, Text
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from modules.cv.domain.entities import WorkExperience
 from modules.cv.domain.enums import EmploymentType
+from modules.cv.domain.value_objects import DepthEvaluation
 from modules.cv.infrastructure.persistence.models.orm import BaseModel
 
 
@@ -36,6 +38,13 @@ class WorkExperienceModel(BaseModel):
     created_by: Mapped[UUID | None] = mapped_column(nullable=True)
     updated_by: Mapped[UUID | None] = mapped_column(nullable=True)
 
+    # ── cv_structured v2 ──────────────────────────────────────────────────────
+    duration_months: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    skills_canonical: Mapped[list] = mapped_column(JSONB, nullable=False, default=list)
+    domains: Mapped[list] = mapped_column(JSONB, nullable=False, default=list)
+    technical_focus: Mapped[list] = mapped_column(JSONB, nullable=False, default=list)
+    depth_evaluation: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
+
     # ── Relationships ──────────────────────────────────────────────────────────
     cv: Mapped['CvModel'] = relationship(  # noqa: F821
         'CvModel',
@@ -44,6 +53,10 @@ class WorkExperienceModel(BaseModel):
     )
 
     def to_entity(self) -> WorkExperience:
+        depth = (
+            DepthEvaluation(**self.depth_evaluation)
+            if self.depth_evaluation else None
+        )
         return WorkExperience(
             id=self.id,
             cv_id=self.cv_id,
@@ -57,6 +70,11 @@ class WorkExperienceModel(BaseModel):
             description=self.description,
             responsibilities=self.responsibilities,
             achievements=self.achievements,
+            duration_months=self.duration_months,
+            skills_canonical=self.skills_canonical or [],
+            domains=self.domains or [],
+            technical_focus=self.technical_focus or [],
+            depth_evaluation=depth,
             created_by=self.created_by,
             updated_by=self.updated_by,
             created_at=self.created_at.timestamp(),
@@ -65,6 +83,7 @@ class WorkExperienceModel(BaseModel):
 
     @classmethod
     def from_entity(cls, entity: WorkExperience) -> 'WorkExperienceModel':
+        import dataclasses
         return cls(
             id=entity.id,
             cv_id=entity.cv_id,
@@ -74,18 +93,24 @@ class WorkExperienceModel(BaseModel):
             location=entity.location,
             start_date=(
                 datetime.fromtimestamp(entity.start_date, tz=UTC)
-                if entity.start_date
-                else None
+                if entity.start_date else None
             ),
             end_date=(
                 datetime.fromtimestamp(entity.end_date, tz=UTC)
-                if entity.end_date
-                else None
+                if entity.end_date else None
             ),
             is_current=entity.is_current,
             description=entity.description,
             responsibilities=entity.responsibilities,
             achievements=entity.achievements,
+            duration_months=entity.duration_months,
+            skills_canonical=entity.skills_canonical,
+            domains=entity.domains,
+            technical_focus=entity.technical_focus,
+            depth_evaluation=(
+                dataclasses.asdict(entity.depth_evaluation)
+                if entity.depth_evaluation else None
+            ),
             created_by=entity.created_by,
             updated_by=entity.updated_by,
         )

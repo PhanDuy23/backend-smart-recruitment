@@ -16,6 +16,9 @@ class CertificateDTO(EntityResponseDTO):
     credential_url: str | None
     description: str | None
 
+    # ── cv_structured v2 ──────────────────────────────────────────────────────
+    credibility_tier: str | None = None
+
     @classmethod
     def from_entity(cls, e: Certificate) -> CertificateDTO:
         return cls(
@@ -27,6 +30,7 @@ class CertificateDTO(EntityResponseDTO):
             credential_id=e.credential_id,
             credential_url=e.credential_url,
             description=e.description,
+            credibility_tier=e.credibility_tier,
             created_at=to_api_datetime(e.created_at),
             updated_at=to_api_datetime(e.updated_at),
         )

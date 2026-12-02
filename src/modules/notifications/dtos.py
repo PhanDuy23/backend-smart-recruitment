@@ -18,7 +18,7 @@ class NotificationResponse(BaseModel):
 
 
 class ReadAllRequest(BaseModel):
-    model_config = ConfigDict(extra='forbid')
+    model_config = ConfigDict(extra='ignore')
     before: AwareDatetime = Field(
         description='Mark notifications created at or before this UTC-aware timestamp.'
     )

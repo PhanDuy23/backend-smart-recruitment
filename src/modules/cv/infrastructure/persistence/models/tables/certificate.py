@@ -30,6 +30,9 @@ class CertificateModel(BaseModel):
     created_by: Mapped[UUID | None] = mapped_column(nullable=True)
     updated_by: Mapped[UUID | None] = mapped_column(nullable=True)
 
+    # ── cv_structured v2 ──────────────────────────────────────────────────────
+    credibility_tier: Mapped[str | None] = mapped_column(String(30), nullable=True)
+
     # ── Relationships ──────────────────────────────────────────────────────────
     cv: Mapped['CvModel'] = relationship(  # noqa: F821
         'CvModel',
@@ -50,6 +53,7 @@ class CertificateModel(BaseModel):
             credential_id=self.credential_id,
             credential_url=self.credential_url,
             description=self.description,
+            credibility_tier=self.credibility_tier,
             created_by=self.created_by,
             updated_by=self.updated_by,
             created_at=self.created_at.timestamp(),
@@ -65,17 +69,16 @@ class CertificateModel(BaseModel):
             issuing_organization=entity.issuing_organization,
             issue_date=(
                 datetime.fromtimestamp(entity.issue_date, tz=UTC)
-                if entity.issue_date
-                else None
+                if entity.issue_date else None
             ),
             expiration_date=(
                 datetime.fromtimestamp(entity.expiration_date, tz=UTC)
-                if entity.expiration_date
-                else None
+                if entity.expiration_date else None
             ),
             credential_id=entity.credential_id,
             credential_url=entity.credential_url,
             description=entity.description,
+            credibility_tier=entity.credibility_tier,
             created_by=entity.created_by,
             updated_by=entity.updated_by,
         )

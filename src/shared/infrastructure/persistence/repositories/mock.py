@@ -1,4 +1,5 @@
 from abc import abstractmethod
+from collections.abc import Sequence
 from typing import Any
 from uuid import UUID
 
@@ -55,6 +56,14 @@ class MockRepository[TEntity: Entity, TMockModel: BaseModel](RepositoryABC[TEnti
         """Tìm entity theo khóa chính. Trả về None nếu không tìm thấy."""
         model = self._storage.get(id_)
         return model.to_entity() if model else None  # type: ignore[union-attr]
+
+    async def get_by_ids(self, ids: Sequence[UUID]) -> dict[UUID, TEntity]:
+        """Lấy nhiều entity theo danh sách khóa chính. Trả về dict id -> entity."""
+        return {
+            id_: model.to_entity()  # type: ignore[union-attr]
+            for id_, model in self._storage.items()
+            if id_ in set(ids)
+        }
 
     async def all(self, odata_options: ODataQueryOptions) -> list[TEntity]:
         """Lấy danh sách entity có hỗ trợ skip/top từ OData."""

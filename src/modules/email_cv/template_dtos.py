@@ -44,7 +44,7 @@ def validate_template(value: str) -> str:
 
 
 class SaveEmailTemplate(BaseModel):
-    model_config = ConfigDict(extra='forbid', str_strip_whitespace=True)
+    model_config = ConfigDict(extra='ignore', str_strip_whitespace=True)
     name: str = Field(min_length=1, max_length=120)
     kind: Literal['INTERVIEW_INVITATION'] = 'INTERVIEW_INVITATION'
     subject: str = Field(min_length=1, max_length=200)

@@ -3,6 +3,7 @@ from decimal import Decimal
 from uuid import UUID, uuid4
 
 from sqlalchemy import Integer, DateTime, Enum, ForeignKey, Numeric, String, Text
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from modules.cv.domain.entities import Cv
@@ -67,6 +68,12 @@ class CvModel(BaseModel):
     deleted_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True, default=None
     )
+    cv_structured_json: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
+
+    # ── cv_structured v2 aggregates ──────────────────────────────────────────
+    experience_stats: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
+    proven_skills: Mapped[list] = mapped_column(JSONB, nullable=False, default=list)
+    red_flags: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
 
     # ── Relationships ──────────────────────────────────────────────────────────
     candidate: Mapped['CandidateModel'] = relationship(  # noqa: F821
@@ -140,6 +147,10 @@ class CvModel(BaseModel):
             deleted_at=self.deleted_at.timestamp() if self.deleted_at else None,
             created_at=self.created_at.timestamp(),
             updated_at=self.updated_at.timestamp(),
+            cv_structured_json=self.cv_structured_json,
+            experience_stats=self.experience_stats,
+            proven_skills=self.proven_skills or [],
+            red_flags=self.red_flags,
         )
 
     @classmethod
@@ -170,4 +181,5 @@ class CvModel(BaseModel):
                 if entity.deleted_at
                 else None
             ),
+            cv_structured_json=entity.cv_structured_json,
         )

@@ -20,7 +20,12 @@ from modules.cv.domain.interfaces.work_experience_repository import (
 )
 from modules.cv.presentation.dtos.candidate import CandidateDTO
 from modules.cv.presentation.dtos.certificate import CertificateDTO
-from modules.cv.presentation.dtos.cv_detail import CvDetailDTO
+from modules.cv.presentation.dtos.cv_detail import (
+    CvDetailDTO,
+    ExperienceStatsDTO,
+    ProvenSkillDTO,
+    RedFlagsDTO,
+)
 from modules.cv.presentation.dtos.cv_file import CvFileDTO
 from modules.cv.presentation.dtos.education import EducationDTO
 from modules.cv.presentation.dtos.language import LanguageDetailDTO
@@ -57,6 +62,32 @@ class RepositoryCvDetailLoader:
         self._cv_lang_repo = cv_language_repo
         self._lang_repo = language_repo
 
+    async def _load_skills(self, cv_id: UUID) -> list[SkillDetailDTO]:
+        cv_skills = await self._cv_skill_repo.all_by_cv(cv_id)
+        if not cv_skills:
+            return []
+        skill_map = await self._skill_repo.get_by_ids(
+            [cv_skill.skill_id for cv_skill in cv_skills]
+        )
+        return [
+            SkillDetailDTO.from_entities(cv_skill, skill_map[cv_skill.skill_id])
+            for cv_skill in cv_skills
+            if cv_skill.skill_id in skill_map
+        ]
+
+    async def _load_languages(self, cv_id: UUID) -> list[LanguageDetailDTO]:
+        cv_langs = await self._cv_lang_repo.all_by_cv(cv_id)
+        if not cv_langs:
+            return []
+        language_map = await self._lang_repo.get_by_ids(
+            [cv_lang.language_id for cv_lang in cv_langs]
+        )
+        return [
+            LanguageDetailDTO.from_entities(cv_lang, language_map[cv_lang.language_id])
+            for cv_lang in cv_langs
+            if cv_lang.language_id in language_map
+        ]
+
     async def load(self, cv_id: UUID) -> CvDetailDTO | None:
         cv = await self._cv_repo.get_by_id(cv_id)
         if cv is None:
@@ -86,21 +117,18 @@ class RepositoryCvDetailLoader:
             for item in await self._cert_repo.all_by_cv(cv_id)
         ]
 
-        skills: list[SkillDetailDTO] = []
-        for cv_skill in await self._cv_skill_repo.all_by_cv(cv_id):
-            skill = await self._skill_repo.get_by_id(cv_skill.skill_id)
-            if skill is None:
-                continue
-            skills.append(SkillDetailDTO.from_entities(cv_skill, skill))
-
-        languages: list[LanguageDetailDTO] = []
-        for cv_lang in await self._cv_lang_repo.all_by_cv(cv_id):
-            language = await self._lang_repo.get_by_id(cv_lang.language_id)
-            if language is None:
-                continue
-            languages.append(LanguageDetailDTO.from_entities(cv_lang, language))
+        skills = await self._load_skills(cv_id)
+        languages = await self._load_languages(cv_id)
 
         now = datetime.now(UTC)
+        exp_stats = None
+        if cv.experience_stats:
+            exp_stats = ExperienceStatsDTO(**cv.experience_stats)
+        proven = [ProvenSkillDTO(**p) for p in (cv.proven_skills or [])]
+        flags = None
+        if cv.red_flags:
+            flags = RedFlagsDTO(**cv.red_flags)
+
         return CvDetailDTO(
             id=str(cv.id),
             recruitment_session_id=cv.recruitment_session_id,
@@ -126,4 +154,7 @@ class RepositoryCvDetailLoader:
             skills=skills,
             languages=languages,
             jd_match=None,
+            experience_stats=exp_stats,
+            proven_skills=proven,
+            red_flags=flags,
         )

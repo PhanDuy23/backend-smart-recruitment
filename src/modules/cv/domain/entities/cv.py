@@ -26,6 +26,13 @@ class Cv(Entity):
     processing_status: CvProcessingStatus = CvProcessingStatus.PENDING
     status: CvStatus = CvStatus.DRAFT
 
+    cv_structured_json: dict | None = None  # Enriched cv_structured snapshot (JSONB)
+
+    # ── cv_structured v2 aggregates (Python-computed) ────────────────────────
+    experience_stats: dict | None = None
+    proven_skills: list = Field(default_factory=list)
+    red_flags: dict | None = None
+
     created_by: UUID | None = None
     updated_by: UUID | None = None
     deleted_at: float | None = None  # Unix timestamp, None = not deleted
@@ -55,6 +62,10 @@ class Cv(Entity):
             self._available_from = None
             self._processing_status = CvProcessingStatus.PENDING
             self._status = CvStatus.DRAFT
+            self._cv_structured_json = None
+            self._experience_stats = None
+            self._proven_skills: list = []
+            self._red_flags = None
             self._created_by = None
             self._updated_by = None
             self._deleted_at = None
@@ -115,6 +126,22 @@ class Cv(Entity):
             self._status = status
             return self
 
+        def with_cv_structured_json(self, cv_structured_json: dict | None) -> Self:
+            self._cv_structured_json = cv_structured_json
+            return self
+
+        def with_experience_stats(self, experience_stats: dict | None) -> Self:
+            self._experience_stats = experience_stats
+            return self
+
+        def with_proven_skills(self, proven_skills: list) -> Self:
+            self._proven_skills = proven_skills
+            return self
+
+        def with_red_flags(self, red_flags: dict | None) -> Self:
+            self._red_flags = red_flags
+            return self
+
         def with_created_by(self, created_by: UUID | None) -> Self:
             self._created_by = created_by
             return self
@@ -144,6 +171,10 @@ class Cv(Entity):
                     'available_from': self._available_from,
                     'processing_status': self._processing_status,
                     'status': self._status,
+                    'cv_structured_json': self._cv_structured_json,
+                    'experience_stats': self._experience_stats,
+                    'proven_skills': self._proven_skills,
+                    'red_flags': self._red_flags,
                     'created_by': self._created_by,
                     'updated_by': self._updated_by,
                     'deleted_at': self._deleted_at,

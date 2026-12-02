@@ -48,12 +48,10 @@ def _jd_response(**overrides) -> JdResponse:
         skills_config=SkillsConfigResponseDTO(
             must_have_skills=[],
             nice_to_have_skills=[],
-            skills=['Python', 'FastAPI'],
         ),
         domains=['Fintech'],
         technical_focus=['api_design'],
         description='Develop RESTful APIs',
-        required_experience='2 years',
         benefits=None,
         education=EducationRequirementDTO(),
         languages=[],
@@ -129,27 +127,34 @@ def test_create_jd_missing_role_returns_422():
     assert resp.status_code == 422
 
 
-def test_create_jd_extra_field_forbidden():
-    svc = SimpleNamespace(create=AsyncMock())
+def test_create_jd_extra_field_ignored():
+    """Field thừa bị bỏ qua (extra='ignore') — request vẫn thành công."""
+    jd = _jd_response()
+    svc = SimpleNamespace(create=AsyncMock(return_value=jd))
     client, _ = _make_hm_client(svc)
 
     resp = client.post(PREFIX_HM, json={
         'role': 'Dev',
-        'contact_email': 'hr@co.com',  # trường bị forbid với HM
+        'contact_email': 'hr@co.com',  # field không thuộc CreateJdRequest
     })
-    assert resp.status_code == 422
+    assert resp.status_code == 201
+    sent_dto = svc.create.call_args.args[1]
+    assert sent_dto.role == 'Dev'
+    assert not hasattr(sent_dto, 'contact_email')
 
 
-def test_create_jd_contact_info_not_accepted():
-    """HM không được gửi contact_info vào CreateJdRequest."""
-    svc = SimpleNamespace(create=AsyncMock())
+def test_create_jd_contact_info_ignored():
+    """contact_info không thuộc CreateJdRequest — bị bỏ qua, không 422."""
+    jd = _jd_response()
+    svc = SimpleNamespace(create=AsyncMock(return_value=jd))
     client, _ = _make_hm_client(svc)
 
     resp = client.post(PREFIX_HM, json={
         'role': 'Dev',
         'contact_info': {'contact_email': 'hr@co.com'},
     })
-    assert resp.status_code == 422
+    assert resp.status_code == 201
+    assert svc.create.await_count == 1
 
 
 # ---------------------------------------------------------------------------

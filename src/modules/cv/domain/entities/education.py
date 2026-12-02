@@ -19,6 +19,10 @@ class Education(Entity):
     gpa: Decimal | None = None
     description: str | None = None
 
+    # ── cv_structured v2 fields (Python-computed) ─────────────────────────────
+    is_tech_major: bool = False
+    gpa_scale: float | None = None
+
     created_by: UUID | None = None
     updated_by: UUID | None = None
 
@@ -34,6 +38,8 @@ class Education(Entity):
             self._end_date = None
             self._gpa = None
             self._description = None
+            self._is_tech_major = False
+            self._gpa_scale = None
             self._created_by = None
             self._updated_by = None
 
@@ -69,6 +75,14 @@ class Education(Entity):
             self._description = description
             return self
 
+        def with_is_tech_major(self, is_tech_major: bool) -> Self:
+            self._is_tech_major = is_tech_major
+            return self
+
+        def with_gpa_scale(self, gpa_scale: float | None) -> Self:
+            self._gpa_scale = gpa_scale
+            return self
+
         def with_created_by(self, created_by: UUID | None) -> Self:
             self._created_by = created_by
             return self
@@ -89,6 +103,8 @@ class Education(Entity):
                     'end_date': self._end_date,
                     'gpa': self._gpa,
                     'description': self._description,
+                    'is_tech_major': self._is_tech_major,
+                    'gpa_scale': self._gpa_scale,
                     'created_by': self._created_by,
                     'updated_by': self._updated_by,
                 }

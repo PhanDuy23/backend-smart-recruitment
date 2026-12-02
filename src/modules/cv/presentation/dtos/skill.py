@@ -22,6 +22,9 @@ class SkillDetailDTO(ResponseDTO):
     description: str | None
     months_of_experience: int | None
 
+    # ── cv_structured v2 ──────────────────────────────────────────────────────
+    canonical: str | None = None
+
     @classmethod
     def from_entities(cls, cv_skill: CvSkill, skill: Skill) -> SkillDetailDTO:
         return cls(
@@ -31,4 +34,5 @@ class SkillDetailDTO(ResponseDTO):
             name=skill.name,
             description=skill.description,
             months_of_experience=cv_skill.months_of_experience,
+            canonical=skill.canonical,
         )

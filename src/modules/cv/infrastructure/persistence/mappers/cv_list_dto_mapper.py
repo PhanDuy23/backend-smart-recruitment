@@ -20,8 +20,12 @@ from modules.cv.infrastructure.persistence.models.tables.work_experience import 
 )
 from modules.cv.presentation.dtos.candidate import CandidateDTO
 from modules.cv.presentation.dtos.certificate import CertificateDTO
-from modules.cv.presentation.dtos.cv_detail import CvDetailDTO
-from modules.cv.presentation.dtos.jd_cv_match import JdCvMatchDTO
+from modules.cv.presentation.dtos.cv_detail import (
+    CvDetailDTO,
+    ExperienceStatsDTO,
+    ProvenSkillDTO,
+    RedFlagsDTO,
+)
 from modules.cv.presentation.dtos.cv_file import CvFileDTO
 from modules.cv.presentation.dtos.cv_level import CvLevelDTO
 from modules.cv.presentation.dtos.cv_list_summary import (
@@ -30,6 +34,7 @@ from modules.cv.presentation.dtos.cv_list_summary import (
     SkillPreviewDTO,
 )
 from modules.cv.presentation.dtos.education import EducationDTO
+from modules.cv.presentation.dtos.jd_cv_match import JdCvMatchDTO
 from modules.cv.presentation.dtos.language import LanguageDetailDTO
 from modules.cv.presentation.dtos.project import ProjectDTO
 from modules.cv.presentation.dtos.skill import SkillDetailDTO
@@ -84,6 +89,11 @@ def _work_experience_dto(we: WorkExperienceModel) -> WorkExperienceDTO:
         description=we.description,
         responsibilities=we.responsibilities,
         achievements=we.achievements,
+        duration_months=we.duration_months,
+        skills_canonical=we.skills_canonical or [],
+        domains=we.domains or [],
+        technical_focus=we.technical_focus or [],
+        depth_evaluation=we.depth_evaluation,
         created_at=we.created_at,
         updated_at=we.updated_at,
     )
@@ -99,6 +109,8 @@ def _education_dto(edu: EducationModel) -> EducationDTO:
         end_date=edu.end_date,
         gpa=edu.gpa,
         description=edu.description,
+        is_tech_major=edu.is_tech_major,
+        gpa_scale=float(edu.gpa_scale) if edu.gpa_scale is not None else None,
         created_at=edu.created_at,
         updated_at=edu.updated_at,
     )
@@ -117,6 +129,12 @@ def _project_dto(project: ProjectModel) -> ProjectDTO:
         achievements=project.achievements,
         project_url=project.project_url,
         github_url=project.github_url,
+        duration_months=project.duration_months,
+        has_public_repo=project.has_public_repo,
+        skills_canonical=project.skills_canonical or [],
+        domains=project.domains or [],
+        technical_focus=project.technical_focus or [],
+        depth_evaluation=project.depth_evaluation,
         created_at=project.created_at,
         updated_at=project.updated_at,
     )
@@ -132,6 +150,7 @@ def _certificate_dto(cert: CertificateModel) -> CertificateDTO:
         credential_id=cert.credential_id,
         credential_url=cert.credential_url,
         description=cert.description,
+        credibility_tier=cert.credibility_tier,
         created_at=cert.created_at,
         updated_at=cert.updated_at,
     )
@@ -224,6 +243,14 @@ def to_cv_detail_dto(
         msg = f'CV {cv.id} has no candidate loaded'
         raise ValueError(msg)
 
+    exp_stats = None
+    if cv.experience_stats:
+        exp_stats = ExperienceStatsDTO(**cv.experience_stats)
+    proven = [ProvenSkillDTO(**p) for p in (cv.proven_skills or [])]
+    flags = None
+    if cv.red_flags:
+        flags = RedFlagsDTO(**cv.red_flags)
+
     return CvDetailDTO(
         id=str(cv.id),
         recruitment_session_id=cv.recruitment_session_id,
@@ -249,6 +276,9 @@ def to_cv_detail_dto(
         skills=_skills_detail(cv),
         languages=_languages_detail(cv),
         jd_match=jd_match,
+        experience_stats=exp_stats,
+        proven_skills=proven,
+        red_flags=flags,
     )
 
 
