@@ -79,7 +79,7 @@ def validate_current_cv(
 ) -> None:
     if (cv.deleted_at, cv.recruitment_session_id) != (None, rec.id):
         raise JdError(409, 'CV đã thay đổi, cần kiểm tra lại.')
-    if sending and cv.status != CvStatus.CV_PASSED:
+    if sending and cv.status not in (CvStatus.CV_PASSED, CvStatus.INTERVIEW_PASSED):
         raise JdError(409, 'CV phải đạt vòng hồ sơ trước khi gửi thư mời.')
 
 
