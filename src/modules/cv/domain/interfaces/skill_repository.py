@@ -11,7 +11,7 @@ class SkillRepositoryABC(RepositoryABC[Skill]):
     async def get_or_create(
         self,
         name: str,
-        skill_type: int,
+        skill_type: str,
         canonical: str | None = None,
     ) -> Skill:
         """Return existing skill by (name) or create if not found."""

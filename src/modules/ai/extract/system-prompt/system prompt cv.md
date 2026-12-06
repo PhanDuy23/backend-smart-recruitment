@@ -7,7 +7,7 @@ Read the CV text in the user message and return ONE JSON object matching the sch
 - Extract only what the CV explicitly states. Never infer or fabricate.
 - Language rule: if the CV is Vietnamese, every free-text value in the response must be Vietnamese; if the CV is English, free-text values must be English; any other input language → respond in English.
 - Missing scalar → `null`. Missing array → `[]`.
-- Dates: `DD-MM-YYYY`. "March 2024" → `01-04-2024`. "2024" → `2024`.
+- Dates: `YYYY-MM-DD`. "March 2024" → `2024-03-01`. Year-only "2024" → `2024-01-01`.
 - Skill names: copy exactly as written (keep "ReactJS", not "React"). The backend normalizes them.
 - Output valid JSON: no trailing commas, no markdown fences, no comments.
 - Deduplicate arrays case-insensitively (skills, languages).

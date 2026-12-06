@@ -1,5 +1,4 @@
 from modules.cv.domain.entities.skill import Skill
-from modules.cv.domain.enums import SkillType
 from modules.cv.domain.interfaces.skill_repository import SkillRepositoryABC
 from modules.cv.infrastructure.persistence.models.tables.skill import SkillModel
 from shared.infrastructure.persistence.repositories.sqlactive import SQLActiveRepository
@@ -19,7 +18,7 @@ class SQLSkillRepository(SQLActiveRepository[Skill, SkillModel], SkillRepository
     async def get_or_create(
         self,
         name: str,
-        skill_type: int,
+        skill_type: str,
         canonical: str | None = None,
     ) -> Skill:
         existing = await SkillModel.filter(name=name).all()
@@ -33,7 +32,7 @@ class SQLSkillRepository(SQLActiveRepository[Skill, SkillModel], SkillRepository
         skill = (
             Skill.Builder()
             .with_name(name)
-            .with_skill_type(SkillType(skill_type))
+            .with_skill_type(skill_type)
             .with_canonical(canonical)
             .build()
         )

@@ -1,9 +1,16 @@
-from enum import IntEnum, StrEnum
+from enum import StrEnum
 
 
-class SkillType(IntEnum):
-    TECHNICAL = 1
-    SOFT = 2
+class SkillType(StrEnum):
+    FRONTEND = 'frontend'
+    BACKEND = 'backend'
+    DATABASE = 'database'
+    DEVOPS = 'devops'
+    DATA = 'data'
+    MOBILE = 'mobile'
+    TESTING = 'testing'
+    SOFT = 'soft'
+    OTHER = 'other'
 
 
 class EmploymentType(StrEnum):

@@ -1,9 +1,8 @@
 from uuid import UUID, uuid4
 
 from sqlalchemy import (
-    Integer,
-    Enum,
     ForeignKey,
+    Integer,
     String,
     Text,
     UniqueConstraint,
@@ -21,7 +20,7 @@ class SkillModel(BaseModel):
 
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
 
-    skill_type: Mapped[SkillType] = mapped_column(Enum(SkillType), nullable=False)
+    skill_type: Mapped[str] = mapped_column(String(50), nullable=False, default=SkillType.OTHER)
     name: Mapped[str] = mapped_column(String(100), nullable=False)
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
 

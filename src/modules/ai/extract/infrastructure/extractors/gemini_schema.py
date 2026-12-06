@@ -233,6 +233,125 @@ class GeminiCVSchema(Section):
         return profile
 
 
+# ── Lenient variants (validators preserved but not enforced) ─────────────────
+# These subclasses disable cross-field date/state checks so that Gemini
+# responses with hallucinated date ordering are accepted instead of rejected.
+# The original validator methods remain on the parent classes and can be
+# re-enabled by switching back to the strict classes.
+
+
+class DatedSectionLenient(DatedSection):
+    @model_validator(mode='after')
+    def validate_dates(self) -> Self:  # type: ignore[override]
+        return self
+
+
+class ProjectSchemaLenient(DatedSectionLenient):
+    name: Name | None = None
+    description: str | None = None
+    role: Name | None = None
+    team_size: Annotated[int, Field(gt=0, strict=True)] | None = None
+    responsibilities: str | None = None
+    achievements: str | None = None
+    project_url: URL | None = None
+    github_url: URL | None = None
+    domains: list[Name] = Field(default_factory=list, max_length=10)
+    technical_focus: list[Name] = Field(default_factory=list, max_length=10)
+    skills_used: list[Name] = Field(default_factory=list, max_length=30)
+
+
+class EducationSchemaLenient(DatedSectionLenient):
+    institution: Name | None = None
+    degree: Name | None = None
+    field_of_study: Name | None = None
+    gpa: Amount | None = None
+    gpa_scale: Amount | None = None
+    description: str | None = None
+
+
+class WorkSchemaLenient(DatedSectionLenient):
+    company_name: Name | None = None
+    position: Name | None = None
+    employment_type: (
+        Literal[
+            'FULL_TIME',
+            'PART_TIME',
+            'CONTRACT',
+            'INTERNSHIP',
+            'FREELANCE',
+        ]
+        | None
+    ) = None
+    location: Name | None = None
+    is_current: Annotated[bool, Field(strict=True)] | None = None
+    description: str | None = None
+    responsibilities: str | None = None
+    achievements: str | None = None
+    domains: list[Name] = Field(default_factory=list, max_length=10)
+    technical_focus: list[Name] = Field(default_factory=list, max_length=10)
+    skills_used: list[Name] = Field(default_factory=list, max_length=30)
+
+    @model_validator(mode='after')
+    def validate_current_work(self) -> Self:  # type: ignore[override]
+        return self
+
+
+class CertificateSchemaLenient(CertificateSchema):
+    @model_validator(mode='after')
+    def validate_dates(self) -> Self:  # type: ignore[override]
+        return self
+
+
+class GeminiCVSchemaLenient(Section):
+    """Same as GeminiCVSchema but cross-field date validators do not raise."""
+
+    title: Name | None = None
+    summary: str | None = None
+    total_months_of_experience: Months | None = None
+    candidate: CandidateSchema
+    skills: list[SkillSchema]
+    languages: list[LanguageSchema]
+    projects: list[ProjectSchemaLenient]
+    educations: list[EducationSchemaLenient]
+    work_experiences: list[WorkSchemaLenient]
+    certificates: list[CertificateSchemaLenient]
+
+    def to_profile(self) -> CVProfile:
+        """Delegate to GeminiCVSchema.to_profile logic via model_dump round-trip."""
+        from modules.ai.extract.domain.cv_profile import CVLanguage, CVSkill, Language, Skill  # noqa: PLC0415
+
+        cv_skills: list[CVSkill] = []
+        seen_skills: set[str] = set()
+        for item in self.skills:
+            key = item.name.casefold()
+            if key in seen_skills:
+                continue
+            seen_skills.add(key)
+            cv_skills.append(CVSkill(
+                skill=Skill(name=item.name),
+                months_of_experience=item.months_of_experience,
+            ))
+
+        cv_languages: list[CVLanguage] = []
+        seen_langs: set[str] = set()
+        for item in self.languages:
+            key = item.name.casefold()
+            if key in seen_langs:
+                continue
+            seen_langs.add(key)
+            cv_languages.append(CVLanguage(
+                language=Language(name=item.name, code=item.code),
+                proficiency=item.proficiency,
+                certificate=item.certificate,
+            ))
+
+        data = self.model_dump(exclude={'skills', 'languages'})
+        profile = TypeAdapter(CVProfile).validate_python(data)
+        profile.skills = cv_skills
+        profile.languages = cv_languages
+        return profile
+
+
 def response_schema() -> dict[str, Any]:
     """Keep supported JSON Schema keys; validation remains stricter locally."""
     supported = {

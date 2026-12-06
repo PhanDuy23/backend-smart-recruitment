@@ -71,11 +71,11 @@ class EducationModel(BaseModel):
             degree=entity.degree,
             field_of_study=entity.field_of_study,
             start_date=(
-                datetime.fromtimestamp(entity.start_date, tz=UTC)
+                datetime.fromtimestamp(max(entity.start_date, 0.0), tz=UTC)
                 if entity.start_date else None
             ),
             end_date=(
-                datetime.fromtimestamp(entity.end_date, tz=UTC)
+                datetime.fromtimestamp(max(entity.end_date, 0.0), tz=UTC)
                 if entity.end_date else None
             ),
             gpa=entity.gpa,

@@ -246,11 +246,7 @@ class ExtractedCvDetailWriter:
                 await repos[6].prepare_names(
                     {
                         name: {
-                            'skill_type': (
-                                SkillType[item.skill_type]
-                                if item.skill_type
-                                else SkillType.TECHNICAL
-                            )
+                            'skill_type': item.skill_type or SkillType.OTHER
                         }
                         for name, item in skills.items()
                     }

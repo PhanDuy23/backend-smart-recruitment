@@ -349,7 +349,7 @@ class UpsertCvDetailHandler:
         for s in dto.skills:
             skill = await self._skill_repo.get_or_create(
                 name=s.name,
-                skill_type=SkillType[s.skill_type].value if s.skill_type else SkillType.TECHNICAL.value,
+                skill_type=s.skill_type or SkillType.OTHER,
                 canonical=s.canonical,
             )
             cv_skill = (

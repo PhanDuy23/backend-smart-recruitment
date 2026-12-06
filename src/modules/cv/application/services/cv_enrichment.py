@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import dataclasses
 import json
+import threading
 from datetime import UTC, date, datetime, timedelta
 from functools import lru_cache
 from pathlib import Path
@@ -32,6 +33,26 @@ def _load_json(filename: str) -> object:
 
 def load_skill_synonyms() -> dict[str, str]:
     return dict(_load_json('skill_synonyms.json'))
+
+
+_SYNONYMS_FILE = _DATA_DIR / 'skill_synonyms.json'
+_synonyms_lock = threading.Lock()
+
+
+def _add_synonym(key: str, canonical: str) -> None:
+    """Ghi thêm entry vào skill_synonyms.json nếu key chưa tồn tại.
+
+    Thread-safe; invalidate lru_cache sau khi ghi để lần sau đọc lại.
+    """
+    with _synonyms_lock:
+        with _SYNONYMS_FILE.open(encoding='utf-8') as f:
+            data: dict[str, str] = json.load(f)
+        if key in data:
+            return
+        data[key] = canonical
+        with _SYNONYMS_FILE.open('w', encoding='utf-8') as f:
+            json.dump(data, f, ensure_ascii=False, indent=2)
+        _load_json.cache_clear()
 
 
 def load_tech_majors() -> frozenset[str]:
@@ -171,19 +192,16 @@ class CvEnrichmentService:
 
     def _enrich_skills(self, profile: CVProfile):
         """Gán canonical và skill_type cho Skill master records (case-insensitive)."""
-        from modules.cv.domain.enums import SkillType  # noqa: PLC0415
         out = []
         for cv_skill in profile.skills:
             skill = cv_skill.skill
             key = (skill.name or '').strip().lower()
             canonical = self._synonyms.get(key, key.replace(' ', '_'))
             category = self._categories.get(canonical, 'other')
-            # Map category → SkillType int (all known technical categories → TECHNICAL)
-            skill_type_int = SkillType.TECHNICAL.value  # default; soft skills not extracted
             new_skill = dataclasses.replace(
                 skill,
                 canonical=canonical,
-                skill_type=skill_type_int,
+                skill_type=category,
             )
             out.append(dataclasses.replace(cv_skill, skill=new_skill))
         return out

@@ -68,11 +68,11 @@ class CertificateModel(BaseModel):
             name=entity.name,
             issuing_organization=entity.issuing_organization,
             issue_date=(
-                datetime.fromtimestamp(entity.issue_date, tz=UTC)
+                datetime.fromtimestamp(max(entity.issue_date, 0.0), tz=UTC)
                 if entity.issue_date else None
             ),
             expiration_date=(
-                datetime.fromtimestamp(entity.expiration_date, tz=UTC)
+                datetime.fromtimestamp(max(entity.expiration_date, 0.0), tz=UTC)
                 if entity.expiration_date else None
             ),
             credential_id=entity.credential_id,

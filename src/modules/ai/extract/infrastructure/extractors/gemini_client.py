@@ -11,12 +11,15 @@ from time import monotonic, sleep
 import httpx
 
 from core.config import ExtractionConfig
+from core.logger import get_app_logger
 from modules.ai.extract.domain.exceptions import (
     ExtractionConfigError,
     ExtractionOutputError,
     ExtractionTimeoutError,
     ExtractionUnavailableError,
 )
+
+logger = get_app_logger('ai.gemini')
 
 _URL = (
     'https://generativelanguage.googleapis.com/v1beta/models/'
@@ -65,6 +68,7 @@ class GeminiClient:
             message = 'Gemini extraction is busy; please try again later.'
             raise ExtractionUnavailableError(message)
         try:
+            t0 = monotonic()
             with httpx.Client(
                 timeout=self._config.timeout_seconds or None,
                 transport=self._transport,
@@ -72,7 +76,19 @@ class GeminiClient:
                 response = self._request(
                     client, system_prompt, user_text, response_schema, deadline
                 )
-            return self._text_from_response(response)
+            elapsed_ms = (monotonic() - t0) * 1000
+            text = self._text_from_response(response)
+            usage = response.json().get('usageMetadata', {})
+            logger.info(
+                'Gemini request completed',
+                model=self._config.model,
+                duration_ms=round(elapsed_ms, 1),
+                prompt_tokens=usage.get('promptTokenCount'),
+                candidates_tokens=usage.get('candidatesTokenCount'),
+                total_tokens=usage.get('totalTokenCount'),
+                output_chars=len(text),
+            )
+            return text
         finally:
             self._limit.release()
 

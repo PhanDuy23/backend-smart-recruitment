@@ -23,7 +23,7 @@ class Skill(Entity):
             self._description = None
             self._canonical = None
 
-        def with_skill_type(self, skill_type: SkillType | int) -> Self:
+        def with_skill_type(self, skill_type: SkillType | str) -> Self:
             self._skill_type = skill_type
             return self
 

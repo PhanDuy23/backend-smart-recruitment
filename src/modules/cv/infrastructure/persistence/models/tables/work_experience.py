@@ -92,11 +92,11 @@ class WorkExperienceModel(BaseModel):
             employment_type=entity.employment_type,
             location=entity.location,
             start_date=(
-                datetime.fromtimestamp(entity.start_date, tz=UTC)
+                datetime.fromtimestamp(max(entity.start_date, 0.0), tz=UTC)
                 if entity.start_date else None
             ),
             end_date=(
-                datetime.fromtimestamp(entity.end_date, tz=UTC)
+                datetime.fromtimestamp(max(entity.end_date, 0.0), tz=UTC)
                 if entity.end_date else None
             ),
             is_current=entity.is_current,

@@ -3,10 +3,13 @@
 from functools import lru_cache
 from pathlib import Path
 
+import logging
+
 import httpx
 from pydantic import ValidationError
 
 from core.config import ExtractionConfig
+from core.logger import get_app_logger
 from modules.ai.extract.domain.cv_profile import CVProfile
 from modules.ai.extract.domain.exceptions import (
     ExtractionConfigError,
@@ -16,9 +19,12 @@ from modules.ai.extract.domain.exceptions import (
 from modules.ai.extract.domain.interfaces import ProfileExtractorABC
 from modules.ai.extract.infrastructure.extractors.gemini_client import GeminiClient
 from modules.ai.extract.infrastructure.extractors.gemini_schema import (
-    GeminiCVSchema,
+    GeminiCVSchemaLenient,
     response_schema,
 )
+
+logger = get_app_logger('ai.cv.extract')
+logger._logger.setLevel(logging.DEBUG)
 
 _PROMPT_FILE = (
     Path(__file__).resolve().parents[2] / 'system-prompt' / 'system prompt cv.md'
@@ -54,8 +60,21 @@ class GeminiProfileExtractor(ProfileExtractorABC):
             user_text=text,
             response_schema=response_schema(),
         )
+        logger.debug('CV extraction raw response', raw=raw)
         try:
-            return GeminiCVSchema.model_validate_json(raw).to_profile()
+            profile = GeminiCVSchemaLenient.model_validate_json(raw).to_profile()
+            logger.info(
+                'CV extraction parsed',
+                candidate_name=profile.candidate.full_name if profile.candidate else None,
+                skills=len(profile.skills),
+                work_experiences=len(profile.work_experiences),
+                projects=len(profile.projects),
+                educations=len(profile.educations),
+                certificates=len(profile.certificates),
+                languages=len(profile.languages),
+                total_months_of_experience=profile.total_months_of_experience,
+            )
+            return profile
         except (ValueError, KeyError, TypeError, AttributeError) as error:
             message = 'Gemini returned invalid CV data; the result was not saved.'
             failure = ExtractionOutputError(message)

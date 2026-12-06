@@ -65,7 +65,7 @@ def map_extracted_profile(
             cv_skill_id=str(uuid4()),
             skill_id=str(uuid4()),
             name=item.skill.name,
-            skill_type=SkillType(item.skill.skill_type or SkillType.TECHNICAL).name,
+            skill_type=item.skill.skill_type or SkillType.OTHER,
             description=None,
             months_of_experience=item.months_of_experience,
             canonical=item.skill.canonical,

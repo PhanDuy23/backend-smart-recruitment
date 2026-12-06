@@ -374,6 +374,12 @@ class UploadAndExtractCvHandler:
                 )
             )
             detail = _unwrap(saved, CvPersistenceError)
+            logger.info(
+                'CV detail saved',
+                cv_id=str(detail.cv.id),
+                candidate_id=str(detail.candidate.id) if detail.candidate else None,
+                candidate_name=detail.candidate.full_name if detail.candidate else None,
+            )
             step = 'save_cv_structured_json'
             try:
                 structured = build_structured_json(
@@ -438,6 +444,11 @@ class UploadAndExtractCvHandler:
             report.update(stage='completed', needs_review=False)
             result.cv_file.extraction_report = dict(report)
             await self._set_status(result, CvProcessingStatus.COMPLETED)
+            logger.info(
+                'CV processing completed',
+                cv_id=str(result.cv.id),
+                candidate_id=str(result.candidate.id) if result.candidate else None,
+            )
             if detail.cv.id != temporary_cv_id:
                 await self._cv_repo.delete(temporary_cv_id)
             if temporary_candidate_id != detail.candidate.id:
@@ -449,6 +460,7 @@ class UploadAndExtractCvHandler:
                 step=step,
                 cv_id=str(result.cv.id),
                 cv_file_id=str(result.cv_file.id),
+                diagnostics=getattr(error, 'diagnostics', None),
             )
             try:
                 report.update(
