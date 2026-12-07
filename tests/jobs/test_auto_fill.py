@@ -71,7 +71,7 @@ def _extracted() -> ExtractedJdData:
             ],
         ),
         domains=['Fintech'],
-        technical_focus=['api_design', 'message_queue', 'cloud_infrastructure'],
+        technical_focus=['API Design', 'Message Queue', 'Cloud Infrastructure'],
         education=ExtractedEducation(
             required_degree='bachelor',
             preferred_majors=['Software Engineering'],
@@ -120,20 +120,16 @@ async def test_auto_fill_maps_extracted_data_to_response():
     ]
     assert result.domains == ['Fintech']
     assert result.technical_focus == [
-        'api_design', 'message_queue', 'cloud_infrastructure'
+        'API Design', 'Message Queue', 'Cloud Infrastructure',
     ]
-    # Backend dùng description gốc, không dùng LLM description
-    assert result.description == dto.description
+    # AutoFillJdResponse không có description, status, parse_status, created_by
     assert result.education.required_degree == 'bachelor'
     assert result.languages[0].requirement_type == 'preferred_reading'
     assert result.languages[0].min_level == 'intermediate'
-    assert result.status == 'DRAFT'
-    assert result.parse_status == 'PENDING'
-    assert result.created_by == actor_id
 
 
 @pytest.mark.asyncio
-async def test_auto_fill_level_null_maps_to_empty_string():
+async def test_auto_fill_level_null_maps_to_none():
     data = _extracted()
     data.level = None
     dto = AutoFillJdRequest(description='Cần tuyển dev Python 3 năm kinh nghiệm.')
@@ -141,7 +137,7 @@ async def test_auto_fill_level_null_maps_to_empty_string():
 
     result = await service.auto_fill(uuid4(), dto)
 
-    assert result.level == ''
+    assert result.level is None
 
 
 @pytest.mark.asyncio

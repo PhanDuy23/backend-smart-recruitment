@@ -1,13 +1,13 @@
 # Auto-fill JD — Hướng dẫn Extract Service
 
 Tài liệu này mô tả **contract** giữa API `POST /hiring-manager/jds/auto-fill` và extract service (LLM layer).  
-Extract service nhận `description` thô và phải trả về đúng cấu trúc bên dưới để `hm_service.auto_fill()` có thể map sang `JdResponse`.
+Extract service nhận `description` thô và phải trả về đúng cấu trúc bên dưới để `hm_service.auto_fill()` có thể map sang `AutoFillJdResponse`.
 
 **Đã hiện thực hóa:**
 - Domain model: `src/modules/ai/extract/domain/extracted_jd.py` (`ExtractedJdData`)
 - Gemini service: `src/modules/ai/extract/application/services/jd_extraction.py` (`JdExtractionService`)
 - System prompt: `src/modules/ai/extract/system-prompt/system prompt jd.md`
-- Mapping → `JdResponse`: `HiringManagerJdService._to_auto_fill_response()`
+- Mapping → `AutoFillJdResponse`: `HiringManagerJdService._to_auto_fill_response()`
 
 ---
 
@@ -24,7 +24,7 @@ hm_service.auto_fill(actor_id, dto)
   │    input : dto.description  (string)
   │    output: ExtractedJdData  (xem bên dưới)
   │
-  └─ Map ExtractedJdData → JdResponse
+  └─ Map ExtractedJdData → AutoFillJdResponse
        (không lưu DB, trả thẳng cho frontend)
 ```
 
@@ -342,10 +342,10 @@ Tốt nghiệp đại học ngành Kỹ thuật phần mềm hoặc tương đư
 | Không làm | Ai xử lý |
 |---|---|
 | Trích xuất `description` | Backend dùng nguyên văn bản gốc HM gửi |
-| Trích xuất `required_experience` (văn bản mô tả) | Không có trường tương ứng trong `JdResponse` |
-| Tính `scoring_weights` | Backend gán mặc định |
-| Điền `contact_info`, `benefits` | HR Manager bổ sung sau |
-| Lưu kết quả vào DB | Backend không lưu, chỉ trả response |
-| Trả `id`, `created_by`, `created_at` | Backend tự sinh giá trị tạm |
+| Trích xuất `required_experience` (văn bản mô tả) | Không có trường tương ứng trong `AutoFillJdResponse` |
+| Tính `scoring_weights` | Backend gán mặc định khi tạo JD chính thức |
+| Điền `contact_info`, `benefits` | HR Manager bổ sung sau khi JD được tạo |
+| Lưu kết quả vào DB | Backend không lưu, chỉ trả response để HM xem xét |
+| Trả `id`, `status`, `created_by`, `created_at` | Chỉ có sau khi HM gọi POST `/` để tạo JD chính thức |
 | Tính số tháng từ ngày/năm cụ thể | Backend Python tính |
 | Validate business rules | Backend validate khi HM tạo JD chính thức |

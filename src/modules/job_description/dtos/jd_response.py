@@ -63,6 +63,26 @@ class JdResponse(BaseModel):
     updated_at: datetime
 
 
+class AutoFillJdResponse(BaseModel):
+    """Response của POST /auto-fill — chỉ chứa dữ liệu trích xuất từ LLM.
+
+    Không có id, status, scoring_weights, contact_info, ... vì chưa lưu DB.
+    """
+
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    role: str
+    level: str | None = None
+    workplace: WorkplaceDTO
+    experience_range: ExperienceRangeDTO
+    skills_config: SkillsConfigResponseDTO
+    domains: list[str] = Field(default_factory=list)
+    technical_focus: list[str] = Field(default_factory=list)
+    education: EducationRequirementDTO
+    languages: list[LanguageRequirementDTO] = Field(default_factory=list)
+    certifications: CertificationsRequirementDTO
+
+
 class JdSummaryResponse(BaseModel):
     """Rút gọn — dùng trong danh sách hoặc nested response."""
 

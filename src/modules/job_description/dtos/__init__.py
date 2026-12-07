@@ -28,6 +28,7 @@ from .jd_request import (
     UpdateStatusRequest,
 )
 from .jd_response import (
+    AutoFillJdResponse,
     JdApprovalHistoryItem,
     JdResponse,
     JdSummaryResponse,
@@ -61,6 +62,7 @@ __all__ = [
     'UpdateJdRequest',
     'UpdateStatusRequest',
     # response
+    'AutoFillJdResponse',
     'JdApprovalHistoryItem',
     'JdResponse',
     'JdSummaryResponse',

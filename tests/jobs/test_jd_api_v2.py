@@ -50,7 +50,7 @@ def _jd_response(**overrides) -> JdResponse:
             nice_to_have_skills=[],
         ),
         domains=['Fintech'],
-        technical_focus=['api_design'],
+        technical_focus=['API Design'],
         description='Develop RESTful APIs',
         benefits=None,
         education=EducationRequirementDTO(),

@@ -1,7 +1,7 @@
 """Hiring Manager service — tạo, đọc, cập nhật, gửi và xóa JD."""
 
 from datetime import UTC, datetime
-from uuid import UUID, uuid4
+from uuid import UUID
 
 from sqlalchemy import func, or_, select
 from sqlactive import DBConnection
@@ -20,8 +20,8 @@ from modules.ai.extract.domain.extracted_jd import ExtractedJdData
 from modules.cv.application.services.cv_enrichment import load_skill_synonyms
 from modules.job_description.dtos import (
     AutoFillJdRequest,
+    AutoFillJdResponse,
     CertificationsRequirementDTO,
-    ContactInfoDTO,
     CreateJdRequest,
     EducationRequirementDTO,
     ExperienceRangeDTO,
@@ -30,7 +30,6 @@ from modules.job_description.dtos import (
     LanguageRequirementDTO,
     MustHaveSkillDTO,
     NiceToHaveSkillDTO,
-    ScoringWeightsDTO,
     SkillsConfigResponseDTO,
     UpdateJdRequest,
     WorkplaceDTO,
@@ -339,7 +338,7 @@ class HiringManagerJdService(BaseJdService):
     # Auto-fill từ description thô
     # ------------------------------------------------------------------
 
-    async def auto_fill(self, actor_id: UUID, dto: AutoFillJdRequest) -> JdResponse:
+    async def auto_fill(self, actor_id: UUID, dto: AutoFillJdRequest) -> AutoFillJdResponse:
         """Trích xuất thông tin JD từ description thô bằng LLM.
 
         Không lưu DB — HM xem xét kết quả rồi gọi create() để tạo chính thức.
@@ -377,17 +376,15 @@ class HiringManagerJdService(BaseJdService):
         actor_id: UUID,
         dto: AutoFillJdRequest,
         data: ExtractedJdData,
-    ) -> JdResponse:
-        """Map ExtractedJdData → JdResponse; backend tự gán các trường mặc định."""
-        now = datetime.now(UTC)
+    ) -> AutoFillJdResponse:
+        """Map ExtractedJdData → AutoFillJdResponse."""
         workplace = data.workplace
         experience = data.experience_range
         skills = data.skills_config
 
-        return JdResponse(
-            id=uuid4(),
+        return AutoFillJdResponse(
             role=data.role,
-            level=data.level or '',
+            level=data.level,
             workplace=WorkplaceDTO(
                 employment_type=workplace.employment_type,
                 work_mode=workplace.work_mode,
@@ -416,8 +413,6 @@ class HiringManagerJdService(BaseJdService):
             ),
             domains=data.domains,
             technical_focus=data.technical_focus,
-            description=dto.description,
-            benefits=None,
             education=EducationRequirementDTO(
                 required_degree=data.education.required_degree,
                 preferred_majors=data.education.preferred_majors,
@@ -435,13 +430,5 @@ class HiringManagerJdService(BaseJdService):
                 required=data.certifications.required,
                 preferred=data.certifications.preferred,
             ),
-            scoring_weights=ScoringWeightsDTO(),
-            contact_info=ContactInfoDTO(),
-            status='DRAFT',
-            parse_status='PENDING',
-            reason=None,
-            created_by=actor_id,
-            created_at=now,
-            updated_at=now,
         )
 

@@ -49,9 +49,9 @@ Read the raw job description text in the user message and return ONE JSON object
 - `[]` if undeterminable.
 
 ### technical_focus
-- Technical focus areas, snake_case. **Pick ONLY from the closed list below** — do not invent other values (the frontend display and JD↔CV matching rely on this shared vocabulary):
-  `api_design · database_optimization · high_concurrency · microservices · distributed_systems · message_queue · event_driven_architecture · real_time_processing · data_pipeline · etl_pipeline · data_engineering · data_analysis · data_visualization · ml_modeling · cloud_infrastructure · devops · ci_cd · infrastructure_as_code · security · frontend · frontend_performance · mobile · system_design · testing · background_jobs`
-- Kafka/RabbitMQ → `message_queue` · K8s/cloud → `cloud_infrastructure` · distributed systems → `distributed_systems`.
+- Technical focus areas of the role. **Pick ONLY from the closed list below** — do not invent other values (the frontend display and JD↔CV matching rely on this shared vocabulary):
+  `API Design · Database Optimization · High Concurrency · Microservices · Distributed Systems · Message Queue · Event Driven Architecture · Real Time Processing · Data Pipeline · ETL Pipeline · Data Engineering · Data Analysis · Data Visualization · ML Modeling · Computer Vision · Natural Language Processing · Cloud Infrastructure · DevOps · CI/CD · Infrastructure as Code · Security · Frontend · Frontend Performance · Mobile · AR/VR · Game Development · Embedded Systems · Blockchain · Websocket · System Design · Testing · Background Jobs`
+- Kafka/RabbitMQ → `Message Queue` · K8s/cloud → `Cloud Infrastructure` · distributed systems → `Distributed Systems` · Jenkins/GitHub Actions/GitLab CI → `CI/CD` · Terraform/Ansible → `Infrastructure as Code` · image/video processing/OpenCV → `Computer Vision` · NLP/LLM/chatbot → `Natural Language Processing` · Unity/Unreal/game engine → `Game Development` · firmware/microcontroller/RTOS → `Embedded Systems` · smart contract/Web3/DeFi → `Blockchain` · WebSocket/Socket.IO/live chat → `Websocket` · Unity AR/VR/XR → `AR/VR`.
 
 ### education
 - `required_degree`: `none | college | bachelor | master | phd`.

@@ -16,6 +16,7 @@ from pydantic import (
 )
 
 from modules.ai.extract.domain.cv_profile import CVProfile
+from modules.ai.extract.domain.extracted_jd import TechnicalFocus
 
 Name = Annotated[str, Field(min_length=1, max_length=255)]
 
@@ -92,7 +93,7 @@ class ProjectSchema(DatedSection):
     github_url: URL | None = None
     # ── cv_structured v2 — LLM phân loại ngữ cảnh ───────────────────────────
     domains: list[Name] = Field(default_factory=list, max_length=10)
-    technical_focus: list[Name] = Field(default_factory=list, max_length=10)
+    technical_focus: list[TechnicalFocus] = Field(default_factory=list, max_length=10)
     # Tên kỹ năng (raw) thực sự dùng trong mục này; Python chuẩn hóa canonical.
     skills_used: list[Name] = Field(default_factory=list, max_length=30)
 
@@ -128,7 +129,7 @@ class WorkSchema(DatedSection):
     achievements: str | None = None
     # ── cv_structured v2 — LLM phân loại ngữ cảnh ───────────────────────────
     domains: list[Name] = Field(default_factory=list, max_length=10)
-    technical_focus: list[Name] = Field(default_factory=list, max_length=10)
+    technical_focus: list[TechnicalFocus] = Field(default_factory=list, max_length=10)
     # Tên kỹ năng (raw) thực sự dùng trong mục này; Python chuẩn hóa canonical.
     skills_used: list[Name] = Field(default_factory=list, max_length=30)
 
@@ -256,7 +257,7 @@ class ProjectSchemaLenient(DatedSectionLenient):
     project_url: URL | None = None
     github_url: URL | None = None
     domains: list[Name] = Field(default_factory=list, max_length=10)
-    technical_focus: list[Name] = Field(default_factory=list, max_length=10)
+    technical_focus: list[TechnicalFocus] = Field(default_factory=list, max_length=10)
     skills_used: list[Name] = Field(default_factory=list, max_length=30)
 
 
@@ -288,7 +289,7 @@ class WorkSchemaLenient(DatedSectionLenient):
     responsibilities: str | None = None
     achievements: str | None = None
     domains: list[Name] = Field(default_factory=list, max_length=10)
-    technical_focus: list[Name] = Field(default_factory=list, max_length=10)
+    technical_focus: list[TechnicalFocus] = Field(default_factory=list, max_length=10)
     skills_used: list[Name] = Field(default_factory=list, max_length=30)
 
     @model_validator(mode='after')

@@ -10,6 +10,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from modules.auth.presentation.dependencies import get_current_user
 from modules.job_description.dtos import (
     AutoFillJdRequest,
+    AutoFillJdResponse,
     CreateJdRequest,
     JdResponse,
     JdStatus,
@@ -75,7 +76,7 @@ async def auto_fill_jd(
     dto: AutoFillJdRequest,
     actor: Annotated[User, Depends(_require_hiring_manager)],
     service: FromDishka[HiringManagerJdService],
-) -> DataResponse[JdResponse]:
+) -> DataResponse[AutoFillJdResponse]:
     """Trích xuất thông tin JD từ description thô.
 
     Trả về JdResponse với các trường được điền tự động.
