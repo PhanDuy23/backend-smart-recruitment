@@ -191,12 +191,19 @@ class CvEnrichmentService:
         return out
 
     def _enrich_skills(self, profile: CVProfile):
-        """Gán canonical và skill_type cho Skill master records (case-insensitive)."""
+        """Gán canonical và skill_type cho Skill master records (case-insensitive).
+
+        Thứ tự ưu tiên canonical:
+          1. synonym dict (chắc chắn nhất)
+          2. llm_canonical do Gemini gợi ý (fallback khi dict không có key)
+          3. key.replace(' ', '_') (last resort)
+        """
         out = []
         for cv_skill in profile.skills:
             skill = cv_skill.skill
             key = (skill.name or '').strip().lower()
-            canonical = self._synonyms.get(key, key.replace(' ', '_'))
+            llm_hint = (skill.llm_canonical or '').strip().lower() or None
+            canonical = self._synonyms.get(key) or llm_hint or key.replace(' ', '_')
             category = self._categories.get(canonical, 'other')
             new_skill = dataclasses.replace(
                 skill,
@@ -240,7 +247,12 @@ class CvEnrichmentService:
         return out
 
     def _canonical_from_llm(self, used: list[str] | None) -> list[str]:
-        """Chuẩn hóa tên kỹ năng raw do LLM nhận diện về canonical."""
+        """Chuẩn hóa tên kỹ năng raw do LLM nhận diện về canonical.
+
+        Dùng cho skills_used trong work/project (chỉ có raw name, không có hint).
+        Thứ tự: synonym dict → key.replace(' ', '_').
+        Với flat skill list dùng _enrich_skills() có thêm llm_canonical hint.
+        """
         out: list[str] = []
         seen: set[str] = set()
         for name in used or []:

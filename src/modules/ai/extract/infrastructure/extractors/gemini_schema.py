@@ -17,6 +17,7 @@ from pydantic import (
 
 from modules.ai.extract.domain.cv_profile import CVProfile
 from modules.ai.extract.domain.extracted_jd import TechnicalFocus
+from modules.ai.extract.domain.cv_profile import CvLevelEnum
 
 Name = Annotated[str, Field(min_length=1, max_length=255)]
 
@@ -165,6 +166,9 @@ class CertificateSchema(Section):
 class SkillSchema(Section):
     name: Annotated[str, Field(min_length=1, max_length=100)]
     months_of_experience: Months | None = None
+    # LLM tự chuẩn hóa về snake_case lowercase (vd "React.js" → "react").
+    # Python dùng làm fallback khi synonym dict không có key này.
+    canonical: Annotated[str, Field(min_length=1, max_length=100)] | None = None
 
 
 class LanguageSchema(Section):
@@ -188,6 +192,7 @@ class GeminiCVSchema(Section):
     title: Name | None = None
     summary: str | None = None
     total_months_of_experience: Months | None = None
+    level: CvLevelEnum | None = None
     candidate: CandidateSchema
     skills: list[SkillSchema]
     languages: list[LanguageSchema]
@@ -208,8 +213,11 @@ class GeminiCVSchema(Section):
             if key in seen_skills:
                 continue
             seen_skills.add(key)
+            # llm_canonical: Gemini gợi ý canonical (snake_case lowercase).
+            # Python enrichment dùng làm fallback khi synonym dict không có key.
+            llm_canonical = (item.canonical or '').strip().lower() or None
             cv_skills.append(CVSkill(
-                skill=Skill(name=item.name),
+                skill=Skill(name=item.name, llm_canonical=llm_canonical),
                 months_of_experience=item.months_of_experience,
             ))
 
@@ -309,6 +317,7 @@ class GeminiCVSchemaLenient(Section):
     title: Name | None = None
     summary: str | None = None
     total_months_of_experience: Months | None = None
+    level: CvLevelEnum | None = None
     candidate: CandidateSchema
     skills: list[SkillSchema]
     languages: list[LanguageSchema]
@@ -328,8 +337,9 @@ class GeminiCVSchemaLenient(Section):
             if key in seen_skills:
                 continue
             seen_skills.add(key)
+            llm_canonical = (item.canonical or '').strip().lower() or None
             cv_skills.append(CVSkill(
-                skill=Skill(name=item.name),
+                skill=Skill(name=item.name, llm_canonical=llm_canonical),
                 months_of_experience=item.months_of_experience,
             ))
 

@@ -5,7 +5,7 @@
 from dataclasses import dataclass, field
 from datetime import date, datetime
 from decimal import Decimal
-from typing import Any
+from typing import Any, Literal
 from uuid import UUID
 
 # candidate         → thông tin ứng viên
@@ -17,6 +17,9 @@ from uuid import UUID
 # certificates      → danh sách chứng chỉ
 # languages         → danh sách ngoại ngữ
 # processing_history → lịch sử xử lý CV
+
+# Giá trị hợp lệ cho trường level — dùng chung cho GeminiCVSchema và CVProfile.
+CvLevelEnum = Literal['Intern', 'Junior', 'Middle', 'Senior', 'Lead', 'Principal']
 
 
 @dataclass
@@ -55,6 +58,9 @@ class Skill:
     description: str | None = None
     # ── cv_structured v2 (Python-computed) ───────────────────────────────────
     canonical: str | None = None
+    # LLM gợi ý canonical (snake_case lowercase); Python enrichment dùng làm
+    # fallback khi synonym dict không có key. Không lưu DB — chỉ dùng in-process.
+    llm_canonical: str | None = None
     created_at: datetime | None = None
     updated_at: datetime | None = None
 
@@ -215,6 +221,7 @@ class CVProfile:
 
     candidate_id: UUID | None = None
     cv_level_id: UUID | None = None
+    level: CvLevelEnum | None = None  # LLM-extracted seniority level
     title: str | None = None
     summary: str | None = None
     total_months_of_experience: int | None = None

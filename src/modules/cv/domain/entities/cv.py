@@ -12,7 +12,7 @@ class Cv(Entity):
     candidate_id: UUID
     recruitment_session_id: UUID
     cv_level_id: UUID | None = None
-
+    level: str | None = None  # Extracted by LLM: Intern|Junior|Middle|Senior|Lead|Principal
     title: str = Field(min_length=1, max_length=255)
     summary: str | None = None
     note: str | None = None
@@ -49,6 +49,7 @@ class Cv(Entity):
             self._candidate_id = None
             self._recruitment_session_id = None
             self._cv_level_id = None
+            self._level = None
             self._title = None
             self._summary = None
             self._note = None
@@ -74,6 +75,10 @@ class Cv(Entity):
 
         def with_cv_level_id(self, cv_level_id: UUID | None) -> Self:
             self._cv_level_id = cv_level_id
+            return self
+
+        def with_level(self, level: str | None) -> Self:
+            self._level = level
             return self
 
         def with_title(self, title: str) -> Self:
@@ -152,6 +157,7 @@ class Cv(Entity):
                     'candidate_id': self._candidate_id,
                     'recruitment_session_id': self._recruitment_session_id,
                     'cv_level_id': self._cv_level_id,
+                    'level': self._level,
                     'title': self._title,
                     'summary': self._summary,
                     'note': self._note,

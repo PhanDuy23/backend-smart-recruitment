@@ -98,6 +98,7 @@ def map_extracted_profile(
         available_from=None,
         processing_status=cv.processing_status.value,
         status=cv.status.value,
+        level=profile.level,
         candidate=CandidateDTO(**candidate_data),
         cv_level=None,
         files=[],

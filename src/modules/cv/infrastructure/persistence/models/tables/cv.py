@@ -32,6 +32,7 @@ class CvModel(BaseModel):
     cv_level_id: Mapped[UUID | None] = mapped_column(
         ForeignKey('cv_levels.id', ondelete='SET NULL'), nullable=True
     )
+    level: Mapped[str | None] = mapped_column(String(50), nullable=True)
     title: Mapped[str] = mapped_column(String(255), nullable=False)
     summary: Mapped[str | None] = mapped_column(Text, nullable=True)
     note: Mapped[str | None] = mapped_column(Text, nullable=True)
@@ -118,6 +119,7 @@ class CvModel(BaseModel):
             candidate_id=self.candidate_id,
             recruitment_session_id=self.recruitment_session_id,
             cv_level_id=self.cv_level_id,
+            level=self.level,
             title=self.title,
             summary=self.summary,
             note=self.note,
@@ -143,6 +145,7 @@ class CvModel(BaseModel):
             candidate_id=entity.candidate_id,
             recruitment_session_id=entity.recruitment_session_id,
             cv_level_id=entity.cv_level_id,
+            level=entity.level,
             title=entity.title,
             summary=entity.summary,
             note=entity.note,

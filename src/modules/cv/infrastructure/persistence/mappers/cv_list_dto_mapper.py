@@ -266,6 +266,7 @@ def to_cv_detail_dto(
         status=cv.status.value,
         created_at=cv.created_at,
         updated_at=cv.updated_at,
+        level=cv.level,
         candidate=_candidate_dto(cv.candidate),
         cv_level=_cv_level_dto(cv, levels),
         files=[_cv_file_dto(f) for f in cv.files],

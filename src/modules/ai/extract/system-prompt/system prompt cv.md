@@ -62,3 +62,25 @@ Includes ALL paid work: full-time, part-time, contract, freelance, AND internshi
 - Online course completions (Coursera, Udemy) count.
 - `credential_id`, `credential_url`: only if explicitly stated. Never fabricate.
 - `expiration_date` must not precede `issue_date`; if violated, set `expiration_date` to `null`.
+
+### level
+Infer the candidate's seniority level from the **whole CV** (years of experience, job titles, responsibilities, achievements). Pick exactly one value or `null` if genuinely undetermined.
+
+```
+Intern    — student / trainee, < 1 year total experience, no independent delivery
+Junior    — 0–2 years, executes assigned tasks with supervision
+Middle    — 2–5 years, works independently, owns features end-to-end
+Senior    — 5–8 years, leads technical decisions, mentors others
+Lead      — 8 + years OR explicit "Lead / Staff / Principal" title with cross-team impact
+Principal — distinguished individual contributor, company-wide technical authority
+```
+
+Mapping rules:
+- Title keywords "Intern" / "Thực tập" → `Intern` regardless of months.
+- Title keywords "Junior" / "Jr" → `Junior`.
+- Title "Senior" / "Sr" → `Senior` (verify with years; if < 3 years set `Middle`).
+- Title "Lead" / "Staff" / "Principal" / "Architect" → `Lead` or `Principal`.
+- Vietnamese: "Lập trình viên" without qualifier → judge by years.
+- If the CV has no work experience and is a student → `Intern`.
+- Conflicting signals (title says Senior but only 1 year) → trust years over title.
+- `null` only when there is truly no information to judge (e.g. CV is a blank template).

@@ -144,6 +144,7 @@ class RepositoryCvDetailLoader:
             status=cv.status.value,
             created_at=to_api_datetime(cv.created_at) or now,
             updated_at=to_api_datetime(cv.updated_at) or now,
+            level=cv.level,
             candidate=CandidateDTO.from_entity(candidate),
             cv_level=None,
             files=files,

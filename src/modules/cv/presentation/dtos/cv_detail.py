@@ -55,6 +55,7 @@ class CvDetailDTO(EntityResponseDTO):
     total_months_of_experience: int | None
     processing_status: str
     status: str
+    level: str | None = None  # LLM-extracted seniority: Intern|Junior|Middle|Senior|Lead|Principal
 
     # ── Nested objects ─────────────────────────────────────────────────────────
     candidate: CandidateDTO

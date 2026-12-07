@@ -289,6 +289,7 @@ class UpsertCvDetailHandler:
             .with_candidate_id(candidate_id)
             .with_recruitment_session_id(rs_id)
             .with_cv_level_id(level_id)
+            .with_level(dto.level)
             .with_title(dto.title)
             .with_summary(dto.summary)
             .with_note(note)
