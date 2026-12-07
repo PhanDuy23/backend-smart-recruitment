@@ -1,0 +1,254 @@
+@startuml database-cv
+' ── Bố cục ───────────────────────────────────────────────────────
+top to bottom direction
+skinparam linetype ortho
+skinparam nodesep 55
+skinparam ranksep 75
+skinparam shadowing false
+skinparam DefaultFontName Arial
+skinparam ArrowFontSize 11
+skinparam EntityFontSize 12
+skinparam EntityAttributeFontSize 11
+hide empty methods
+
+' ═══════════════════════════════════════════════════════════════
+' Ứng Viên
+' ═══════════════════════════════════════════════════════════════
+package "Ứng Viên" #EEFFDD {
+
+    entity "candidates" as candidates {
+        * id : UUID <<PK>>
+        --
+        * full_name : VARCHAR(255)
+        + email : VARCHAR(255)
+        + phone_number : VARCHAR(50)
+        + address : TEXT
+        + date_of_birth : TIMESTAMPTZ
+        + gender : ENUM(MALE,FEMALE,OTHER)
+        + linked_in_url : VARCHAR(500)
+        + github_url : VARCHAR(500)
+        + portfolio_url : VARCHAR(500)
+        + deleted_at : TIMESTAMPTZ
+        * created_at : TIMESTAMPTZ
+        * updated_at : TIMESTAMPTZ
+    }
+
+    entity "cv_levels" as cv_levels {
+        * id : UUID <<PK>>
+        --
+        * name : VARCHAR(50) <<UQ>>
+        + description : TEXT
+        * order : INTEGER
+        * created_at : TIMESTAMPTZ
+        * updated_at : TIMESTAMPTZ
+    }
+}
+
+' ═══════════════════════════════════════════════════════════════
+' Hồ Sơ CV
+' ═══════════════════════════════════════════════════════════════
+package "Hồ Sơ CV" #D5F5E3 {
+
+    entity "cvs" as cvs {
+        * id : UUID <<PK>>
+        --
+        * candidate_id : UUID <<FK>>
+        * recruitment_session_id : UUID <<FK>>
+        + cv_level_id : UUID <<FK>>
+        * title : VARCHAR(255)
+        + summary : TEXT
+        + note : TEXT
+        + interview_schedule : VARCHAR(2000)
+        + total_months_of_experience : INTEGER
+        * processing_status : ENUM
+        * status : ENUM
+        + cv_structured_json : JSONB
+        + experience_stats : JSONB
+        * proven_skills : JSONB
+        + red_flags : JSONB
+        + deleted_at : TIMESTAMPTZ
+        * created_at : TIMESTAMPTZ
+        * updated_at : TIMESTAMPTZ
+    }
+
+    note bottom of cvs
+        proven_skills: [{canonical, total_months_used,
+        work_exp_count, project_count}]
+        red_flags: {job_hopping_detected,
+        employment_gaps_months, keyword_stuffing_ratio}
+        UQ: uq_offers_cv_id (via offers table)
+    end note
+
+    entity "cv_files" as cv_files {
+        * id : UUID <<PK>>
+        --
+        * cv_id : UUID <<FK>>
+        * file_name : VARCHAR(500)
+        * file_path : VARCHAR(1000)
+        * file_type : ENUM
+        + file_size : INTEGER
+        + extracted_text : TEXT
+        + extraction_report : JSONB
+        * processing_status : ENUM
+        * is_primary : BOOLEAN
+        * created_at : TIMESTAMPTZ
+        * updated_at : TIMESTAMPTZ
+    }
+
+    entity "work_experiences" as work_experiences {
+        * id : UUID <<PK>>
+        --
+        * cv_id : UUID <<FK>>
+        + company_name : VARCHAR(255)
+        + position : VARCHAR(255)
+        + employment_type : ENUM
+        + location : VARCHAR(255)
+        + start_date : TIMESTAMPTZ
+        + end_date : TIMESTAMPTZ
+        * is_current : BOOLEAN
+        + description : TEXT
+        + responsibilities : TEXT
+        + achievements : TEXT
+        + duration_months : INTEGER
+        * skills_canonical : JSONB
+        * domains : JSONB
+        * technical_focus : JSONB
+        + depth_evaluation : JSONB
+        * created_at : TIMESTAMPTZ
+        * updated_at : TIMESTAMPTZ
+    }
+
+    entity "educations" as educations {
+        * id : UUID <<PK>>
+        --
+        * cv_id : UUID <<FK>>
+        + institution : VARCHAR(255)
+        + degree : VARCHAR(255)
+        + field_of_study : VARCHAR(255)
+        + start_date : TIMESTAMPTZ
+        + end_date : TIMESTAMPTZ
+        + gpa : NUMERIC(4,2)
+        + gpa_scale : NUMERIC(4,1)
+        + is_tech_major : BOOLEAN
+        + description : TEXT
+        * created_at : TIMESTAMPTZ
+        * updated_at : TIMESTAMPTZ
+    }
+
+    entity "projects" as projects {
+        * id : UUID <<PK>>
+        --
+        * cv_id : UUID <<FK>>
+        + name : VARCHAR(255)
+        + description : TEXT
+        + role : VARCHAR(255)
+        + start_date : TIMESTAMPTZ
+        + end_date : TIMESTAMPTZ
+        + team_size : INTEGER
+        + responsibilities : TEXT
+        + achievements : TEXT
+        + project_url : VARCHAR(500)
+        + github_url : VARCHAR(500)
+        + duration_months : INTEGER
+        + has_public_repo : BOOLEAN
+        * skills_canonical : JSONB
+        * domains : JSONB
+        * technical_focus : JSONB
+        + depth_evaluation : JSONB
+        * created_at : TIMESTAMPTZ
+        * updated_at : TIMESTAMPTZ
+    }
+
+    entity "certificates" as certificates {
+        * id : UUID <<PK>>
+        --
+        * cv_id : UUID <<FK>>
+        + name : VARCHAR(255)
+        + issuing_organization : VARCHAR(255)
+        + issue_date : TIMESTAMPTZ
+        + expiration_date : TIMESTAMPTZ
+        + credential_id : VARCHAR(255)
+        + credential_url : VARCHAR(500)
+        + description : TEXT
+        + credibility_tier : VARCHAR(30)
+        * created_at : TIMESTAMPTZ
+        * updated_at : TIMESTAMPTZ
+    }
+}
+
+' ═══════════════════════════════════════════════════════════════
+' Danh Mục Kỹ Năng & Ngôn Ngữ
+' ═══════════════════════════════════════════════════════════════
+package "Danh Mục Kỹ Năng & Ngôn Ngữ" #FEF9E7 {
+
+    entity "skills" as skills {
+        * id : UUID <<PK>>
+        --
+        * skill_type : VARCHAR(50)
+        * name : VARCHAR(100) <<UQ>>
+        + description : TEXT
+        + canonical : VARCHAR(100)
+        * created_at : TIMESTAMPTZ
+        * updated_at : TIMESTAMPTZ
+    }
+
+    entity "cv_skills" as cv_skills {
+        * id : UUID <<PK>>
+        --
+        * cv_id : UUID <<FK>>
+        * skill_id : UUID <<FK>>
+        + months_of_experience : INTEGER
+        * created_at : TIMESTAMPTZ
+        * updated_at : TIMESTAMPTZ
+    }
+
+    note bottom of cv_skills
+        UQ: uq_cv_skills_cv_id_skill_id
+    end note
+
+    entity "languages" as languages {
+        * id : UUID <<PK>>
+        --
+        * name : VARCHAR(100) <<UQ>>
+        * code : VARCHAR(20)
+        * created_at : TIMESTAMPTZ
+        * updated_at : TIMESTAMPTZ
+    }
+
+    entity "cv_languages" as cv_languages {
+        * id : UUID <<PK>>
+        --
+        * cv_id : UUID <<FK>>
+        * language_id : UUID <<FK>>
+        * proficiency : ENUM
+        + certificate : VARCHAR(255)
+        * created_at : TIMESTAMPTZ
+        * updated_at : TIMESTAMPTZ
+    }
+}
+
+' ── Layout hints ─────────────────────────────────────────────────
+candidates -[hidden]right-> cv_levels
+work_experiences -[hidden]right-> educations
+educations -[hidden]right-> projects
+projects -[hidden]right-> certificates
+skills -[hidden]right-> cv_skills
+cv_skills -[hidden]right-> languages
+languages -[hidden]right-> cv_languages
+
+' ── Relationships ────────────────────────────────────────────────
+candidates ||--|{ cvs : "candidate_id"
+cv_levels ||--o{ cvs : "cv_level_id"
+
+cvs ||--|{ cv_files : "cv_id"
+cvs ||--o{ work_experiences : "cv_id"
+cvs ||--o{ educations : "cv_id"
+cvs ||--o{ projects : "cv_id"
+cvs ||--o{ certificates : "cv_id"
+cvs ||--o{ cv_skills : "cv_id"
+cvs ||--o{ cv_languages : "cv_id"
+
+skills ||--|{ cv_skills : "skill_id"
+languages ||--|{ cv_languages : "language_id"
+
+@enduml

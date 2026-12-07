@@ -1,0 +1,233 @@
+@startuml Diagram1_Recruitment_Management
+' ── Bố cục ──────────────────────────────────────────────────────────────────
+top to bottom direction
+skinparam classAttributeIconSize 0
+skinparam classFontSize 13
+skinparam packageFontSize 14
+skinparam ArrowFontSize 12
+skinparam DefaultFontName Arial
+skinparam linetype ortho
+skinparam nodesep 70
+skinparam ranksep 90
+skinparam shadowing false
+hide empty methods
+
+' ═══════════════════════════════════════════════════════════════════
+' PACKAGE: Người dùng + Lịch Khả Dụng + Thông Báo (cùng vùng)
+' ═══════════════════════════════════════════════════════════════════
+package "Người dùng & Vận hành" #DDEEFF {
+
+    class User {
+        + username : String
+        + fullname : String
+        + email : String
+        + gender : Gender
+        + role : Role
+        + is_active : Boolean
+        + is_verified : Boolean
+        + phone_number : String
+        --
+        + createdJds : List<JobDescription>
+        + approvalEvents : List<JdApprovalEvent>
+        + notifications : List<Notification>
+        + availabilitySchedules : List<UserAvailabilitySchedule>
+    }
+
+    class UserAvailabilitySchedule {
+        + name : String
+        + description : String
+        + timezone : String
+        + status : String
+        --
+        + slots : List<UserAvailabilitySlot>
+    }
+
+    class UserAvailabilitySlot {
+        + slot_date : Date
+        + start_time : Time
+        + end_time : Time
+    }
+
+    class Notification {
+        + event_type : String
+        + title : String
+        + message : String
+        + resource_type : String
+        + resource_id : UUID
+        + context : Map
+        + created_at : DateTime
+        + read_at : DateTime
+        --
+        + recipient : User
+        + actor : User
+    }
+}
+
+' ═══════════════════════════════════════════════════════════════════
+' PACKAGE: Mô tả Công Việc & Phiên Tuyển Dụng
+' ═══════════════════════════════════════════════════════════════════
+package "Mô tả Công Việc & Phiên Tuyển Dụng" #FFEEDD {
+
+    class JobDescription {
+        + role : String
+        + level : String
+        + description : String
+        + employment_type : String
+        + work_location : String
+        + work_mode : String
+        + min_experience_months : Integer
+        + max_experience_months : Integer
+        + domains : List<String>
+        + contact_email : String
+        + contact_phone : String
+        + parse_status : ParseStatus
+        + status : JdStatus
+        --
+        + mustHaveSkills : List<MustHaveSkill>
+        + niceToHaveSkills : List<NiceToHaveSkill>
+        + sessions : List<RecruitmentSession>
+        + approvalHistory : List<JdApprovalEvent>
+    }
+
+    class MustHaveSkill {
+        + name : String
+        + canonical : String
+        + min_proficiency : Proficiency
+    }
+
+    class NiceToHaveSkill {
+        + name : String
+        + canonical : String
+    }
+
+    class RecruitmentSession {
+        + intake_code : String
+        + application_email : String
+        + headcount : Integer
+        + hired_count : Integer
+        + salary_min : Decimal
+        + salary_max : Decimal
+        + currency : String
+        + sla_due_at : DateTime
+        + application_deadline : DateTime
+        + status : SessionStatus
+        --
+        + hiringManager : User
+        + assignedHr : User
+        + offers : List<Offer>
+        + availabilitySchedules : List<UserAvailabilitySchedule>
+    }
+
+    class JdApprovalEvent {
+        + action : ApprovalAction
+        + reason : String
+        + created_at : DateTime
+    }
+}
+
+' ═══════════════════════════════════════════════════════════════════
+' PACKAGE: Đề Xuất Tuyển Dụng
+' ═══════════════════════════════════════════════════════════════════
+package "Đề Xuất Tuyển Dụng" #FFEEEE {
+
+    class Offer {
+        + status : OfferStatus
+        + salary_amount : String
+        + salary_numeric : Decimal
+        + salary_currency : String
+        + start_date : Date
+        + deadline : Date
+        + work_location : String
+        + contract_type : String
+        + probation_period : String
+        + note : String
+        + rejection_reason : String
+    }
+
+}
+
+' ═══════════════════════════════════════════════════════════════════
+' STUB — định nghĩa đầy đủ ở Diagram 2
+' ═══════════════════════════════════════════════════════════════════
+class Cv <<ref>> {
+    + status : CvStatus
+    --
+    + offer : Offer
+}
+
+class Candidate <<ref>> {
+    + full_name : String
+    + email : String
+    --
+    + offers : List<Offer>
+}
+
+' ═══════════════════════════════════════════════════════════════════
+' LAYOUT HINTS
+' ═══════════════════════════════════════════════════════════════════
+' Hàng 1: User, Schedule, Notification xếp ngang trong cùng package
+User -[hidden]right-> UserAvailabilitySchedule
+UserAvailabilitySchedule -[hidden]right-> Notification
+' Slot nằm dưới Schedule
+UserAvailabilitySchedule -[hidden]down-> UserAvailabilitySlot
+
+' Hàng 2: JD, Session, ApprovalEvent
+JobDescription -[hidden]right-> RecruitmentSession
+RecruitmentSession -[hidden]right-> JdApprovalEvent
+
+' Hàng 3: MustHaveSkill & NiceToHaveSkill dưới JD
+MustHaveSkill -[hidden]right-> NiceToHaveSkill
+
+' Căn hàng 2 dưới hàng 1
+User -[hidden]down-> JobDescription
+
+' Căn Offer dưới Session
+RecruitmentSession -[hidden]down-> Offer
+
+' Stub Cv & Candidate xếp ngang phía dưới
+Cv -[hidden]right-> Candidate
+
+' ═══════════════════════════════════════════════════════════════════
+' RELATIONSHIPS
+' ═══════════════════════════════════════════════════════════════════
+' User tạo JD (aggregation)
+User "1" o-- "0..*" JobDescription : "Tạo"
+
+' User thực hiện hành động duyệt JD (aggregation)
+User "1" o-- "0..*" JdApprovalEvent : "Thực hiện"
+
+' Session chứa User phụ trách (aggregation - User tồn tại độc lập)
+RecruitmentSession "0..*" o-- "1" User : "Phụ trách"
+
+' JD là cơ sở của nhiều phiên tuyển dụng (aggregation)
+JobDescription "1" o-- "0..*" RecruitmentSession : "Cơ sở"
+
+' JD sở hữu lịch sử duyệt (composition)
+JobDescription "1" *-- "0..*" JdApprovalEvent : "Lịch sử duyệt"
+
+' JD sở hữu danh sách kỹ năng (composition)
+JobDescription "1" *-- "0..*" MustHaveSkill : "Kỹ năng bắt buộc"
+JobDescription "1" *-- "0..*" NiceToHaveSkill : "Kỹ năng mong muốn"
+
+' CV sở hữu Offer (composition)
+Cv "1" *-- "0..1" Offer : "Kết quả"
+
+' Candidate & Session tham chiếu Offer (aggregation)
+Candidate "1" o-- "0..*" Offer : "Nhận"
+RecruitmentSession "1" o-- "0..*" Offer : "Thuộc phiên"
+
+' User sở hữu lịch khả dụng (composition)
+User "1" *-- "0..*" UserAvailabilitySchedule : "Đăng ký lịch"
+
+' Session tham chiếu lịch khả dụng (aggregation)
+RecruitmentSession "1" o-- "0..*" UserAvailabilitySchedule : "Cho phiên"
+
+' Schedule sở hữu slot (composition)
+UserAvailabilitySchedule "1" *-- "1..*" UserAvailabilitySlot : "Chứa"
+
+' User nhận và khởi tạo thông báo (aggregation)
+' recipient_id: User nhận thông báo
+' actor_id: User thực hiện hành động kích hoạt thông báo (nullable)
+User "1" o-- "0..*" Notification : "Nhận"
+User "0..1" o-- "0..*" Notification : "Là tác nhân"
+@enduml

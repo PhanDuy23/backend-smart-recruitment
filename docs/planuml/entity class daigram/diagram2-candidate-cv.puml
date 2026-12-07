@@ -1,0 +1,201 @@
+@startuml Diagram2_Candidate_CV
+skinparam classAttributeIconSize 0
+skinparam classFontSize 13
+skinparam packageFontSize 14
+skinparam ArrowFontSize 12
+skinparam DefaultFontName Arial
+skinparam linetype ortho
+skinparam nodesep 55
+skinparam ranksep 80
+skinparam shadowing false
+hide empty methods
+
+package "Ứng Viên" #EEFFDD {
+
+    class Candidate {
+        + full_name : String
+        + email : String
+        + phone_number : String
+        + address : String
+        + date_of_birth : Date
+        + gender : Gender
+        + linkedin_url : String
+        + github_url : String
+        + portfolio_url : String
+        --
+        + cvs : List<Cv>
+    }
+
+    class CvLevel {
+        + name : String
+        + description : String
+        + order : Integer
+        --
+        + cvs : List<Cv>
+    }
+}
+
+package "Hồ Sơ CV" #D5F5E3 {
+
+    class Cv {
+        + title : String
+        + summary : String
+        + note : String
+        + interview_schedule : String
+        + total_months_of_experience : Integer
+        + cv_level : String
+        + processing_status : CvProcessingStatus
+        + status : CvStatus
+        --
+        + provenSkills : List<ProvenSkill>
+        + redFlags : RedFlags
+        + offer : Offer
+        + files : List<CvFile>
+        + workExperiences : List<WorkExperience>
+        + educations : List<Education>
+        + projects : List<Project>
+        + certificates : List<Certificate>
+        + skills : List<CvSkill>
+        + languages : List<CvLanguage>
+    }
+
+    class ProvenSkill {
+        + canonical : String
+        + total_months_used : Integer
+        + work_exp_count : Integer
+        + project_count : Integer
+    }
+
+    class RedFlags {
+        + job_hopping_detected : Boolean
+        + employment_gaps_months : Integer
+        + keyword_stuffing_ratio : Decimal
+    }
+
+    class CvFile {
+        + file_name : String
+        + file_type : CvFileType
+        + file_size : Integer
+        + extracted_text : String
+        + processing_status : CvProcessingStatus
+        + is_primary : Boolean
+    }
+
+    class WorkExperience {
+        + company_name : String
+        + position : String
+        + employment_type : EmploymentType
+        + location : String
+        + start_date : Date
+        + end_date : Date
+        + is_current : Boolean
+        + description : String
+        + responsibilities : String
+        + achievements : String
+        + duration_months : Integer
+        + domains : List<String>
+        + depth_evaluation : Map
+    }
+
+    class Education {
+        + institution : String
+        + degree : String
+        + field_of_study : String
+        + start_date : Date
+        + end_date : Date
+        + gpa : Decimal
+        + gpa_scale : Decimal
+        + is_tech_major : Boolean
+    }
+
+    class Project {
+        + name : String
+        + description : String
+        + role : String
+        + start_date : Date
+        + end_date : Date
+        + team_size : Integer
+        + responsibilities : String
+        + achievements : String
+        + project_url : String
+        + github_url : String
+        + duration_months : Integer
+        + has_public_repo : Boolean
+        + domains : List<String>
+        + depth_evaluation : Map
+    }
+
+    class Certificate {
+        + name : String
+        + issuing_organization : String
+        + issue_date : Date
+        + expiration_date : Date
+        + credential_id : String
+        + credential_url : String
+        + credibility_tier : String
+    }
+}
+
+package "Danh Mục Kỹ Năng & Ngôn Ngữ" #FEF9E7 {
+
+    class Skill {
+        + name : String
+        + canonical : String
+        + skill_type : SkillType
+        + description : String
+        --
+        + cvSkills : List<CvSkill>
+    }
+
+    class CvSkill {
+        + months_of_experience : Integer
+        --
+        + skill : Skill
+    }
+
+    class Language {
+        + name : String
+        + code : String
+        --
+        + cvLanguages : List<CvLanguage>
+    }
+
+    class CvLanguage {
+        + proficiency : Proficiency
+        + certificate : String
+        --
+        + language : Language
+    }
+}
+
+' Layout hints
+Candidate -[hidden]right-> CvLevel
+WorkExperience -[hidden]right-> Education
+Project -[hidden]right-> Certificate
+Skill -[hidden]right-> Language
+
+' Stub — định nghĩa đầy đủ ở Diagram 1
+class Offer <<ref>> {
+    + status : OfferStatus
+    + salary_amount : String
+    + start_date : Date
+    + deadline : Date
+}
+
+' Relationships
+Candidate "1" *-- "1..*" Cv : "Sở hữu"
+CvLevel "1" o-- "0..*" Cv : "Phân loại"
+Cv "1" *-- "0..1" Offer : "Kết quả tuyển dụng"
+Cv "1" *-- "0..*" ProvenSkill : "Kỹ năng có bằng chứng"
+Cv "1" *-- "0..1" RedFlags : "Cảnh báo"
+Cv "1" *-- "1..*" CvFile : "File đính kèm"
+Cv "1" *-- "0..*" WorkExperience : "Kinh nghiệm"
+Cv "1" *-- "0..*" Education : "Học vấn"
+Cv "1" *-- "0..*" Project : "Dự án"
+Cv "1" *-- "0..*" Certificate : "Chứng chỉ"
+Cv "1" *-- "0..*" CvSkill : "Kỹ năng"
+Skill "1" o-- "0..*" CvSkill : "Tham chiếu"
+Cv "1" *-- "0..*" CvLanguage : "Ngôn ngữ"
+Language "1" o-- "0..*" CvLanguage : "Tham chiếu"
+
+@enduml

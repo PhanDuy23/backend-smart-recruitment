@@ -1,0 +1,130 @@
+@startuml Diagram3_Operations
+' ── Bố cục ──────────────────────────────────────────────────────────────────
+left to right direction
+skinparam classAttributeIconSize 0
+skinparam classFontSize 12
+skinparam packageFontSize 13
+skinparam ArrowFontSize 12
+skinparam DefaultFontName Arial
+skinparam linetype ortho
+skinparam nodesep 70
+skinparam ranksep 100
+skinparam shadowing false
+hide empty methods
+
+' ── Stub (định nghĩa đầy đủ ở Diagram 1 & 2) ────────────────────────────────
+class User <<ref>> {
+    + username : String
+    + role : Role
+}
+class Cv <<ref>> {
+    + status : CvStatus
+    --
+    + offer : Offer
+}
+class Candidate <<ref>> {
+    + full_name : String
+    + email : String
+    --
+    + offers : List<Offer>
+}
+class RecruitmentSession <<ref>> {
+    + intake_code : String
+    + status : SessionStatus
+    --
+    + offers : List<Offer>
+    + availabilitySchedules : List<UserAvailabilitySchedule>
+}
+
+' ── Package: Đề Xuất Tuyển Dụng ──────────────────────────────────────────────
+package "De Xuat Tuyen Dung" #FFEEEE {
+
+    class Offer {
+        + status : OfferStatus
+        + salary_amount : String
+        + salary_numeric : Decimal
+        + salary_currency : String
+        + start_date : Date
+        + deadline : Date
+        + work_location : String
+        + contract_type : String
+        + probation_period : String
+        + note : String
+        + rejection_reason : String
+    }
+
+    note bottom of Offer
+        OfferStatus: PENDING_OFFER,
+        OFFER_SET, OFFER_SENT,
+        ACCEPTED, REJECTED, CANCELLED
+        --
+        Rang buoc: 1 CV -> toi da 1 Offer
+    end note
+}
+
+' ── Package: Lịch Khả Dụng ───────────────────────────────────────────────────
+package "Lich Kha Dung Phong Van" #EEEEFF {
+
+    class UserAvailabilitySchedule {
+        + name : String
+        + description : String
+        + timezone : String
+        + status : String
+        --
+        + slots : List<UserAvailabilitySlot>
+    }
+
+    class UserAvailabilitySlot {
+        + slot_date : Date
+        + start_time : Time
+        + end_time : Time
+    }
+}
+
+' ── Package: Thông Báo ───────────────────────────────────────────────────────
+package "Thong Bao He Thong" #FFFFDD {
+
+    class Notification {
+        + event_type : String
+        + title : String
+        + message : String
+        + resource_type : String
+        + resource_id : UUID
+        + context : Map
+        + created_at : DateTime
+        + read_at : DateTime
+    }
+}
+
+' ── Layout hints ─────────────────────────────────────────────────────────────
+' Stub cột trái xếp dọc
+User -[hidden]down-> Cv
+Cv -[hidden]down-> Candidate
+Candidate -[hidden]down-> RecruitmentSession
+
+' Package content xếp dọc bên phải
+Offer -[hidden]down-> UserAvailabilitySchedule
+UserAvailabilitySchedule -[hidden]down-> Notification
+
+' ── Relationships ────────────────────────────────────────────────────────────
+' CV so huu Offer
+Cv "1" *-- "0..1" Offer : ket_qua
+
+' Candidate & Session tham chieu Offer
+Candidate "1" o-- "0..*" Offer : nhan
+RecruitmentSession "1" o-- "0..*" Offer : thuoc_phien
+
+' User so huu lich kha dung
+User "1" *-- "0..*" UserAvailabilitySchedule : dang_ky_lich
+
+' Session tham chieu lich kha dung
+RecruitmentSession "1" o-- "0..*" UserAvailabilitySchedule : cho_phien
+
+' Schedule chua cac slot
+UserAvailabilitySchedule "1" *-- "1..*" UserAvailabilitySlot : chua
+
+' User nhan va khoi tao thong bao
+User "1" o-- "0..*" Notification : nhan
+User "0..1" o-- "0..*" Notification : khoi_tao
+
+@enduml

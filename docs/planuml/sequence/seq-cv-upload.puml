@@ -1,0 +1,84 @@
+@startuml seq-cv-upload.d
+skinparam sequenceMessageAlign center
+skinparam maxMessageSize 220
+skinparam shadowing false
+skinparam DefaultFontName Arial
+skinparam sequenceFontSize 12
+skinparam sequenceArrowFontSize 11
+skinparam sequenceParticipantBackgroundColor #F8F8F8
+
+actor "HR" as HR
+
+participant "UploadAndExtractCvHandler" as MainHandler
+participant "UploadCvFileHandler" as UploadHandler
+collections "S3" as S3
+
+database "recruitment_sessions" as TblSession
+database "candidates" as TblCandidate
+database "cvs" as TblCv
+database "cv_files" as TblCvFile
+database "gmail_cv_imports" as TblImport
+database "notifications" as TblNotif
+
+HR -> MainHandler : 1. Chọn file CV, nhập thông tin,\nclick Upload
+activate MainHandler
+
+MainHandler -> TblSession : 2. Kiểm tra phiên tuyển dụng hợp lệ
+activate TblSession
+TblSession -> TblSession : getById(session_id)
+TblSession --> MainHandler : 3. Trả về session / lỗi
+deactivate TblSession
+
+MainHandler -> UploadHandler : 4. Gọi xử lý upload file
+activate UploadHandler
+
+UploadHandler -> UploadHandler : 5. validateFile(file)
+
+UploadHandler -> S3 : 6. Tải file lên S3
+activate S3
+S3 --> UploadHandler : 7. Trả về s3_key
+deactivate S3
+
+UploadHandler -> TblCandidate : 8. Lưu thông tin ứng viên
+activate TblCandidate
+TblCandidate -> TblCandidate : upsertByEmail(candidate_info)
+TblCandidate --> UploadHandler : 9. Trả về candidate_id
+deactivate TblCandidate
+
+UploadHandler -> TblCv : 10. Tạo bản ghi CV
+activate TblCv
+TblCv -> TblCv : insert(candidate_id, session_id)
+TblCv --> UploadHandler : 11. Trả về cv_id
+deactivate TblCv
+
+UploadHandler -> TblCvFile : 12. Lưu thông tin file CV
+activate TblCvFile
+TblCvFile -> TblCvFile : insert(cv_id, s3_key)
+TblCvFile --> UploadHandler : 13. Trả về cv_file_id
+deactivate TblCvFile
+
+UploadHandler --> MainHandler : 14. Trả về UploadCvFileResult
+deactivate UploadHandler
+
+MainHandler -> TblImport : 15. Ghi nhận import thủ công
+activate TblImport
+TblImport -> TblImport : insert(cv_id, cv_file_id, session_id)
+TblImport --> MainHandler : 16. Trả về import_id
+deactivate TblImport
+
+MainHandler -> TblNotif : 17. Gửi thông báo nhận CV
+activate TblNotif
+TblNotif -> TblNotif : insert(cv_received)
+TblNotif --> MainHandler : 18. OK
+deactivate TblNotif
+
+MainHandler -> TblCvFile : 19. Đưa vào hàng chờ xử lý
+activate TblCvFile
+TblCvFile -> TblCvFile : enqueue(cv_file_id, requested_by)
+TblCvFile --> MainHandler : 20. OK
+deactivate TblCvFile
+
+MainHandler --> HR : 21. Trả về 201 Created (cv_id)
+deactivate MainHandler
+
+@enduml

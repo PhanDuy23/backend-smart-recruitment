@@ -1,0 +1,189 @@
+@startuml Diagram4_Gmail_AI
+' ── Bố cục ──────────────────────────────────────────────────────────────────
+top to bottom direction
+skinparam classAttributeIconSize 0
+skinparam classFontSize 12
+skinparam packageFontSize 13
+skinparam ArrowFontSize 12
+skinparam DefaultFontName Arial
+skinparam linetype ortho
+skinparam nodesep 70
+skinparam ranksep 100
+skinparam shadowing false
+hide empty methods
+
+' ── Stub (định nghĩa đầy đủ ở Diagram 1 & 2) ────────────────────────────────
+class User <<ref>> {
+    + username : String
+    + role : Role
+}
+class Cv <<ref>> {
+    + status : CvStatus
+    --
+    + embeddings : List<CvEmbedding>
+    + sentEmails : List<CandidateEmail>
+}
+class RecruitmentSession <<ref>> {
+    + intake_code : String
+    + status : SessionStatus
+    --
+    + gmailImports : List<GmailCvImport>
+    + sentEmails : List<CandidateEmail>
+}
+class JobDescription <<ref>> {
+    + role : String
+    + status : JdStatus
+    --
+    + embeddings : List<JdEmbedding>
+}
+
+' ── Package: Gmail Kết Nối ───────────────────────────────────────────────────
+package "Gmail Ket Noi" #FDEBD0 {
+
+    class OAuthState {
+        + browser_hash : String
+        + verifier_encrypted : String
+        + expires_at : DateTime
+    }
+
+    class GmailConnection {
+        + mailbox : String
+        + client_id : String
+        + access_encrypted : String
+        + refresh_encrypted : String
+        + expires_at : DateTime
+        + connected_at : DateTime
+        + requires_reconnect : Boolean
+    }
+
+    class GmailSyncState {
+        + mailbox : String
+        + history_id : String
+        + last_checked_at : DateTime
+        + last_success_at : DateTime
+        + next_poll_at : DateTime
+        + last_error : String
+        + consecutive_failures : Integer
+    }
+}
+
+' ── Package: Gmail Xử Lý CV ──────────────────────────────────────────────────
+package "Gmail Xu Ly CV" #FAD7A0 {
+
+    class GmailCvImport {
+        + mailbox : String
+        + sender : String
+        + subject : String
+        + filename : String
+        + s3_key : String
+        + intake_status : IntakeStatus
+        + routing_reason : String
+        + imported_at : DateTime
+        + screening_result : String
+        + screening_note : String
+        + screened_at : DateTime
+        --
+        + intakeEvents : List<GmailIntakeEvent>
+        + candidateEmails : List<CandidateEmail>
+    }
+
+    class GmailIntakeEvent {
+        + action : IntakeAction
+        + reason : String
+        + created_at : DateTime
+    }
+
+    class CandidateEmail {
+        + kind : EmailKind
+        + recipient : String
+        + subject : String
+        + body : String
+        + status : EmailStatus
+        + attempts : Integer
+        + gmail_thread_id : String
+        + sent_at : DateTime
+    }
+}
+
+' ── Package: AI Vector Embedding ─────────────────────────────────────────────
+package "AI Vector Embedding" #EDE7F6 {
+
+    class CvEmbedding {
+        + embedding_type : EmbeddingType
+        + chunk_index : Integer
+        + chunk_count : Integer
+        + content : String
+        + content_hash : String
+        + embedding : Vector
+        + embedding_model : String
+        + embedding_dim : Integer
+        + metadata : Map
+    }
+
+    class JdEmbedding {
+        + embedding_type : JdEmbeddingType
+        + chunk_index : Integer
+        + chunk_count : Integer
+        + content : String
+        + content_hash : String
+        + embedding : Vector
+        + embedding_model : String
+        + embedding_dim : Integer
+        + metadata : Map
+    }
+
+    note right of CvEmbedding
+        Model: BAAI/bge-m3, Dims: 1024
+        EmbeddingType: SUMMARY, SKILL,
+        WORK_EXPERIENCE, PROJECT,
+        EDUCATION, CERTIFICATE
+    end note
+
+    note right of JdEmbedding
+        JdEmbeddingType:
+        DESCRIPTION, SKILLS, REQUIREMENTS
+    end note
+}
+
+' ── Layout hints ─────────────────────────────────────────────────────────────
+' Stub hàng trên xếp ngang
+User -[hidden]right-> Cv
+Cv -[hidden]right-> RecruitmentSession
+RecruitmentSession -[hidden]right-> JobDescription
+
+' Gmail Ket Noi: 3 class xếp ngang
+OAuthState -[hidden]right-> GmailConnection
+GmailConnection -[hidden]right-> GmailSyncState
+
+' Gmail Xu Ly: Import trái, Event & Email phải
+GmailIntakeEvent -[hidden]right-> CandidateEmail
+
+' AI Embedding: 2 class nằm ngang
+CvEmbedding -[hidden]right-> JdEmbedding
+
+' ── Relationships ────────────────────────────────────────────────────────────
+' Session nhan CV qua Gmail
+RecruitmentSession "1" o-- "0..*" GmailCvImport : nhan_qua_gmail
+
+' HR duyet import
+User "1" o-- "0..*" GmailCvImport : duyet
+
+' Import so huu lich su hanh dong
+GmailCvImport "1" *-- "0..*" GmailIntakeEvent : lich_su
+
+' Import tao ra email gui ung vien
+GmailCvImport "1" *-- "0..*" CandidateEmail : sinh_ra
+
+' HR thuc hien hanh dong
+User "1" o-- "0..*" GmailIntakeEvent : thuc_hien
+
+' Email lien quan den CV & Session
+Cv "1" o-- "0..*" CandidateEmail : lien_quan
+RecruitmentSession "1" o-- "0..*" CandidateEmail : thuoc_phien
+User "1" o-- "0..*" CandidateEmail : yeu_cau
+
+' CV & JD duoc vector hoa
+Cv "1" *-- "0..*" CvEmbedding : vector_hoa
+JobDescription "1" *-- "0..*" JdEmbedding : vector_hoa
+
+@enduml

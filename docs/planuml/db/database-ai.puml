@@ -1,0 +1,87 @@
+@startuml database-ai
+' ── Bố cục ───────────────────────────────────────────────────────
+top to bottom direction
+skinparam linetype ortho
+skinparam nodesep 60
+skinparam ranksep 80
+skinparam shadowing false
+skinparam DefaultFontName Arial
+skinparam ArrowFontSize 11
+skinparam EntityFontSize 12
+skinparam EntityAttributeFontSize 11
+hide empty methods
+
+' ── Stub bảng từ file khác ───────────────────────────────────────
+entity "cvs" as cvs <<ref>> {
+    * id : UUID <<PK>>
+}
+entity "job_descriptions" as job_descriptions <<ref>> {
+    * id : UUID <<PK>>
+}
+
+' ═══════════════════════════════════════════════════════════════
+' AI Vector Embedding
+' ═══════════════════════════════════════════════════════════════
+package "AI Vector Embedding" #EDE7F6 {
+
+    entity "cv_embeddings" as cv_embeddings {
+        * id : UUID <<PK>>
+        --
+        * cv_id : UUID <<FK>>
+        * embedding_type : ENUM
+        * chunk_index : INTEGER
+        * chunk_count : INTEGER
+        * content : TEXT
+        * content_hash : VARCHAR(64)
+        * embedding : VECTOR(1024)
+        * embedding_model : VARCHAR(100)
+        * embedding_dim : INTEGER
+        + metadata : JSONB
+        * created_at : TIMESTAMPTZ
+        * updated_at : TIMESTAMPTZ
+    }
+
+    entity "jd_embeddings" as jd_embeddings {
+        * id : UUID <<PK>>
+        --
+        * jd_id : UUID <<FK>>
+        * embedding_type : ENUM
+        * chunk_index : INTEGER
+        * chunk_count : INTEGER
+        * content : TEXT
+        * content_hash : VARCHAR(64)
+        * embedding : VECTOR(1024)
+        * embedding_model : VARCHAR(100)
+        * embedding_dim : INTEGER
+        + metadata : JSONB
+        * created_at : TIMESTAMPTZ
+        * updated_at : TIMESTAMPTZ
+    }
+
+    note bottom of cv_embeddings
+        embedding_type: SUMMARY, SKILL,
+        WORK_EXPERIENCE, PROJECT,
+        EDUCATION, CERTIFICATE
+        UQ: uq_cv_embeddings_cv_id_type_chunk
+        (cv_id, embedding_type, chunk_index)
+        ondelete: CASCADE
+    end note
+
+    note bottom of jd_embeddings
+        embedding_type: DESCRIPTION,
+        SKILLS, REQUIREMENTS
+        UQ: uq_jd_embeddings_jd_id_type_chunk
+        (jd_id, embedding_type, chunk_index)
+        ondelete: CASCADE
+    end note
+}
+
+' ── Layout hints ─────────────────────────────────────────────────
+cvs -[hidden]right-> job_descriptions
+cv_embeddings -[hidden]right-> jd_embeddings
+
+' ── Relationships ────────────────────────────────────────────────
+cvs ||--|{ cv_embeddings : "cv_id"
+job_descriptions ||--|{ jd_embeddings : "jd_id"
+
+@enduml

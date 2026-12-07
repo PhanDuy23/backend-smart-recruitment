@@ -1,0 +1,140 @@
+@startuml seq-cv-gmail-intake.d
+skinparam sequenceMessageAlign center
+skinparam maxMessageSize 220
+skinparam shadowing false
+skinparam DefaultFontName Arial
+skinparam sequenceFontSize 12
+skinparam sequenceArrowFontSize 11
+skinparam sequenceParticipantBackgroundColor #F8F8F8
+
+actor "Ứng Viên" as Candidate
+actor "HR" as HR
+
+participant "Gmail API" as GmailAPI
+participant "GmailSyncService" as GmailSync
+participant "CvIntakeRouter" as Router
+collections "S3" as S3
+
+database "gmail_sync_states" as TblSyncState
+database "recruitment_sessions" as TblSession
+database "candidates" as TblCandidate
+database "cvs" as TblCv
+database "cv_files" as TblCvFile
+database "gmail_cv_imports" as TblImport
+database "gmail_intake_events" as TblIntakeEvent
+database "notifications" as TblNotif
+
+Candidate -> GmailAPI : 1. Gửi email kèm file CV\nđến application_email
+
+GmailAPI -> GmailSync : 2. Push notification (historyId)
+activate GmailSync
+
+GmailSync -> TblSyncState : 3. Cập nhật history_id
+activate TblSyncState
+TblSyncState -> TblSyncState : update(history_id)
+TblSyncState --> GmailSync : 4. OK
+deactivate TblSyncState
+
+GmailSync -> GmailAPI : 5. Lấy danh sách message mới
+activate GmailAPI
+GmailAPI --> GmailSync : 6. Trả về messageId[]
+deactivate GmailAPI
+
+loop Mỗi message mới
+
+    GmailSync -> GmailAPI : 7. Lấy nội dung email & file đính kèm
+    activate GmailAPI
+    GmailAPI --> GmailSync : 8. Trả về email body + attachment
+    deactivate GmailAPI
+
+    GmailSync -> GmailSync : 9. Lọc file hợp lệ (PDF/DOCX, ≤ 10MB)
+
+    GmailSync -> S3 : 10. Tải file lên S3
+    activate S3
+    S3 --> GmailSync : 11. Trả về s3_key
+    deactivate S3
+
+    GmailSync -> Router : 12. routeImport(sender, recipient, filename, s3_key)
+    activate Router
+
+    Router -> TblSession : 13. Tìm phiên tuyển dụng theo email nhận
+    activate TblSession
+    TblSession -> TblSession : getByApplicationEmail(recipient)
+    TblSession --> Router : 14. Trả về session / null
+    deactivate TblSession
+
+    alt Session tìm thấy
+
+        Router -> TblCandidate : 15. Lưu ứng viên
+        activate TblCandidate
+        TblCandidate -> TblCandidate : upsertByEmail(sender)
+        TblCandidate --> Router : 16. Trả về candidate_id
+        deactivate TblCandidate
+
+        Router -> TblCv : 17. Tạo bản ghi CV
+        activate TblCv
+        TblCv -> TblCv : insert(candidate_id, session_id)
+        TblCv --> Router : 18. Trả về cv_id
+        deactivate TblCv
+
+        Router -> TblCvFile : 19. Lưu thông tin file CV
+        activate TblCvFile
+        TblCvFile -> TblCvFile : insert(cv_id, s3_key)
+        TblCvFile --> Router : 20. Trả về cv_file_id
+        deactivate TblCvFile
+
+        Router -> TblImport : 21. Ghi nhận import (chờ duyệt)
+        activate TblImport
+        TblImport -> TblImport : insert(intake_status='PENDING_REVIEW')
+        TblImport --> Router : 22. Trả về import_id
+        deactivate TblImport
+
+        Router -> TblNotif : 23. Gửi thông báo nhận CV cho HR
+        activate TblNotif
+        TblNotif -> TblNotif : insert(cv_received)
+        TblNotif --> Router : 24. OK
+        deactivate TblNotif
+
+    else Session không tìm thấy
+
+        Router -> TblImport : 25. Ghi nhận import chưa phân loại
+        activate TblImport
+        TblImport -> TblImport : insert(intake_status='UNCLASSIFIED')
+        TblImport --> Router : 26. OK
+        deactivate TblImport
+
+    end
+
+    Router --> GmailSync : 27. Trả về import_id
+    deactivate Router
+
+end
+
+GmailSync --> GmailAPI : 28. OK
+deactivate GmailSync
+
+opt HR duyệt import thủ công (intake_status = PENDING_REVIEW)
+
+    HR -> TblImport : 29. Chấp nhận import, gắn vào session
+    activate TblImport
+    TblImport -> TblImport : update(intake_status='ACCEPTED')
+    TblImport --> HR : 30. OK
+    deactivate TblImport
+
+    HR -> TblIntakeEvent : 31. Ghi lịch sử hành động
+    activate TblIntakeEvent
+    TblIntakeEvent -> TblIntakeEvent : insert(action='ACCEPTED', actor_id)
+    TblIntakeEvent --> HR : 32. OK
+    deactivate TblIntakeEvent
+
+    HR -> TblCvFile : 33. Đưa vào hàng chờ xử lý
+    activate TblCvFile
+    TblCvFile -> TblCvFile : enqueue(cv_file_id, requested_by)
+    TblCvFile --> HR : 34. OK
+    deactivate TblCvFile
+
+end
+
+note over TblCvFile : cv_file ở trạng thái PENDING\nCvExtractionWorker sẽ poll và xử lý tiếp\n(xem seq-cv-extraction.puml)
+
+@enduml

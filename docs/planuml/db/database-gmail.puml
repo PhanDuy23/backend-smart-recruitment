@@ -1,0 +1,167 @@
+@startuml database-gmail
+' ── Bố cục ───────────────────────────────────────────────────────
+top to bottom direction
+skinparam linetype ortho
+skinparam nodesep 55
+skinparam ranksep 75
+skinparam shadowing false
+skinparam DefaultFontName Arial
+skinparam ArrowFontSize 11
+skinparam EntityFontSize 12
+skinparam EntityAttributeFontSize 11
+hide empty methods
+
+' ── Stub bảng từ file khác ───────────────────────────────────────
+entity "users" as users <<ref>> {
+    * id : UUID <<PK>>
+}
+entity "cvs" as cvs <<ref>> {
+    * id : UUID <<PK>>
+}
+entity "recruitment_sessions" as recruitment_sessions <<ref>> {
+    * id : UUID <<PK>>
+}
+
+' ═══════════════════════════════════════════════════════════════
+' Gmail Kết Nối & Đồng Bộ
+' ═══════════════════════════════════════════════════════════════
+package "Gmail Kết Nối & Đồng Bộ" #FDEBD0 {
+
+    entity "gmail_oauth_states" as oauth_states {
+        * state_hash : VARCHAR(64) <<PK>>
+        --
+        * browser_hash : VARCHAR(64)
+        * admin_id : UUID
+        * verifier_encrypted : TEXT
+        * expires_at : TIMESTAMPTZ
+    }
+
+    entity "gmail_connections" as gmail_connections {
+        * id : VARCHAR(20) <<PK>>
+        --
+        * mailbox : VARCHAR(255)
+        * client_id : VARCHAR(255)
+        * access_encrypted : TEXT
+        * refresh_encrypted : TEXT
+        * expires_at : TIMESTAMPTZ
+        * connected_at : TIMESTAMPTZ
+        * connected_by : UUID
+        * requires_reconnect : BOOLEAN
+    }
+
+    entity "gmail_sync_states" as gmail_sync_states {
+        * id : VARCHAR(20) <<PK>>
+        --
+        * mailbox : VARCHAR(255)
+        + history_id : VARCHAR(255)
+        + bootstrap_history_id : VARCHAR(255)
+        + bootstrap_page_token : TEXT
+        + history_page_token : TEXT
+        + pending_batch : TEXT
+        + last_checked_at : TIMESTAMPTZ
+        + last_success_at : TIMESTAMPTZ
+        + next_poll_at : TIMESTAMPTZ
+        + last_error : TEXT
+        * consecutive_failures : INTEGER
+    }
+}
+
+' ═══════════════════════════════════════════════════════════════
+' Gmail Xử Lý CV & Email
+' ═══════════════════════════════════════════════════════════════
+package "Gmail Xử Lý CV & Email" #FAD7A0 {
+
+    entity "gmail_cv_imports" as gmail_cv_imports {
+        * id : VARCHAR(64) <<PK>>
+        --
+        * mailbox : VARCHAR(255)
+        * message_id : VARCHAR(255)
+        * part_id : VARCHAR(255)
+        * sender : VARCHAR(500)
+        * subject : TEXT
+        * filename : VARCHAR(500)
+        * s3_key : VARCHAR(1000)
+        * cv_id : UUID
+        * cv_file_id : UUID
+        + recruitment_session_id : UUID <<FK>>
+        * recipient_addresses : TEXT
+        * intake_status : VARCHAR(30)
+        * routing_reason : VARCHAR(60)
+        * imported_at : TIMESTAMPTZ
+        * screening_result : VARCHAR(20)
+        + screening_note : TEXT
+        + screened_by : UUID <<FK>>
+        + screened_at : TIMESTAMPTZ
+    }
+
+    note right of gmail_cv_imports
+        screening_result:
+        PENDING, PASSED, REJECTED
+    end note
+
+    entity "gmail_intake_events" as gmail_intake_events {
+        * id : UUID <<PK>>
+        --
+        * import_id : VARCHAR(64) <<FK>>
+        * actor_id : UUID <<FK>>
+        * action : VARCHAR(30)
+        * reason : TEXT
+        + session_id : UUID <<FK>>
+        * created_at : TIMESTAMPTZ
+    }
+
+    entity "candidate_emails" as candidate_emails {
+        * id : UUID <<PK>>
+        --
+        + import_id : VARCHAR(64) <<FK>>
+        + cv_id : UUID <<FK>>
+        * session_id : UUID <<FK>>
+        * kind : VARCHAR(40)
+        * idempotency_key : UUID <<UQ>>
+        * mailbox : VARCHAR(255)
+        * recipient : VARCHAR(255)
+        * subject : VARCHAR(200)
+        * body : TEXT
+        * requested_by : UUID <<FK>>
+        * status : VARCHAR(20)
+        * attempts : INTEGER
+        * revision : INTEGER
+        * rfc_message_id : VARCHAR(255) <<UQ>>
+        + gmail_message_id : VARCHAR(255)
+        + gmail_thread_id : VARCHAR(255)
+        + last_error : TEXT
+        + started_at : TIMESTAMPTZ
+        + sent_at : TIMESTAMPTZ
+        * created_at : TIMESTAMPTZ
+        * updated_at : TIMESTAMPTZ
+    }
+
+    note right of candidate_emails
+        status: DRAFT, QUEUED, SENDING,
+        SENT, FAILED, UNKNOWN, CANCELLED
+        UQ: uq_candidate_emails_import_kind
+        UQ: (cv_id, kind) WHERE status != CANCELLED
+    end note
+}
+
+' ── Layout hints ─────────────────────────────────────────────────
+users -[hidden]right-> cvs
+cvs -[hidden]right-> recruitment_sessions
+oauth_states -[hidden]right-> gmail_connections
+gmail_connections -[hidden]right-> gmail_sync_states
+gmail_cv_imports -[hidden]right-> candidate_emails
+
+' ── Relationships ────────────────────────────────────────────────
+recruitment_sessions ||--o{ gmail_cv_imports : "recruitment_session_id"
+users ||--o{ gmail_cv_imports : "screened_by"
+
+gmail_cv_imports ||--|{ gmail_intake_events : "import_id"
+users ||--|{ gmail_intake_events : "actor_id"
+recruitment_sessions ||--o{ gmail_intake_events : "session_id"
+
+gmail_cv_imports ||--o{ candidate_emails : "import_id"
+cvs ||--o{ candidate_emails : "cv_id"
+recruitment_sessions ||--|{ candidate_emails : "session_id"
+users ||--|{ candidate_emails : "requested_by"
+
+@enduml

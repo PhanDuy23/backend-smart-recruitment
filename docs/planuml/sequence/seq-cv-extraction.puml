@@ -1,0 +1,213 @@
+@startuml seq-cv-extraction.d
+skinparam sequenceMessageAlign center
+skinparam maxMessageSize 220
+skinparam shadowing false
+skinparam DefaultFontName Arial
+skinparam sequenceFontSize 12
+skinparam sequenceArrowFontSize 11
+skinparam sequenceParticipantBackgroundColor #F8F8F8
+
+actor "HR" as HR
+
+participant "CvExtractionWorker" as Worker
+participant "ExtractCVHandler" as Extractor
+participant "CvEnrichmentService" as Enricher
+participant "ExtractionDetailWriter" as DetailWriter
+participant "EmbeddingService" as Embedder
+collections "S3" as S3
+
+database "cv_files" as TblCvFile
+database "cvs" as TblCv
+database "candidates" as TblCandidate
+database "work_experiences" as TblWorkExp
+database "educations" as TblEdu
+database "projects" as TblProject
+database "certificates" as TblCert
+database "skills" as TblSkill
+database "cv_skills" as TblCvSkill
+database "languages" as TblLang
+database "cv_languages" as TblCvLang
+database "cv_embeddings" as TblEmbedding
+database "notifications" as TblNotif
+
+note over Worker : Tiếp theo sau seq-cv-upload.puml\nhoặc seq-cv-gmail-intake.puml\ncv_file đang ở trạng thái PENDING
+
+Worker -> TblCvFile : 1. Poll lấy job chờ xử lý
+activate Worker
+activate TblCvFile
+TblCvFile -> TblCvFile : getNextPending()
+TblCvFile --> Worker : 2. Trả về cv_file row
+deactivate TblCvFile
+
+Worker -> TblCvFile : 3. Đánh dấu đang xử lý
+activate TblCvFile
+TblCvFile -> TblCvFile : update(status=PROCESSING, claim_id)
+TblCvFile --> Worker : 4. OK
+deactivate TblCvFile
+
+Worker -> S3 : 5. Tải file về máy tạm
+activate S3
+S3 --> Worker : 6. Trả về file bytes
+deactivate S3
+
+Worker -> Extractor : 7. Phân tích nội dung file
+activate Extractor
+note right of Extractor : PDF → pdfplumber\nDOCX → python-docx\nImage → Tesseract OCR
+Extractor --> Worker : 8. Trả về ParsedDocument(text, needs_review)
+deactivate Extractor
+
+Worker -> TblCvFile : 9. Lưu văn bản trích xuất
+activate TblCvFile
+TblCvFile -> TblCvFile : update(extracted_text)
+TblCvFile --> Worker : 10. OK
+deactivate TblCvFile
+
+alt needs_review = True
+
+    Worker -> TblCvFile : 11. Đánh dấu cần xác nhận
+    activate TblCvFile
+    TblCvFile -> TblCvFile : update(status=REVIEW_REQUIRED)
+    TblCvFile --> Worker : 12. OK
+    deactivate TblCvFile
+
+    Worker ->> HR : 13. Thông báo cần xác nhận text
+    note over Worker : Dừng pipeline\nHR xác nhận rồi mới tiếp tục
+    deactivate Worker
+
+end
+
+Worker -> Extractor : 14. Trích xuất thông tin bằng Gemini
+activate Extractor
+note right of Extractor : gemini-3.5-flash-lite\nSystem prompt cached 624 tokens
+Extractor --> Worker : 15. Trả về CVProfile (JSON)
+deactivate Extractor
+
+Worker -> Enricher : 16. Làm giàu dữ liệu profile
+activate Enricher
+note right of Enricher : Tính duration_months\nChuẩn hóa canonical skills\nPhân loại proven_skills\nPhát hiện red_flags
+Enricher --> Worker : 17. Trả về enriched_profile
+deactivate Enricher
+
+Worker -> DetailWriter : 18. Lưu chi tiết CV
+activate DetailWriter
+
+DetailWriter -> TblCandidate : 19. Lưu ứng viên
+activate TblCandidate
+TblCandidate -> TblCandidate : upsert(email)
+TblCandidate --> DetailWriter : 20. Trả về candidate
+deactivate TblCandidate
+
+DetailWriter -> TblCv : 21. Cập nhật CV
+activate TblCv
+TblCv -> TblCv : update(title, summary)
+TblCv --> DetailWriter : 22. Trả về cv
+deactivate TblCv
+
+DetailWriter -> TblWorkExp : 23. Lưu kinh nghiệm làm việc
+activate TblWorkExp
+TblWorkExp -> TblWorkExp : insert(cv_id)
+TblWorkExp --> DetailWriter : 24. OK
+deactivate TblWorkExp
+
+DetailWriter -> TblEdu : 25. Lưu học vấn
+activate TblEdu
+TblEdu -> TblEdu : insert(cv_id)
+TblEdu --> DetailWriter : 26. OK
+deactivate TblEdu
+
+DetailWriter -> TblProject : 27. Lưu dự án
+activate TblProject
+TblProject -> TblProject : insert(cv_id)
+TblProject --> DetailWriter : 28. OK
+deactivate TblProject
+
+DetailWriter -> TblCert : 29. Lưu chứng chỉ
+activate TblCert
+TblCert -> TblCert : insert(cv_id)
+TblCert --> DetailWriter : 30. OK
+deactivate TblCert
+
+DetailWriter -> TblSkill : 31. Upsert kỹ năng danh mục
+activate TblSkill
+TblSkill -> TblSkill : getOrCreate(canonical)
+TblSkill --> DetailWriter : 32. skill_ids
+deactivate TblSkill
+
+DetailWriter -> TblCvSkill : 33. Lưu kỹ năng CV
+activate TblCvSkill
+TblCvSkill -> TblCvSkill : deleteByCV() + create()
+TblCvSkill --> DetailWriter : 34. OK
+deactivate TblCvSkill
+
+DetailWriter -> TblLang : 35. Upsert ngôn ngữ danh mục
+activate TblLang
+TblLang -> TblLang : getOrCreate(code)
+TblLang --> DetailWriter : 36. language_ids
+deactivate TblLang
+
+DetailWriter -> TblCvLang : 37. Lưu ngôn ngữ CV
+activate TblCvLang
+TblCvLang -> TblCvLang : deleteByCV() + create()
+TblCvLang --> DetailWriter : 38. OK
+deactivate TblCvLang
+
+DetailWriter --> Worker : 39. Trả về CvDetail
+deactivate DetailWriter
+
+Worker -> TblCv : 40. Lưu snapshot tổng hợp
+activate TblCv
+TblCv -> TblCv : update(cv_structured_json,\nproven_skills, red_flags)
+TblCv --> Worker : 41. OK
+deactivate TblCv
+
+opt Đánh giá chiều sâu (best-effort)
+
+    Worker -> Extractor : 42. Đánh giá chiều sâu kinh nghiệm
+    activate Extractor
+    Extractor --> Worker : 43. Trả về DepthEvaluation[]
+    deactivate Extractor
+
+    Worker -> TblWorkExp : 44. Lưu đánh giá kinh nghiệm
+    activate TblWorkExp
+    TblWorkExp -> TblWorkExp : update(depth_evaluation)
+    TblWorkExp --> Worker : 45. OK
+    deactivate TblWorkExp
+
+    Worker -> TblProject : 46. Lưu đánh giá dự án
+    activate TblProject
+    TblProject -> TblProject : update(depth_evaluation)
+    TblProject --> Worker : 47. OK
+    deactivate TblProject
+
+end
+
+opt Vector Embedding (best-effort)
+
+    Worker -> Embedder : 48. Tạo vector embedding CV
+    activate Embedder
+    note right of Embedder : BAAI/bge-m3, 1024 dims\nChunk: SUMMARY, SKILL,\nWORK_EXPERIENCE, PROJECT,\nEDUCATION, CERTIFICATE
+    Embedder -> TblEmbedding : 49. Lưu vector embedding
+    activate TblEmbedding
+    TblEmbedding -> TblEmbedding : insert(cv_id, vector[])
+    TblEmbedding --> Embedder : 50. OK
+    deactivate TblEmbedding
+    Embedder --> Worker : 51. OK
+    deactivate Embedder
+
+end
+
+Worker -> TblCvFile : 52. Đánh dấu hoàn thành
+activate TblCvFile
+TblCvFile -> TblCvFile : update(status=COMPLETED)
+TblCvFile --> Worker : 53. OK
+deactivate TblCvFile
+
+Worker -> TblNotif : 54. Gửi thông báo hoàn thành
+activate TblNotif
+TblNotif -> TblNotif : insert(extraction_completed)
+TblNotif ->> HR : 55. CV đã xử lý xong
+deactivate TblNotif
+
+deactivate Worker
+
+@enduml

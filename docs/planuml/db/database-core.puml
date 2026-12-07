@@ -1,0 +1,269 @@
+@startuml database-core
+' ── Bố cục ───────────────────────────────────────────────────────
+top to bottom direction
+skinparam linetype ortho
+skinparam nodesep 55
+skinparam ranksep 75
+skinparam shadowing false
+skinparam DefaultFontName Arial
+skinparam ArrowFontSize 11
+skinparam EntityFontSize 12
+skinparam EntityAttributeFontSize 11
+hide empty methods
+
+' ── Stub bảng từ file khác ───────────────────────────────────────
+entity "cvs" as cvs <<ref>> {
+    * id : UUID <<PK>>
+}
+entity "candidates" as candidates <<ref>> {
+    * id : UUID <<PK>>
+}
+
+' ═══════════════════════════════════════════════════════════════
+' Người dùng
+' ═══════════════════════════════════════════════════════════════
+package "Người dùng" #DDEEFF {
+
+    entity "users" as users {
+        * id : UUID <<PK>>
+        --
+        * username : VARCHAR(15) <<UQ>>
+        * fullname : VARCHAR(50)
+        * email : VARCHAR(255) <<UQ>>
+        * password : VARCHAR(255)
+        * gender : ENUM(MALE,FEMALE,OTHER)
+        * role : ENUM(ADMIN,HR,HIRING_MANAGER)
+        * is_active : BOOLEAN
+        * is_verified : BOOLEAN
+        + avatar_url : VARCHAR(512)
+        + phone_number : VARCHAR(15)
+        + deleted_at : TIMESTAMPTZ
+        * created_at : TIMESTAMPTZ
+        * updated_at : TIMESTAMPTZ
+    }
+
+    entity "company_profile" as company_profile {
+        * id : UUID <<PK>>
+        --
+        * name : VARCHAR(255)
+        + website : VARCHAR(500)
+        + address : TEXT
+        + phone : VARCHAR(30)
+        + email : VARCHAR(255)
+        + established_date : DATE
+        + description : TEXT
+        + logo_url : TEXT
+        + email_signature : TEXT
+    }
+}
+
+' ═══════════════════════════════════════════════════════════════
+' Mô tả Công Việc & Phiên Tuyển Dụng
+' ═══════════════════════════════════════════════════════════════
+package "Mô tả Công Việc & Phiên Tuyển Dụng" #FFEEDD {
+
+    entity "job_descriptions" as job_descriptions {
+        * id : UUID <<PK>>
+        --
+        * role : VARCHAR(255)
+        * level : VARCHAR(50)
+        * skills : JSONB
+        * description : TEXT
+        * required_experience : TEXT
+        + employment_type : VARCHAR(30)
+        + work_location : TEXT
+        + work_mode : VARCHAR(20)
+        + min_experience_months : INTEGER
+        + max_experience_months : INTEGER
+        * must_have_skills : JSONB
+        * nice_to_have_skills : JSONB
+        * domains : JSONB
+        * technical_focus : JSONB
+        * education : JSONB
+        * languages : JSONB
+        * certifications : JSONB
+        * scoring_weights : JSONB
+        * parse_status : VARCHAR(30)
+        * status : VARCHAR(30)
+        + reason : TEXT
+        + contact_email : VARCHAR(255)
+        + contact_phone : VARCHAR(30)
+        * created_by : UUID <<FK>>
+        * created_at : TIMESTAMPTZ
+        * updated_at : TIMESTAMPTZ
+    }
+
+    entity "recruitment_sessions" as recruitment_sessions {
+        * id : UUID <<PK>>
+        --
+        + intake_code : VARCHAR(40) <<UQ>>
+        + application_email : VARCHAR(255) <<UQ>>
+        * jd_id : UUID <<FK>>
+        * hiring_manager_id : UUID <<FK>>
+        * headcount : INTEGER
+        * hired_count : INTEGER
+        + salary_min : NUMERIC(18,2)
+        + salary_max : NUMERIC(18,2)
+        + currency : VARCHAR(3)
+        + department_id : UUID
+        + assigned_hr_id : UUID <<FK>>
+        + sla_due_at : TIMESTAMPTZ
+        + application_deadline : TIMESTAMPTZ
+        * status : VARCHAR(10)
+        * created_at : TIMESTAMPTZ
+        * updated_at : TIMESTAMPTZ
+    }
+
+    entity "jd_approval_events" as jd_approval_events {
+        * id : UUID <<PK>>
+        --
+        * jd_id : UUID <<FK>>
+        * actor_id : UUID <<FK>>
+        * action : VARCHAR(30)
+        + reason : TEXT
+        * created_at : TIMESTAMPTZ
+    }
+}
+
+' ═══════════════════════════════════════════════════════════════
+' Đề Xuất Tuyển Dụng
+' ═══════════════════════════════════════════════════════════════
+package "Đề Xuất Tuyển Dụng" #FFEEEE {
+
+    entity "offers" as offers {
+        * id : UUID <<PK>>
+        --
+        * cv_id : UUID <<FK,UQ>>
+        * candidate_id : UUID <<FK>>
+        * recruitment_session_id : UUID <<FK>>
+        * status : VARCHAR(30)
+        + salary_amount : VARCHAR(100)
+        + salary_numeric : NUMERIC(15,2)
+        * salary_currency : VARCHAR(10)
+        + start_date : DATE
+        + deadline : DATE
+        + work_location : VARCHAR(255)
+        + contract_type : VARCHAR(50)
+        + probation_period : VARCHAR(50)
+        + note : TEXT
+        + rejection_reason : TEXT
+        * created_at : TIMESTAMPTZ
+        * updated_at : TIMESTAMPTZ
+    }
+
+    note right of offers
+        status: PENDING_OFFER, OFFER_SET,
+        OFFER_SENT, ACCEPTED,
+        REJECTED, CANCELLED
+        UQ: uq_offers_cv_id
+        (1 CV -> tối đa 1 Offer)
+    end note
+}
+
+' ═══════════════════════════════════════════════════════════════
+' Lịch Khả Dụng Phỏng Vấn
+' ═══════════════════════════════════════════════════════════════
+package "Lịch Khả Dụng Phỏng Vấn" #EEEEFF {
+
+    entity "user_availability_schedules" as schedules {
+        * id : UUID <<PK>>
+        --
+        * user_id : UUID <<FK>>
+        + recruitment_session_id : UUID <<FK>>
+        * name : VARCHAR(255)
+        + description : TEXT
+        * timezone : VARCHAR(64)
+        * status : VARCHAR(20)
+        * created_at : TIMESTAMPTZ
+        * updated_at : TIMESTAMPTZ
+    }
+
+    entity "user_availability_slots" as slots {
+        * id : UUID <<PK>>
+        --
+        * schedule_id : UUID <<FK>>
+        * slot_date : DATE
+        * start_time : TIME
+        * end_time : TIME
+        * created_at : TIMESTAMPTZ
+        * updated_at : TIMESTAMPTZ
+    }
+
+    note bottom of slots
+        CHECK: start_time < end_time
+        IDX: (schedule_id, slot_date)
+    end note
+}
+
+' ═══════════════════════════════════════════════════════════════
+' Thông Báo Hệ Thống
+' ═══════════════════════════════════════════════════════════════
+package "Thông Báo Hệ Thống" #FFFFDD {
+
+    entity "notifications" as notifications {
+        * id : UUID <<PK>>
+        --
+        * recipient_id : UUID <<FK>>
+        + actor_id : UUID <<FK>>
+        * event_id : UUID <<UQ>>
+        * event_type : VARCHAR(80)
+        * title : VARCHAR(255)
+        * message : TEXT
+        * resource_type : VARCHAR(40)
+        * resource_id : UUID
+        * metadata : JSONB
+        * created_at : TIMESTAMPTZ
+        + read_at : TIMESTAMPTZ
+    }
+
+    note right of notifications
+        UQ: uq_notifications_event_recipient
+        (event_id, recipient_id)
+        IDX: (recipient_id, created_at DESC)
+        IDX: (recipient_id) WHERE read_at IS NULL
+    end note
+}
+
+' ── Layout hints ─────────────────────────────────────────────────
+' Hàng 1: stubs
+cvs -[hidden]right-> candidates
+
+' Hàng 2: users & company
+users -[hidden]right-> company_profile
+
+' Hàng 3: JD, session, approval
+job_descriptions -[hidden]right-> recruitment_sessions
+recruitment_sessions -[hidden]right-> jd_approval_events
+
+' Hàng 4: offers, schedules, notifications
+offers -[hidden]right-> schedules
+schedules -[hidden]right-> notifications
+
+' Căn dọc
+users -[hidden]down-> job_descriptions
+recruitment_sessions -[hidden]down-> offers
+
+' ── Relationships ────────────────────────────────────────────────
+' Core
+users ||--|{ job_descriptions : "created_by"
+users ||--o{ recruitment_sessions : "hiring_manager_id"
+users ||--o{ recruitment_sessions : "assigned_hr_id"
+users ||--|{ jd_approval_events : "actor_id"
+job_descriptions ||--|{ recruitment_sessions : "jd_id"
+job_descriptions ||--|{ jd_approval_events : "jd_id"
+
+' Offers
+cvs ||--o| offers : "cv_id (UQ)"
+candidates ||--o{ offers : "candidate_id"
+recruitment_sessions ||--o{ offers : "recruitment_session_id"
+
+' Availability
+users ||--|{ schedules : "user_id"
+recruitment_sessions ||--o{ schedules : "recruitment_session_id"
+schedules ||--|{ slots : "schedule_id"
+
+' Notifications
+users ||--|{ notifications : "recipient_id"
+users ||--o{ notifications : "actor_id"
+
+@enduml
