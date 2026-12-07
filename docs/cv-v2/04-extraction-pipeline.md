@@ -82,11 +82,19 @@ class ProjectSchema(DatedSection):
 ┌─────────────────────────────────────────────────────────┐
 │  Step 6 — Embedding  (CvEmbedBatchService)              │
 │  Sinh vector cho summary, skills, work, project, edu    │
-│  Lưu vào cv_embeddings (pgvector)                       │
+│  Lưu vào cv_embeddings (pgvector) — jd_cv_similarity    │
+└──────────────────────────┬──────────────────────────────┘
+                           │
+                           ▼
+┌─────────────────────────────────────────────────────────┐
+│  Step 7 — Rule scoring  (CvScoringOrchestrator)         │
+│  JD của recruitment_session → FinalScore                │
+│  Lưu cvs.final_score + cvs.score (JSONB)                │
+│  Lỗi scoring không fail job extract (final_score null)  │
 └─────────────────────────────────────────────────────────┘
 ```
 
-**Step 4 không block Step 5, Step 5 không block Step 6.** Tất cả chạy async sau khi Step 4 commit thành công.
+**Các bước sau persist không block response upload.** Step 7 chạy sau `processing_status = COMPLETED`. Chi tiết: [rule scoring.md](../socring/rule scoring.md), [05-scoring-api.md](../socring/05-scoring-api.md).
 
 ---
 

@@ -46,6 +46,8 @@ Dựa trên cấu trúc bảng cơ sở dữ liệu thực tế:
 | `PATCH` | `/api/v1/recruitment-sessions/{id}` | `HR_MANAGER` | Cập nhật thông tin phiên (phân công HR, chỉ tiêu, hạn nộp, lương) |
 | `POST` | `/api/v1/recruitment-sessions/{id}/close` | `HR_MANAGER` | Đóng phiên tuyển dụng (`OPEN` → `CLOSED`) |
 | `DELETE` | `/api/v1/recruitment-sessions/{id}` | `HR_MANAGER` | Xóa phiên tuyển dụng (chỉ khi chưa có CV/hồ sơ liên kết) |
+| `GET` | `/api/v1/recruitment-sessions/{identity}/cvs` | `HR_MANAGER`, `HR`, `HIRING_MANAGER` | Danh sách CV đã intake vào phiên (Gmail/manual qua `gmail_cv_imports`) |
+| `GET` | `/api/v1/recruitment-sessions/{identity}/jd/pdf` | Xem phiên | Xuất PDF JD đăng tuyển |
 
 ---
 
@@ -288,6 +290,26 @@ Dựa trên cấu trúc bảng cơ sở dữ liệu thực tế:
 - Nếu hoàn toàn chưa có dữ liệu tham chiếu, tiến hành xóa vật lý bản ghi.
 
 
+### 3.7. Danh sách CV trong phiên (intake)
+
+- **Endpoint**: `GET /api/v1/recruitment-sessions/{identity}/cvs`
+- **Quyền hạn**: `require_session_viewer` (`HR_MANAGER`, `HR`, `HIRING_MANAGER` theo quyền phiên).
+- **Query**: `status` (lọc trạng thái intake), `search` (tối đa 200 ký tự).
+
+**Response `200`:** `{ "success": true, "data": { "items": [...], "total": N } }`
+
+Mỗi phần tử (`SessionCvListItemDTO`) gồm metadata intake + thông tin CV/rút gọn ứng viên. Trường chấm điểm:
+
+| Trường | Kiểu | Mô tả |
+| --- | --- | --- |
+| `final_score` | `number \| null` | Điểm rule-based theo JD của phiên. `null` nếu CV chưa `COMPLETED` hoặc scoring thất bại. **Không** có breakdown `score` — dùng `GET /api/v1/cvs/{cv_id}` hoặc `POST /api/v1/cvs/filter` với `expand=full`. |
+
+Logic chấm: [rule scoring.md](../socring/rule%20scoring.md). Hướng dẫn FE: [05-scoring-api.md](../socring/05-scoring-api.md).
+
+> **Lưu ý:** Endpoint này liệt kê CV gắn `gmail_cv_imports` với phiên (email + upload tay đã ghi intake). Danh sách CV đầy đủ theo phiên (mọi nguồn) dùng `POST /api/v1/cvs/filter` với `recruitment_session_id`.
+
+---
+
 ## Cập nhật email và PDF theo phiên — 03/11/2026
 
-POST tạo phiên không gửi mã thủ công; BE tự sinh mã và trả thêm `application_email` trong các phản hồi phiên. PATCH không đổi mã/email. GET `/{id}/jd/pdf` xuất JD đăng tuyển cho phiên còn nhận hồ sơ, áp dụng quyền xem phiên hiện có. Xem [đặc tả chi tiết](application-email.md).
+POST tạo phiên không gửi mã thủ công; BE tự sinh mã và trả thêm `application_email` trong các phản hồi phiên. PATCH không đổi mã/email. GET `/{identity}/jd/pdf` xuất JD đăng tuyển cho phiên còn nhận hồ sơ, áp dụng quyền xem phiên hiện có. Xem [đặc tả chi tiết](application-email.md).

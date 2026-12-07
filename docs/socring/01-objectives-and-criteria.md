@@ -20,7 +20,7 @@ Không cộng điểm cứng nhắc cho mọi tiêu chí; tách thành các đ�
 
 1. **Kỹ năng chuyên môn ($S_{tech}$):** Mức độ khớp kỹ năng `must_have` và `nice_to_have` (sau chuẩn hóa từ đồng nghĩa), có hệ số xác thực ngữ cảnh (kỹ năng có minh chứng trong dự án/kinh nghiệm có trọng số cao hơn kỹ năng chỉ liệt kê ở mục kỹ năng).
 2. **Kinh nghiệm & Chiều sâu ($S_{exp\_depth}$):** Kết hợp thâm niên phù hợp cấp bậc với chiều sâu kỹ thuật (kiến trúc, tối ưu hiệu năng, xử lý bất đồng bộ/tải cao, quy mô hệ thống/công ty, số liệu định lượng).
-3. **Độ khớp Ngữ cảnh & Domain ($S_{domain}$):** Mức độ tương đồng ngữ nghĩa giữa yêu cầu/nghiệp vụ của JD và kinh nghiệm/dự án của ứng viên.
+3. **Độ khớp Ngữ cảnh & Domain ($S_{domain}$):** Mức độ khớp `domains` và `technical_focus` có cấu trúc giữa JD và CV (`experience_stats`). **Triển khai:** rule-based trong `FinalScore`; embedding chỉ dùng metric riêng `jd_cv_similarity` (sort/search).
 4. **Học vấn & Nền tảng ($S_{edu}$):** Chuyên ngành phù hợp (ưu tiên nhóm ngành CNTT/KTPM/KHMT), trình độ, GPA/thành tích. Trọng số cao ở `Intern`/`Fresher`, giảm mạnh ở `Middle`/`Senior`.
 5. **Ngoại ngữ & Chứng chỉ ($S_{lang\_cert}$):** Mức độ đáp ứng ngoại ngữ (phân biệt mức bắt buộc giao tiếp/làm việc vs. đọc hiểu tài liệu/ưu tiên) và chứng chỉ chuyên môn có giá trị thực tế (phân biệt chứng chỉ uy tín ngành nghề với chứng chỉ khóa học phổ thông).
 6. **Điểm phạt rủi ro ($P_{penalty}$):** Trừ điểm trực tiếp khi thiếu kỹ năng `must_have`, không đạt yêu cầu ngoại ngữ bắt buộc, hoặc có dấu hiệu nhảy việc dày đặc / nhồi nhét từ khóa.
@@ -29,4 +29,6 @@ Không cộng điểm cứng nhắc cho mọi tiêu chí; tách thành các đ�
 - **Intern / Fresher:** Tăng trọng số cho học vấn ($S_{edu}$), kỹ năng nền tảng ($S_{tech}$) và dự án/đồ án/thực tập; giảm yêu cầu thâm niên chính thức dài hạn.
 - **Junior / Middle:** Cân bằng giữa kỹ năng thực chiến ($S_{tech}$), kinh nghiệm & chiều sâu ($S_{exp\_depth}$), và độ khớp domain ($S_{domain}$).
 - **Senior / Tech Lead:** Đẩy mạnh trọng số cho chiều sâu kỹ thuật, kiến trúc, khả năng xử lý bài toán khó & tác động ($S_{exp\_depth}$) và độ khớp domain ($S_{domain}$); giảm trọng số học vấn ($S_{edu}$).
-- **Chuẩn hóa khi JD thiếu tiêu chí phụ:** Nếu JD không yêu cầu ngoại ngữ hoặc chứng chỉ, hạ trọng số $S_{lang\_cert}$ xuống mức thưởng bổ sung nhỏ và phân bổ phần trọng số dư sang các tiêu chí cốt lõi để ứng viên không bị mất điểm oan.
+- **Chuẩn hóa khi JD thiếu tiêu chí phụ:** Nếu JD không yêu cầu ngoại ngữ hoặc chứng chỉ, component $S_{lang\_cert}$ dùng điểm neutral (`75`) thay vì phạt — xem preset và defaults trong [rule scoring.md](./rule%20scoring.md).
+
+**Công thức & API:** [rule scoring.md](./rule%20scoring.md) · [05-scoring-api.md](./05-scoring-api.md) · module `src/modules/scoring/`.

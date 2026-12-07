@@ -11,10 +11,11 @@
    - Chạy bước tính toán thời gian, chuẩn hóa `canonical` skills và tính các chỉ số kiểm soát rủi ro bằng code Python thuần.
 3. **Tạo Embedding & Lưu trữ:**
    - Sinh vector cho `experience_embedding` và `profile_embedding`, lưu vào PostgreSQL (`pgvector`) cùng dữ liệu `JSONB`.
-4. **Chấm điểm & Xếp hạng theo JD:**
-   - Tính điểm từng tiêu chí cho tập CV ứng tuyển vào JD.
-   - Tùy chọn dùng Cross-Encoder Reranker cho nhóm ứng viên dẫn đầu (Top-N) để tinh chỉnh thứ tự xếp hạng khi nhiều CV có điểm sát nhau.
-   - Trả về danh sách xếp hạng giảm dần kèm điểm chi tiết, điểm mạnh/yếu và kỹ năng còn thiếu so với JD.
+4. **Chấm điểm & xếp hạng theo JD (đã triển khai):**
+   - `FinalScore` rule-based trong `src/modules/scoring/` — xem `rule scoring.md`. Chạy tự động sau CV `COMPLETED`; lưu `cvs.final_score` + `cvs.score`.
+   - Sort/list có thể dùng `final_score` hoặc **`jd_cv_similarity`** (embedding) — hai metric độc lập.
+   - Cross-Encoder rerank cho Top-N: **chưa** gắn vào `FinalScore`; có thể bổ sung sau.
+   - API: breakdown `GET /api/v1/cvs/{id}` (`score` JSONB); list `POST /api/v1/cvs/filter` và `GET /api/v1/recruitment-sessions/{identity}/cvs` chỉ `final_score` — [05-scoring-api.md](./05-scoring-api.md).
 
 ## 2. Phân công công cụ chấm điểm theo từng nhóm tiêu chí
 
@@ -26,9 +27,9 @@
   - Hệ số xác thực kỹ năng: điểm cao hơn cho kỹ năng xuất hiện trong `proven_skills` / kinh nghiệm thực tế so với kỹ năng chỉ nằm ở `listed_skills`.
   - Điểm học vấn (`S_edu`), ngoại ngữ/chứng chỉ (`S_lang_cert`) theo quy tắc cấu hình và điểm phạt (`P_penalty`).
 
-### B. Embedding Model + `pgvector` + Cross-Encoder Reranker (Cho độ tương đồng ngữ nghĩa)
-- **Bi-Encoder + `pgvector`:** Truy xuất và tính độ tương đồng ngữ nghĩa giữa phần mô tả yêu cầu/nghiệp vụ của JD và phần kinh nghiệm/dự án của CV.
-- **Cross-Encoder Reranker:** Đưa cặp `(JD_requirements_and_context, CV_experience_summary)` vào mô hình rerank cho nhóm ứng viên tiềm năng (ví dụ Top 50) để phân biệt sắc nét hơn mức độ liên quan thực sự.
+### B. Embedding Model + `pgvector` (Tìm kiếm / similarity — không vào `FinalScore`)
+- **Bi-Encoder + `pgvector`:** Sort/filter `jd_cv_similarity`, semantic search CV — **không** dùng trong $S_{\text{domain}}$ hay công thức `FinalScore` hiện tại.
+- **Cross-Encoder Reranker:** Chưa tích hợp production cho xếp hạng CV theo JD.
 
 ### C. LLM với Structured Outputs + Rubric + Evidence First (Cho chiều sâu kỹ thuật & tác động)
 - Dùng LLM đánh giá các khía cạnh định tính như độ phức tạp kỹ thuật, mức độ làm chủ (`ownership`), quy mô/tác động thực tế và mức độ khớp level.

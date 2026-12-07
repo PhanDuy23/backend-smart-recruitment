@@ -801,6 +801,7 @@ class RecruitmentSessionService:
                         imported_at=imp.imported_at,
                         interview_schedule=cv.interview_schedule,
                         cv_status=cv.status.value,
+                        final_score=float(cv.final_score) if cv.final_score is not None else None,
                     )
                 )
 

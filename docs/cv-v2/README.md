@@ -11,7 +11,7 @@ Phiên bản mới của module CV, áp dụng schema `cv_structured` chuẩn h�
 | Projects | Chỉ lưu dữ liệu thô | Thêm `duration_months`, `has_public_repo`, `skills_canonical`, `domains`, `technical_focus`, `depth_evaluation` |
 | Education | `institution`, `degree`, `gpa` | Thêm `is_tech_major`, `gpa_scale` |
 | Certificates | Thông tin cơ bản | Thêm `credibility_tier` |
-| CV tổng hợp | Không có | Thêm `experience_stats`, `proven_skills`, `red_flags` trên bảng `cvs` |
+| CV tổng hợp | Không có | Thêm `experience_stats`, `proven_skills`, `red_flags`, `final_score`, `score` trên bảng `cvs` |
 | `employment_type` | Lowercase enum (`full_time`) | SCREAMING_CASE (`FULL_TIME`) — DB enum vốn đã uppercase (SQLAlchemy lưu NAME); chỉ cần đổi Python value + LLM schema (đã xong) |
 | Enrichment | Không có | `CvEnrichmentService` — Python tính toán sau extraction |
 | Depth evaluation | Không có | LLM rubric đánh giá chiều sâu kỹ thuật per work/project |

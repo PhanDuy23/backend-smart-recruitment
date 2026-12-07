@@ -18,6 +18,7 @@ class SortRequestDTO(RequestDTO):
         'total_months_of_experience',
         'candidate_full_name',
         'jd_cv_similarity',
+        'final_score',
     ] = 'created_at'
     order: Literal['asc', 'desc'] = 'desc'
 

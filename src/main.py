@@ -21,6 +21,7 @@ from modules.auth.presentation.api import router as auth_router
 from modules.availability.api import router as availability_router
 from modules.availability.di import provider as availability_provider
 from modules.cv.di import cv_file_provider
+from modules.scoring.di import scoring_provider
 from modules.cv.presentation.api import (
     candidate_profile_router,
     cv_list_router,
@@ -58,6 +59,7 @@ app = create_default_app(
         extract_provider,
         users_provider,
         cv_file_provider,
+        scoring_provider,
         offers_provider,
     ],
     routers=[

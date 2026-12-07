@@ -10,7 +10,9 @@
 
 ### GET /cvs/{id}
 
-**Mô tả:** Lấy **chi tiết đầy đủ** một CV (`CvDetailDTO`): metadata (gồm `note`, `interview_schedule`, `status`, …), ứng viên, danh sách file, kinh nghiệm, học vấn, dự án, chứng chỉ, kỹ năng, ngôn ngữ.
+**Mô tả:** Lấy **chi tiết đầy đủ** một CV (`CvDetailDTO`): metadata (gồm `note`, `interview_schedule`, `status`, …), ứng viên, danh sách file, kinh nghiệm, học vấn, dự án, chứng chỉ, kỹ năng, ngôn ngữ, enrichment (`experience_stats`, `proven_skills`, `red_flags`), và **chấm điểm** (`final_score`, `score` breakdown JSON khi đã chấm).
+
+**Chấm điểm:** `final_score` / `score` được ghi sau extract `COMPLETED` (xem [05-scoring-api.md](../socring/05-scoring-api.md)). Client **không** ghi đè qua partial update.
 
 **Quyền:** `require_session_viewer`.
 

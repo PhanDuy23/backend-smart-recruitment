@@ -36,6 +36,9 @@ class CvListSummaryDTO(EntityResponseDTO):
     processing_status: str
     status: str
 
+    # Điểm tổng từ scoring pipeline (None nếu chưa chấm)
+    final_score: float | None = None
+
     candidate: CandidateDTO
     cv_level: CvLevelDTO | None
     primary_file: CvFileDTO | None

@@ -230,6 +230,7 @@ class SessionCvItemResponse(BaseModel):
     imported_at: datetime | None = None
     interview_schedule: str | None = None
     cv_status: str | None = None
+    final_score: float | None = None
 
 
 class SessionCvDecisionRequest(BaseModel):

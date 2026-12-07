@@ -241,7 +241,10 @@ GeminiCVSchema (LLM output)
     ▼  Python backend: tính ngày tháng, chuẩn hóa canonical,
     │  phân loại proven_skills, phát hiện red_flags
     ▼
-cv_structured  →  lưu JSONB  →  embedding vector  →  scoring pipeline
+cv_structured  →  lưu JSONB (cvs + bảng con)
+                    ├── embedding vector  →  jd_cv_similarity / search
+                    └── enriched fields (proven_skills, red_flags, depth_evaluation, …)
+                              →  scoring pipeline (`src/modules/scoring/`)
 ```
 
 ---
@@ -366,7 +369,7 @@ LLM **không** tự sinh `canonical` — nó không biết từ điển synonym 
 
 ### 3.3 `cv_structured` — Schema chuẩn hóa (Scoring Pipeline)
 
-Backend Python nhận `GeminiCVSchema`, tính toán và làm giàu thêm để tạo ra `cv_structured` — JSON lưu vào cột `JSONB` và là đầu vào duy nhất của scoring pipeline.
+Backend Python nhận `GeminiCVSchema`, tính toán và làm giàu thêm để tạo ra `cv_structured` — JSON lưu vào DB (snapshot + cột enriched trên `cvs`). **Pipeline chấm điểm** (`CvScoringOrchestrator`) load từ các bảng quan hệ đã persist (`proven_skills`, `experience_stats`, `red_flags`, `work_experiences.depth_evaluation`, …) và JD của phiên — xem [rule scoring.md](./rule%20scoring.md) Phụ lục A.
 
 ```json
 {

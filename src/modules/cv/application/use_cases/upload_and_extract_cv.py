@@ -4,7 +4,13 @@ import tempfile
 import uuid
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
+from uuid import UUID
+
+if TYPE_CHECKING:
+    from modules.scoring.application.cv_scoring_orchestrator import (
+        CvScoringOrchestrator,
+    )
 
 from simple_result import Err, Ok, Result
 from sqlactive import DBConnection
@@ -68,6 +74,7 @@ class UploadAndExtractCvHandler:
         cv_file_repo: CvFileRepositoryABC,
         candidate_repo: CandidateRepositoryABC,
         db_conn: DBConnection,
+        scoring_orchestrator: 'CvScoringOrchestrator | None' = None,
     ) -> None:
         self._upload = upload_handler
         self._extract = extract_handler
@@ -76,6 +83,7 @@ class UploadAndExtractCvHandler:
         self._file_repo = cv_file_repo
         self._candidate_repo = candidate_repo
         self._db_conn = db_conn
+        self._scoring = scoring_orchestrator
 
     async def handle(
         self,
@@ -257,6 +265,13 @@ class UploadAndExtractCvHandler:
             for row, result in zip(targets, results):
                 row.depth_evaluation = result.model_dump()
             db.add_all(targets)
+
+    async def _score_cv(self, cv_id: 'UUID') -> None:
+        """Chấm điểm CV sau khi extraction hoàn tất, lưu vào cvs.score."""
+        if self._scoring is None:
+            return
+        async with self._db_conn.async_sessionmaker() as session, session.begin():
+            await self._scoring.run(cv_id, session)
 
     async def _process_after_upload(
         self, command: UploadCvFileCommand, result: UploadCvFileResult
@@ -449,6 +464,16 @@ class UploadAndExtractCvHandler:
                 cv_id=str(result.cv.id),
                 candidate_id=str(result.candidate.id) if result.candidate else None,
             )
+            step = 'score_cv'
+            try:
+                await self._score_cv(detail.cv.id)
+            except Exception as score_err:
+                # Scoring failure không làm fail toàn bộ pipeline — CV đã COMPLETED
+                logger.warning(
+                    'CV scoring failed; score column will be NULL',
+                    cv_id=str(detail.cv.id),
+                    error_type=type(score_err).__name__,
+                )
             if detail.cv.id != temporary_cv_id:
                 await self._cv_repo.delete(temporary_cv_id)
             if temporary_candidate_id != detail.candidate.id:

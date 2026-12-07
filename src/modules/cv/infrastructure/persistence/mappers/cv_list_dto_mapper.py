@@ -280,6 +280,8 @@ def to_cv_detail_dto(
         experience_stats=exp_stats,
         proven_skills=proven,
         red_flags=flags,
+        final_score=float(cv.final_score) if cv.final_score is not None else None,
+        score=cv.score,
     )
 
 
@@ -301,6 +303,7 @@ def to_cv_list_summary_dto(
         status=detail.status,
         created_at=detail.created_at,
         updated_at=detail.updated_at,
+        final_score=detail.final_score,
         candidate=detail.candidate,
         cv_level=detail.cv_level,
         primary_file=_primary_file(cv),

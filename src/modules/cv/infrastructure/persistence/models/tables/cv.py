@@ -64,6 +64,14 @@ class CvModel(BaseModel):
     proven_skills: Mapped[list] = mapped_column(JSONB, nullable=False, default=list)
     red_flags: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
 
+    # ── Scoring ───────────────────────────────────────────────────────────────
+    # final_score: điểm tổng (NUMERIC) — dùng để sort/filter, có index
+    # score:       toàn bộ ScoringResult (JSONB) — dùng để hiển thị breakdown
+    final_score: Mapped[Decimal | None] = mapped_column(
+        Numeric(5, 2), nullable=True, index=True
+    )
+    score: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
+
     # ── Relationships ──────────────────────────────────────────────────────────
     candidate: Mapped['CandidateModel'] = relationship(  # noqa: F821
         'CandidateModel',

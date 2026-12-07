@@ -431,6 +431,14 @@ def apply_sort(
         col = CvModel.updated_at
     elif field == CvListSortField.TOTAL_MONTHS_OF_EXPERIENCE:
         col = CvModel.total_months_of_experience
+    elif field == CvListSortField.FINAL_SCORE:
+        # nulls_last: CV chưa được chấm điểm xếp sau cùng
+        order = (
+            CvModel.final_score.desc().nulls_last()
+            if descending
+            else CvModel.final_score.asc().nulls_last()
+        )
+        return stmt.order_by(order, CvModel.id.asc())
     else:
         col = CvModel.created_at
 

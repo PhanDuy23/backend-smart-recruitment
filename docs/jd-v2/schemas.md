@@ -135,6 +135,8 @@ Cả hai trường nullable, `>= 0`.
 
 Mỗi trường trong khoảng `[0.0, 1.0]`.
 
+Khi chấm CV (`CvScoringOrchestrator`): dùng object này **nếu** tổng các trường ≈ `1.0` (±0.01); ngược lại fallback preset theo `level` → `DEFAULT` (MIDDLE). Chi tiết: [rule scoring.md](../socring/rule%20scoring.md) Phụ lục B. Tên key `domain_semantic` map tới $S_{\text{domain}}$ rule-based (không embedding).
+
 ---
 
 ## Response Schema — JdResponse

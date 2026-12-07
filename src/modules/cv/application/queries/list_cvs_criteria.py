@@ -18,6 +18,7 @@ class CvListSortField(StrEnum):
     TOTAL_MONTHS_OF_EXPERIENCE = 'total_months_of_experience'
     CANDIDATE_FULL_NAME = 'candidate_full_name'
     JD_CV_SIMILARITY = 'jd_cv_similarity'
+    FINAL_SCORE = 'final_score'
 
 
 class SortOrder(StrEnum):

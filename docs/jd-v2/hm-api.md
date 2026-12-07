@@ -82,7 +82,7 @@ HM điền thông tin chuyên môn. Thông tin liên lạc và phúc lợi để
 - `min_proficiency`: `basic` | `working` | `strong` | null.
 - `domains` tối đa 20 phần tử, `technical_focus` tối đa 30.
 - `description` tối đa 20.000 ký tự.
-- Tổng `scoring_weights` không ràng buộc bằng 1.0 ở tầng validation, nhưng khuyến nghị.
+- `scoring_weights`: API không bắt buộc tổng = 1.0. Khi chấm CV, backend dùng weights này **chỉ nếu** tổng xấp xỉ `1.0` (±0.01); không thì fallback preset theo `level`, cuối cùng là MIDDLE — xem [rule scoring.md](../socring/rule%20scoring.md) Phụ lục B.
 - Trường ngoài whitelist trả 422 (`extra='forbid'`).
 - `status` luôn là `DRAFT` — không nhận từ client.
 - `parse_status` luôn là `PENDING` khi tạo mới.

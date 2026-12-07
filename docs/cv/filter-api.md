@@ -135,7 +135,8 @@ Match nếu **ít nhất một** bản ghi `languages` thỏa **tất cả** fie
 | `updated_at` | Cập nhật gần nhất. |
 | `total_months_of_experience` | Tổng số năm KN. |
 | `candidate_full_name` | Họ tên ứng viên. |
-| `jd_cv_similarity` | Độ tương đồng cosine giữa vector JD (`recruitment_session_id` → `jd_id`) và vector CV. `recruitment_session_id` luôn có trong body; cần session tồn tại. Chỉ hỗ trợ khi DB là **PostgreSQL** (pgvector). |
+| `jd_cv_similarity` | Độ tương đồng cosine giữa vector JD (`recruitment_session_id` → `jd_id`) và vector CV. `recruitment_session_id` luôn có trong body; cần session tồn tại. Chỉ hỗ trợ khi DB là **PostgreSQL** (pgvector). **Không** trùng với `final_score` (rule-based). |
+| `final_score` | Điểm chấm CV theo JD (`cvs.final_score`). CV chưa chấm (`NULL`) luôn **NULLS LAST** (sau cùng) dù `order` asc/desc. Xem [Scoring API](../socring/05-scoring-api.md). |
 
 **Cặp vector JD ↔ CV dùng cho `jd_cv_similarity`** (mỗi cặp: similarity = `1 - cosine_distance`; thiếu một trong hai vector thì cặp không tính vào `pair_count`):
 
@@ -335,11 +336,12 @@ HTTP `200 OK`. Wrapper thống nhất với các list API khác (`PaginatedRespo
 | `current_work` | Dòng `work_experiences` có `is_current = true`; nếu nhiều dòng, ưu tiên `start_date` mới nhất; không có thì `null`. |
 | `skills_preview` | Tối đa **5** skill, ưu tiên `months_of_experience` giảm dần (phục vụ card list). |
 | `counts` | Số phần tử từng collection (không trả full list). |
+| `final_score` | `number \| null`. Điểm tổng 0–100 sau pipeline chấm; `null` khi đang xử lý hoặc chưa chấm được. **Không** có object `score` breakdown ở `expand=summary` — chỉ có ở detail (`GET /cvs/{id}` hoặc `expand=full`). |
 | `jd_match` | `null` trừ khi request dùng `sort.field = jd_cv_similarity`. Khi có: `{ "jd_id", "recruitment_session_id", "aggregate", "pair_count", "score" }` — `score` là mean/sum cosine trên các cặp có vector; `null` nếu không có cặp nào (thiếu embed). |
 
 ### `expand=full`
 
-Mỗi phần tử trong `data[]` là **`CvDetailDTO`** — cùng schema với [Upsert CV Detail](./upsert_cv.md) (nested đầy đủ: `files`, `work_experiences`, `educations`, `projects`, `certificates`, `skills`, `languages`).
+Mỗi phần tử trong `data[]` là **`CvDetailDTO`** — cùng schema với [Upsert CV Detail](./upsert_cv.md) (nested đầy đủ: `files`, `work_experiences`, …) và **`final_score` + `score`** (breakdown chấm điểm khi đã chấm).
 
 ```json
 {
@@ -534,6 +536,7 @@ Body lỗi theo [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457). Header `X-Re
 | Response DTO | `CvListSummaryDTO` cho `expand=summary`; `CvDetailDTO` cho `expand=full`. |
 | Hiệu năng | Mục tiêu đồ án: filter có cấu trúc **< 1 giây** (NFR-01.2). Ưu tiên query SQL/index trên cột filter; `expand=full` nên eager-load collection tránh N+1. |
 | JD / semantic sort | `sort.field = jd_cv_similarity` + `recruitment_session_id`: join `jd_embeddings` / `cv_embeddings`, cosine qua pgvector; xem [Trường sort được phép](#trường-sort-được-phép). |
+| Rule-based sort | `sort.field = final_score` — cột `cvs.final_score` (index); xem [05-scoring-api.md](../socring/05-scoring-api.md). |
 
 ---
 
@@ -541,4 +544,5 @@ Body lỗi theo [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457). Header `X-Re
 
 - Schema đầy đủ CV: [upsert_cv.md](./upsert_cv.md), `CvDetailDTO` trong `src/modules/cv/presentation/dtos/cv_detail.py`.
 - Upload CV: [upload.md](./upload.md).
+- Chấm điểm / breakdown: [rule scoring.md](../socring/rule scoring.md), [05-scoring-api.md](../socring/05-scoring-api.md).
 - Tìm kiếm JD (semantic): tài liệu module `search` (khi có).

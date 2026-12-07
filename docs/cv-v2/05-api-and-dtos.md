@@ -227,3 +227,30 @@ PATCH /cv/{id}/projects/{project_id}/depth-evaluation
 | `dtos/cv_detail.py` | Thêm 3 fields + 3 nested DTOs mới |
 | `dtos/cv_list_summary.py` | Thêm summary fields (tùy chọn) |
 | `mappers/cv_list_dto_mapper.py` | Map các fields mới vào `to_cv_detail_dto()` |
+
+---
+
+## 7. Scoring fields (đã wire vào upload flow)
+
+Sau `processing_status = COMPLETED`, `CvScoringOrchestrator` ghi điểm vào DB; API expose:
+
+### `CvDetailDTO` (thêm)
+
+| Trường | Kiểu | Mô tả |
+|---|---|---|
+| `final_score` | `float \| None` | Điểm tổng 0–100. `None` nếu chưa chấm. |
+| `score` | `dict \| None` | Toàn bộ `ScoringResult` serialized — component scores, weights, penalty, reasons. |
+
+### `CvListSummaryDTO` (thêm)
+
+| Trường | Kiểu | Mô tả |
+|---|---|---|
+| `final_score` | `float \| None` | Điểm tổng. Dùng để sort/filter. |
+
+### Sort option mới
+
+`POST /api/v1/cvs/filter` chấp nhận thêm `sort.field = "final_score"`. CV chưa chấm xếp sau cùng (NULLS LAST).
+
+Logic chấm điểm: `docs/socring/rule scoring.md`. API/frontend: `docs/socring/05-scoring-api.md`.
+
+**Endpoints liên quan:** `GET /api/v1/cvs/{id}`, `POST /api/v1/cvs/filter` (`final_score` sort + list field), `GET /api/v1/recruitment-sessions/{identity}/cvs` (`final_score` trên item intake).

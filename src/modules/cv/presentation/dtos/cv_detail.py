@@ -75,3 +75,9 @@ class CvDetailDTO(EntityResponseDTO):
     experience_stats: ExperienceStatsDTO | None = None
     proven_skills: list[ProvenSkillDTO] = Field(default_factory=list)
     red_flags: RedFlagsDTO | None = None
+
+    # ── Scoring ───────────────────────────────────────────────────────────────
+    # final_score: điểm tổng (None nếu chưa chấm)
+    # score:       breakdown đầy đủ (component scores, weights, reasons, penalty)
+    final_score: float | None = None
+    score: dict | None = None

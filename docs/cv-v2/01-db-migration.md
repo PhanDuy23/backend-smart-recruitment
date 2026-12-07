@@ -195,7 +195,9 @@ op.create_index('idx_skills_canonical', _SKILLS, ['canonical'])
 
 | Cột | Kiểu | Nullable | Default | Mô tả |
 |-----|------|----------|---------|-------|
-| `cv_structured_json` | `JSONB` | YES | NULL | Enriched cv_structured snapshot — output hoàn chỉnh sau extraction + enrichment pipeline. Dùng trực tiếp cho scoring mà không cần join bảng. |
+| `final_score` | `NUMERIC` | YES | NULL | Điểm tổng chấm CV theo JD (sort/filter). |
+| `score` | `JSONB` | YES | NULL | Breakdown `ScoringResult` — chỉ API detail. |
+| `cv_structured_json` | `JSONB` | YES | NULL | Snapshot enriched (audit/export). **Scoring runtime** đọc từ `cvs` + bảng con (`work_experiences`, `projects`, …) qua `CvScoringOrchestrator`, không chỉ cột này. |
 | `experience_stats` | `JSONB` | YES | NULL | Tổng hợp thâm niên, domains, focus |
 | `proven_skills` | `JSONB` | NO | `'[]'` | Skills có bằng chứng trong work/project |
 | `red_flags` | `JSONB` | YES | NULL | Job hopping, gaps, keyword stuffing |

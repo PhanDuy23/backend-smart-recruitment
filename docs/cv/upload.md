@@ -15,7 +15,7 @@ Giữ tối ưu writer DB riêng cho kết quả extract; request/response uploa
 
 ## Tổng quan
 
-`POST /api/v1/cvs/upload` nhận file CV (PDF / DOCX / PNG / JPG / JPEG / WEBP), validate kích thước và định dạng, **upload lên S3** (prefix manual upload), tạo bản ghi `candidates` / `cvs` / `cv_files`, rồi trả **`201` ngay** với `processing_status = pending`. **Trích xuất AI (Gemini)**, **upsert** chi tiết và **embedding** (BGE-M3) chạy **nền** (`BackgroundTasks`) sau khi phản hồi. Frontend nên poll chi tiết/danh sách CV theo `processing_status` (`processing` → `completed` / `failed`). Lỗi embedding được **ghi log** nhưng vẫn đánh dấu `completed` nếu phần extract/upsert thành công.
+`POST /api/v1/cvs/upload` nhận file CV (PDF / DOCX / PNG / JPG / JPEG / WEBP), validate kích thước và định dạng, **upload lên S3** (prefix manual upload), tạo bản ghi `candidates` / `cvs` / `cv_files`, rồi trả **`201` ngay** với `processing_status = pending`. **Trích xuất AI (Gemini)**, enrichment, depth evaluation, **embedding** (BGE-M3) và **chấm điểm rule-based** (`CvScoringOrchestrator`) chạy **nền** (worker hoặc `BackgroundTasks`) sau khi phản hồi. Frontend poll theo `processing_status` (`processing` → `completed` / `failed`); sau `completed`, `final_score` có thể vẫn `null` vài giây nếu scoring chạy ngay sau đó — hoặc `null` vĩnh viễn nếu scoring lỗi/thiếu JD. Lỗi **embedding** hoặc **scoring** được **ghi log** nhưng **không** đổi `completed` nếu extract/upsert đã thành công.
 
 Phiên tuyển dụng phải **OPEN** và chấp nhận upload thủ công (`ensure_session_accepts_manual_upload`); sai phiên trả lỗi tương ứng.
 
@@ -115,7 +115,7 @@ upload.py → UploadAndExtractCvHandler.handle(background_tasks=…)
       Worker bật (EXTRACTION__WORKER_ENABLED, mặc định):
       ├─ ghi extraction_report.job.requested_by = uploader
       ├─ CvExtractionWorker claim (claim_id, PROCESSING) → parse → Gemini →
-      │   ExtractedCvDetailWriter (một transaction) → embedding → completed
+      │   enrichment → depth eval → embedding → completed → scoring (JD của phiên)
       └─ worker tick dọn: run worker bị gián đoạn, background mồ côi >30',
           upload manual PENDING bỏ hoang >30' → FAILED (retry được)
       Worker tắt: fallback BackgroundTasks chạy process() trong process
@@ -133,6 +133,7 @@ một lần khi IntegrityError để merge vào bản ghi thắng cuộc.
 | Bảng | Ghi chú |
 |---|---|
 | `candidates`, `cvs`, `cv_files` | Đã cập nhật từ extract/upsert; file trên S3 |
+| `cvs.final_score`, `cvs.score` | Sau scoring thành công; `NULL` nếu chưa chấm hoặc lỗi (CV vẫn `completed`) |
 | `cv_embeddings` | Có thể có vector sau embed; thiếu nếu embed lỗi hoặc chưa có nội dung tương ứng |
 | `gmail_cv_imports` | Bản ghi liên kết upload tay (manual) với phiên |
 
@@ -143,7 +144,8 @@ một lần khi IntegrityError để merge vào bản ghi thắng cuộc.
 | Loại | Đường dẫn |
 |---|---|
 | Endpoint | `src/modules/cv/presentation/api/upload.py` |
-| Orchestrator | `src/modules/cv/application/use_cases/upload_and_extract_cv.py` |
+| Extract + score | `src/modules/cv/application/use_cases/upload_and_extract_cv.py` |
+| Scoring | `src/modules/scoring/application/cv_scoring_orchestrator.py` — xem [rule scoring.md](../socring/rule scoring.md) |
 | Upload S3 + INSERT | `src/modules/cv/application/use_cases/upload_cv_file.py` |
 | DTO response | `src/modules/cv/presentation/dtos/upload.py` |
 | Constants | `src/modules/cv/domain/constants.py` |

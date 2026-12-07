@@ -1,5 +1,9 @@
 # Đặc tả Logic Chấm Điểm Đa Tiêu Chí (`FinalScore`)
 
+> **Module triển khai:** `src/modules/scoring/`  
+> **Kích hoạt:** sau khi CV `processing_status = COMPLETED` (bước cuối pipeline upload/extract), qua `CvScoringOrchestrator` — xem [Phụ lục A](#phụ-lục-a--module-và-cấu-trúc-file).
+> Xem cấu trúc module ở [Phụ lục A](#phụ-lục-a--module-và-cấu-trúc-file).
+
 Công thức tổng quát:
 
 $$\text{FinalScore} = \text{clamp}\Big(w_{\text{tech}} S_{\text{tech}} + w_{\text{exp}} S_{\text{exp\_depth}} + w_{\text{dom}} S_{\text{domain}} + w_{\text{edu}} S_{\text{edu}} + w_{\text{lang}} S_{\text{lang\_cert}} - P_{\text{penalty}},\; 0,\; 100\Big)$$
@@ -9,11 +13,11 @@ $$\text{FinalScore} = \text{clamp}\Big(w_{\text{tech}} S_{\text{tech}} + w_{\tex
 ## 1. Ràng buộc chung & Nguyên tắc phân tầng
 
 * **Phạm vi điểm thành phần ($S_{\text{tech}}, S_{\text{exp\_depth}}, S_{\text{domain}}, S_{\text{edu}}, S_{\text{lang\_cert}}$):** Chuẩn hóa về khoảng $[0, 100]$ trước khi nhân trọng số.
-* **Trọng số ($w_i$):** $w_{\text{tech}} + w_{\text{exp}} + w_{\text{dom}} + w_{\text{edu}} + w_{\text{lang}} = 1.0$. Không để LLM tự sinh trọng số động cho từng CV; lấy theo cấu hình `scoring_weights` của JD (hoặc preset theo `level`).
+* **Trọng số ($w_i$):** $w_{\text{tech}} + w_{\text{exp}} + w_{\text{dom}} + w_{\text{edu}} + w_{\text{lang}} = 1.0$. Không để LLM tự sinh trọng số động cho từng CV; lấy theo cấu hình `scoring_weights` của JD (hoặc preset theo `level` ở [Phụ lục B](#phụ-lục-b--preset-trọng-số-theo-level)).
 * **Ranh giới xử lý:**
-  * **Code Python:** Đối chiếu `canonical`, tính thâm niên/thời gian dùng kỹ năng (`proven_skills`), kiểm tra `experience_range`, `education`, `languages`, `certifications`, tính điểm phạt $P_{\text{penalty}}$ và công thức cuối.
-  * **Embedding / Reranker (`pgvector` + Cross-Encoder):** Đo độ tương đồng ngữ nghĩa domain / bài toán / mô tả kinh nghiệm & dự án với JD.
-  * **LLM-as-a-Judge:** Chỉ chấm chiều sâu thực thi (`technical_complexity_score`, `impact_score`, `ownership_level`, `evidence_quote`) trên từng kinh nghiệm/dự án.
+  * **Code Python (`FinalScore`):** Đối chiếu `canonical`, `proven_skills`, `experience_range`, `education`, `languages`, `certifications`, `red_flags`; tính $S_{\text{tech}}$–$S_{\text{lang\_cert}}$, $P_{\text{penalty}}$ và công thức cuối. Toàn bộ trong `src/modules/scoring/` — **không** gọi LLM/embedding lúc chấm.
+  * **Embedding (`pgvector`):** Phục vụ **tìm kiếm / sort `jd_cv_similarity`** — **không** nhập vào `FinalScore` hay $S_{\text{domain}}$ (mục C).
+  * **LLM-as-a-Judge (bước extract):** Sinh `depth_evaluation` (`technical_complexity_score`, `impact_score`, `ownership_level`, `evidence_quote`) trên từng kinh nghiệm/dự án. Scoring chỉ **đọc** ba trường số + `ownership_level`; `evidence_quote` dùng audit/UI, không vào công thức.
 
 ---
 
@@ -22,30 +26,44 @@ $$\text{FinalScore} = \text{clamp}\Big(w_{\text{tech}} S_{\text{tech}} + w_{\tex
 ### A. $S_{\text{tech}}$ — Độ khớp kỹ năng kỹ thuật (Thang $0 \text{–} 100$)
 Mục tiêu là phân biệt ứng viên **thực sự dùng kỹ năng trong công việc/dự án** với ứng viên chỉ liệt kê từ khóa ở mục Skills.
 
-* **Phân loại bằng chứng kỹ năng ở Python:**
-  1. **Proven (Có bằng chứng thực tế):** `canonical` xuất hiện trong `proven_skills` (từ `work_experiences` hoặc `projects`) và có `total_months_used > 0` / số lần xuất hiện thực tế.
-  2. **Declared-only (Chỉ khai báo):** Có trong `skills[]` nhưng không có trong `work_experiences[]` hay `projects[]` $\rightarrow$ chỉ cho điểm rất thấp (ví dụ hệ số `0.25–0.35`) để chống nhồi từ khóa.
-  3. **Missing (Không có):** Không xuất hiện ở cả hai.
+* **Phân loại bằng chứng kỹ năng ở Python** (`context_builder.build_cv_context`):
+  1. **Proven:** `canonical` có trong map `proven_skills` (từ enrichment: `work_experiences` / `projects`), kèm `total_months_used` (có thể `0` nếu xuất hiện nhưng chưa cộng tháng).
+  2. **Declared-only:** Có trong `cv_skills` (canonical) nhưng **không** nằm trong `proven_skills` $\rightarrow$ hệ số `DECLARED_ONLY_SCORE_FACTOR = 0.25`.
+  3. **Missing:** Không proven và không declared-only.
 * **Cách tính điểm:**
-  * Chia thành **nhóm `must_have_skills`** (trọng số cao hơn, ví dụ `0.75–0.85` trong $S_{\text{tech}}$) và **`nice_to_have_skills`** (phần còn lại, ví dụ `0.15–0.25`, có thể cộng thưởng tối đa).
-  * Với từng kỹ năng `must_have`, chấm theo mức đáp ứng `min_proficiency` (`basic` < `working` < `strong`) kết hợp thời gian sử dụng thực tế (`months_used`), tránh cộng điểm vô hạn khi vượt mốc (dùng hàm bão hòa/log hoặc cap theo mốc kinh nghiệm của level).
-  * Với `nice_to_have`, mỗi kỹ năng khớp có bằng chứng cộng thêm điểm theo tỷ trọng nhóm này, không để lấn át thiếu `must_have`.
-* **Ràng buộc & Phạm vi:** $S_{\text{tech}} \in [0, 100]$. Nếu JD không cấu hình kỹ năng nào, trả điểm trung lập (ví dụ `70.0` hoặc `100.0` tùy rule hệ thống).
+  * Chia thành **nhóm `must_have_skills`** (tỷ trọng `0.80` trong $S_{\text{tech}}$) và **`nice_to_have_skills`** (tỷ trọng `0.20`, cộng thưởng tối đa, không lấn át thiếu `must_have`). Hằng số tại `constants.py` → `MUST_HAVE_WEIGHT_IN_TECH`.
+  * Với từng kỹ năng `must_have`: hệ số trần theo `min_proficiency` trên **JD** (`basic`/`working`/`strong` $\rightarrow$ factor `0.6`/`0.8`/`1.0`; không có $\rightarrow$ `0.7`). **Không** đọc mức proficiency riêng từ CV — chỉ dùng `months_used` proven (cap theo level):
+
+    | Level | Cap `months_used` |
+    | :--- | :--- |
+    | Intern | 12 tháng |
+    | Fresher | 18 tháng |
+    | Junior | 24 tháng |
+    | Middle | 36 tháng |
+    | Senior / Lead | 60 tháng |
+
+    Hằng số đặt tại `constants.py` → `MONTHS_USED_CAP_BY_LEVEL`.
+  * Với `nice_to_have`, chỉ đếm kỹ năng **proven** (không tính declared-only).
+  * **Proven nhưng `months_used = 0`:** `skill_score = max(prof_factor * (months_capped/cap), prof_factor * 0.5)`.
+* **Ràng buộc & Phạm vi:** $S_{\text{tech}} \in [0, 100]$. JD không có `must_have` lẫn `nice_to_have` $\rightarrow$ `DEFAULT_SCORE_NO_SKILLS = 100.0`.
+* **Tín hiệu kép (có chủ ý):** thiếu must-have vừa hạ $S_{\text{tech}}$ vừa có thể bị $P_{\text{penalty}}$ mục F.1 — HR cần đọc cả component lẫn penalty.
 
 ---
 
 ### B. $S_{\text{exp\_depth}}$ — Chiều sâu kinh nghiệm & năng lực thực thi (Thang $0 \text{–} 100$)
 Đây là tiêu chí tạo độ phân hóa mạnh nhất giữa người làm surface/CRUD và người giải quyết bài toán phức tạp có tác động thật.
 
-* **Nguồn dữ liệu:** Kết quả `depth_evaluation` từ request đánh giá riêng theo rubric (trên `work_experiences` và `projects`), kết hợp đối chiếu với `experience_range` (`min_experience_months`, `max_experience_months`) của JD.
+* **Nguồn dữ liệu:** `depth_evaluation` trên `work_experiences` và `projects` (bước extract). `min_experience_months` / `max_experience_months` của JD **không** sửa $S_{\text{exp\_depth}}$ — chỉ `min` tham gia $P_{\text{penalty}}$ (F.2). `max_experience_months` **chưa** dùng trong code (không phạt, không cảnh báo trong `score` JSON).
 * **Phân loại & thang điểm rubric (ví dụ thang `1–5` cho độ phức tạp và tác động, chuẩn hóa về `0–100`):**
   * **Độ phức tạp kỹ thuật (`technical_complexity_score`, `1–5`):** 1 = thao tác cơ bản/CRUD đơn giản; 2–3 = dịch vụ chuẩn, tối ưu truy vấn/API/hàng đợi ở mức vừa; 4–5 = hệ thống phân tán, tải cao, kiến trúc phức tạp, bài toán khó.
   * **Mức độ tác động (`impact_score`, `1–5`):** Có số liệu định lượng rõ ràng, cải thiện hiệu năng/chi phí/độ ổn định/doanh thu sẽ cao hơn mô tả chung chung không số liệu.
-  * **Mức độ làm chủ (`ownership_level`):** `Executor` < `Contributor` / `Core Contributor` < `Feature Owner` / `Owner` < `Tech Lead` / `Architect` (quy đổi sang hệ số/điểm tương ứng).
+  * **Mức độ làm chủ (`ownership_level`):** map cố định trong `exp_depth_scorer` — `Executor` `0.60`, `Contributor` `0.75`, `Core Contributor` `0.85`, `Feature Owner` `0.95`, `Lead` `1.00` (label khớp output depth evaluation).
 * **Cách tính điểm:**
-  * Chấm từng `work_experience` và `project` (ưu tiên `work_experiences` hơn `projects` nếu cùng độ sâu, hoặc lấy trung bình có trọng số / kết hợp điểm cao nhất + trung bình top items để không bị kéo tụt oan bởi 1 dự án nhỏ đầu đời).
-  * Quy đổi điểm trung bình rubric về thang `0–100` (ví dụ điểm trung bình `3.5 / 5.0` $\rightarrow$ `70.0` điểm).
-  * **Ràng buộc thâm niên (`experience_range`):** Nếu ứng viên thiếu hụt nghiêm trọng so với `min_experience_months` của JD (ví dụ dưới `70–80%` mức tối thiểu), có thể áp hệ số giảm nhẹ trên $S_{\text{exp\_depth}}$ (hoặc đẩy sang xử lý ở $P_{\text{penalty}}$ để tránh trừ hai lần).
+  * Chấm từng `work_experience` và `project` (ưu tiên `work_experiences` hơn `projects`). Công thức tổng hợp tránh bị kéo tụt bởi dự án nhỏ đầu đời:
+    $$S_{\text{exp\_depth}} = 0.6 \cdot \bar{S}_{\text{top3}} + 0.4 \cdot \bar{S}_{\text{all}}$$
+    Trong đó $\bar{S}_{\text{top3}}$ là trung bình điểm rubric của top-3 experience/project cao nhất. Hằng số tại `constants.py` → `EXP_DEPTH_TOP_N`, `EXP_DEPTH_TOP_WEIGHT`, `EXP_DEPTH_ALL_WEIGHT`.
+  * Quy đổi điểm trung bình rubric về thang `0–100` (ví dụ trung bình `3.5 / 5.0` → `70.0`).
+  * **Ràng buộc thâm niên (`experience_range`):** Xử lý **hoàn toàn ở $P_{\text{penalty}}$** (xem mục F.2), không áp thêm hệ số giảm ở đây để tránh double-counting.
 * **Phạm vi:** $S_{\text{exp\_depth}} \in [0, 100]$.
 
 ---
@@ -53,14 +71,14 @@ Mục tiêu là phân biệt ứng viên **thực sự dùng kỹ năng trong c�
 ### C. $S_{\text{domain}}$ — Độ phù hợp domain & ngữ cảnh kỹ thuật (Thang $0 \text{–} 100$)
 Đo mức độ tương đồng giữa bối cảnh kinh doanh (`domains`) và trọng tâm kỹ thuật (`technical_focus`) của CV với JD.
 
-* **Cách tính điểm (kết hợp rule khớp nhãn + semantic similarity):**
-  * **Khớp `domains`:** So khớp danh sách `domains` từ `experience_stats` / `work_experiences` / `projects` với `jd.domains`. Khớp đúng domain mục tiêu (ví dụ `Fintech`) đạt điểm cao; nếu không khớp domain trực tiếp nhưng có domain liên quan hoặc ngữ cảnh gần, dùng điểm tương đồng ngữ nghĩa (embedding/reranker) thay vì cho `0` tuyệt đối.
-  * **Khớp `technical_focus`:** So khớp tập `technical_focus` (`api_design`, `database_optimization`, `distributed_systems`, `message_queue`, `cloud_infrastructure`,...) của CV với `jd.technical_focus`.
-  * **Điểm ngữ nghĩa (Embedding + Reranker):** So sánh đoạn mô tả trách nhiệm/thành tựu/dự án của ứng viên với mô tả/yêu cầu của JD để bắt được ngữ cảnh tương đồng dù dùng từ ngữ khác nhau.
-  * Công thức tổ hợp gợi ý:
-    $$S_{\text{domain}} = 100 \cdot \big(0.45 \cdot \text{domain\_match} + 0.30 \cdot \text{focus\_match} + 0.25 \cdot \text{semantic\_sim}\big)$$
-    (trong đó `semantic_sim` chuẩn hóa từ cosine/reranker score về $[0, 1]$).
-* **Ràng buộc & Phạm vi:** $S_{\text{domain}} \in [0, 100]$. Nếu JD không chỉ định `domains` và `technical_focus`, trả điểm mặc định hợp lý (ví dụ `75.0`).
+* **Cách tính điểm (rule-based thuần, không dùng vector/embedding):**
+  * **Khớp `domains`:** So khớp danh sách `domains` từ `experience_stats` của CV với `jd.domains`. Nếu JD có N domains, CV khớp K → `domain_match = K/N`. Nếu JD không có domain → `domain_match = 1.0`.
+  * **Khớp `technical_focus`:** Tương tự, tỷ lệ `technical_focus` JD được tìm thấy trong CV.
+  * Công thức tổ hợp:
+    $$S_{\text{domain}} = 100 \cdot \big(0.60 \cdot \text{domain\_match} + 0.40 \cdot \text{focus\_match}\big)$$
+    Hằng số tỷ trọng tại `constants.py` → `DOMAIN_MATCH_WEIGHT`, `FOCUS_MATCH_WEIGHT`.
+* **Quyết định thiết kế:** Không dùng semantic similarity (embedding). Label list embedding chất lượng thấp (thiếu ngữ cảnh); `domain_match` + `focus_match` với data có cấu trúc từ JD v2 extract đã đủ tốt cho use case. Nếu cần semantic sau này, bổ sung thêm sub-metric mà không phá vỡ công thức hiện tại.
+* **Ràng buộc & Phạm vi:** $S_{\text{domain}} \in [0, 100]$. Nếu JD không chỉ định cả `domains` lẫn `technical_focus`, trả điểm mặc định `75.0`.
 
 ---
 
@@ -69,28 +87,28 @@ Mục tiêu là phân biệt ứng viên **thực sự dùng kỹ năng trong c�
 
 * **Phân loại & cách tính điểm:**
   * Lấy bằng cấp cao nhất/phù hợp nhất trong `educations[]` (theo thứ tự bậc: `none` < `college` < `bachelor` < `master` < `phd`).
-  * **So với `required_degree`:**
-    * Đạt đúng bậc yêu cầu: mức điểm nền tốt (ví dụ `75–80`).
-    * Cao hơn bậc yêu cầu (ví dụ JD yêu cầu `bachelor`, ứng viên có `master`): cộng thêm nhẹ (ví dụ `85–90`), tránh đẩy lên tối đa chỉ vì bằng cấp.
-    * Thấp hơn bậc yêu cầu: cho điểm thấp hơn (ví dụ `40–55` nếu `is_strict = false`; nếu `is_strict = true` thì kết hợp xử lý ở $P_{\text{penalty}}$ hoặc gắn cờ không đạt điều kiện cứng).
+  * **So với `required_degree`** (điểm nền trước bonus): cao hơn `85`; đúng bậc `78`; kém 1 bậc `50`; kém ≥2 `35`.
+    * Thấp hơn bậc yêu cầu: `below_1` $\rightarrow$ `50.0`, `below_2+` $\rightarrow$ `35.0` (khi `is_strict = false`). Nếu `is_strict = true` và thiếu bậc $\rightarrow$ **hard filter** (mục 2b), không tính component scores.
   * **Chuyên ngành & GPA (cộng/trừ tinh chỉnh nhỏ):**
-    * Đúng chuyên ngành kỹ thuật/ưu tiên (`preferred_majors` hoặc `is_tech_major = true`): cộng thêm phần điểm ngành (ví dụ `+10`).
-    * GPA chuẩn hóa theo `gpa_scale` (ví dụ `gpa / gpa_scale` đưa về thang `4.0` hoặc `10.0`): GPA tốt có thể cộng thêm tối đa `5–10` điểm trong $S_{\text{edu}}$, không để GPA lấn át kinh nghiệm làm việc thực tế.
+    * Khớp `preferred_majors`: `+8` (trần major). `is_tech_major` khi không có preferred: `+5`.
+    * GPA: `gpa / gpa_scale`; bonus `min(max((gpa_norm - 0.6) * 25, 0), 8)` — không để GPA lấn kinh nghiệm.
 * **Ràng buộc & Phạm vi:** $S_{\text{edu}} \in [0, 100]$.
 
 ---
 
 ### E. $S_{\text{lang\_cert}}$ — Ngoại ngữ & Chứng chỉ (Thang $0 \text{–} 100$)
-Đánh giá mức độ đáp ứng yêu cầu ngoại ngữ (`jd.languages`) và chứng chỉ (`jd.certifications`) cùng độ uy tín chứng chỉ (`credibility_tier`).
+Đánh giá `jd.languages` và `jd.certifications` (+ `credibility_tier`, `expiration_date`).
 
-* **Phân loại & cách tính điểm:**
-  * **Ngoại ngữ (`languages`):** Ánh xạ `proficiency` của ứng viên (và/hoặc chứng chỉ ngoại ngữ như TOEIC/IELTS nếu có quy đổi) lên thang chuẩn để so với `min_level` và `requirement_type` (`required`, `preferred_communication`, `preferred_reading`, `none`) của JD.
-    * Nếu JD có ngoại ngữ `required` mà ứng viên không đạt: cho điểm thấp ở phần ngoại ngữ và có thể tạo cờ cảnh báo / phạt nhẹ ở $P_{\text{penalty}}$.
-    * Nếu JD chỉ để `preferred_reading` / `preferred_communication` mà ứng viên đạt hoặc vượt: cộng điểm tương ứng; nếu không có chứng chỉ/không ghi ngoại ngữ thì vẫn cho điểm cơ sở hợp lý (không phạt nặng).
-  * **Chứng chỉ (`certificates`):**
-    * Khớp với `certifications.required` hoặc `certifications.preferred` của JD: cộng điểm rõ rệt.
-    * Có chứng chỉ uy tín trong ngành (`credibility_tier` cao, ví dụ chứng chỉ cloud/kỹ thuật chính hãng còn hạn): cộng thưởng mức vừa phải, có tính đến `expiration_date` (chứng chỉ hết hạn tính thấp hơn chứng chỉ còn hiệu lực).
-* **Ràng buộc & Phạm vi:** $S_{\text{lang\_cert}} \in [0, 100]$. Nếu JD không yêu cầu cả ngoại ngữ lẫn chứng chỉ, có thể cho điểm mặc định (ví dụ `75.0` hoặc `80.0`) để không làm méo điểm tổng của ứng viên.
+* **Công thức (code):**
+  $$S_{\text{lang\_cert}} = \text{clamp}(0.60 \cdot \text{lang\_score} + 0.40 \cdot \text{cert\_score},\; 0,\; 100)$$
+  JD không yêu cầu ngôn ngữ **và** không yêu cầu chứng chỉ $\rightarrow$ `DEFAULT_SCORE_NO_LANG_CERT = 75.0`.
+
+* **Ngoại ngữ:** Thang `beginner` … `native`. `lang_score` khởi đầu `100`; với mỗi yêu cầu (bỏ qua `none`): so rank `proficiency` CV tốt nhất cho ngôn ngữ đó với `min_level`.
+  * `required` không đạt: `−20` trên `lang_score`; đồng thời có thể vào F.3 (`−15`/vi phạm) — **không** knockout.
+  * `preferred_*` đạt: `+3` mỗi mục.
+  * TOEIC/IELTS trên CV (nếu extract map vào `proficiency`) dùng cùng thang; không có quy đổi riêng trong scorer.
+
+* **Chứng chỉ:** Chỉ trong `cert_score`. Required khớp (substring tên) còn hạn `+40`, hết hạn `+15`; preferred `+15`; `industry_recognized` còn hạn ngoài JD `+5`. Không có cert req $\rightarrow$ `cert_score = 75`. **Thiếu cert required không** vào F.3.
 
 ---
 
@@ -98,16 +116,41 @@ Mục tiêu là phân biệt ứng viên **thực sự dùng kỹ năng trong c�
 Khác với các thành phần $S_i$ (được nhân với trọng số $w_i$), $P_{\text{penalty}}$ là **điểm trừ trực tiếp** sau khi tính tổng có trọng số nhằm xử lý các rủi ro thực tế hoặc điều kiện bắt buộc không đạt.
 
 * **Các nguồn tạo penalty (tính bằng code Python):**
-  1. **Thiếu `must_have_skills`:** Thiếu 1 kỹ năng bắt buộc trừ một mức cố định hoặc theo tỷ lệ (ví dụ `8–15` điểm/kỹ năng, có trần phạt để tránh âm quá sâu). *Lưu ý:* Tránh phạt nặng nếu kỹ năng chỉ nằm ở dạng liệt kê "hoặc" không rõ ràng trong JD.
-  2. **Lệch `experience_range`:** Dưới `min_experience_months` đáng kể (ví dụ thiếu hơn 6–12 tháng so với mức tối thiểu) $\rightarrow$ trừ điểm tương ứng mức thiếu hụt; vượt quá `max_experience_months` nhiều ở vị trí Junior/Middle $\rightarrow$ chỉ trừ rất nhẹ (hoặc cảnh báo `above_max` thay vì phạt nặng).
-  3. **Vi phạm điều kiện cứng (`is_strict = true` ở `education` hoặc `requirement_type = "required"` ở `languages` / `certifications.required`):** Trừ điểm rõ ràng nếu không đáp ứng.
+  1. **Thiếu `must_have_skills`:** Thiếu 1 kỹ năng bắt buộc trừ `10` điểm, trần phạt nhóm này `30` điểm. *Lưu ý:* Không phạt nếu kỹ năng chỉ nằm ở dạng liệt kê "hoặc" không rõ ràng trong JD.
+  2. **Lệch `experience_range`:** Chỉ `min_experience_months`. Phần thiếu **sau** ngưỡng `EXP_RANGE_PENALTY_THRESHOLD_MONTHS = 6` → trừ `1` điểm/tháng, trần `15`. `max_experience_months` **chưa** xử lý trong code.
+  3. **Vi phạm hard constraint (penalty):** Mỗi vi phạm trừ `15`, trần nhóm `30`. Trong code hiện tại:
+     * `languages` với `requirement_type = required` và CV không đạt `min_level`.
+     * `education.is_strict` cũng có nhánh trong `PenaltyCalculator`, nhưng case này **đã bị loại** ở hard filter (2b) trước — nhánh edu trong penalty không chạy thực tế.
+     * **`certifications.required` không** vào penalty — chỉ $S_{\text{lang\_cert}}$.
   4. **Rủi ro hồ sơ (`red_flags`):**
-     * `job_hopping_detected = true` (ví dụ nhiều công việc liên tiếp dưới 6–12 tháng): trừ mức vừa phải (ví dụ `5–10` điểm), kết hợp gắn cờ để HR cân nhắc.
-     * `employment_gaps_months` lớn bất thường (ví dụ trống việc dài không giải thích): trừ mức nhẹ đến vừa.
-     * `keyword_stuffing_ratio` cao (nhiều kỹ năng khai báo nhưng không có bằng chứng ở kinh nghiệm/dự án): trừ điểm chống nhồi từ khóa (ví dụ `5–15` điểm).
+     * `job_hopping_detected = true` (nhiều công việc liên tiếp dưới 6–12 tháng): trừ `7` điểm, kết hợp gắn cờ để HR cân nhắc.
+     * `employment_gaps_months` $> 6$ (tổng gap tính từ timeline trong `CvEnrichmentService`): trừ `5` điểm.
+     * `keyword_stuffing_ratio` từ `red_flags` (enrichment): tỷ lệ skill listed **không** nằm trong tập proven / tổng skill listed (xấp xỉ declared-only / listed).
+       Ngưỡng phạt: `> 0.50` → trừ `5` điểm; `> 0.75` → trừ `12` điểm. Hằng số tại `constants.py` → `KEYWORD_STUFFING_THRESHOLD`, `PENALTY_KEYWORD_STUFFING_MILD/HEAVY`.
 * **Ràng buộc & Phạm vi:**
-  * $P_{\text{penalty}} \ge 0$, nên đặt **trần tối đa** (ví dụ $P_{\text{penalty}} \in [0, 40]$ hoặc $[0, 50]$) để điểm phản ánh đúng mức độ lệch chuẩn chứ không bị "nát điểm" đồng loạt.
-  * Sau cùng, áp dụng $\text{clamp}(\text{raw\_score} - P_{\text{penalty}}, 0, 100)$ để luôn giữ `FinalScore` trong $[0, 100]$.
+  * $P_{\text{penalty}} \ge 0$, trần tối đa `45` điểm (`PENALTY_MAX_TOTAL` trong `constants.py`).
+  * Trước khi trừ: $P_{\text{penalty}}$ áp dụng $\min(\text{penalty.total},\; \texttt{PENALTY\_MAX\_TOTAL})$ trong `ScoringService`.
+  * Sau cùng: $\text{clamp}(\text{weighted\_sum} - P_{\text{penalty}},\; 0,\; 100)$.
+
+---
+
+## 2b. Hard Filter (Knockout Rule)
+
+Trước khi tính component scores, `HardFilter.check()` chạy trong `ScoringService`. Nếu `disqualified = true`:
+
+* `final_score = 0`, `weighted_sum = 0`, `component_scores` rỗng.
+* `disqualification_reasons` và `reasons.penalty` chứa lý do.
+* Kết quả vẫn **lưu DB** (`cvs.final_score`, `cvs.score` JSONB); CV **vẫn** xuất hiện trong API list — frontend nên hiển thị banner (xem `05-scoring-api.md`).
+
+**Điều kiện knockout (đã triển khai):**
+
+* `education.is_strict = true` **và** bậc học cao nhất trong CV thấp hơn `required_degree`.
+
+**Chưa triển khai** (có thể bổ sung sau): knockout theo từng `must_have` (`knockout = true` trên skill JD — schema JD hiện chưa có field này); knockout cert bắt buộc.
+
+**Lý do tách hard filter khỏi penalty:** Penalty vẫn cho điểm (dù thấp) để phân hạng; hard filter là nhị phân cho điều kiện “không xét tiếp”.
+
+Interface: `IHardFilter` tại `src/modules/scoring/domain/interfaces.py` — implement `src/modules/scoring/application/scorers/hard_filter.py`.
 
 ---
 
@@ -116,8 +159,62 @@ Khác với các thành phần $S_i$ (được nhân với trọng số $w_i$), 
 | Thành phần | Thang gốc | Cơ chế tính chính | Lưu ý chống lệch điểm |
 | :--- | :--- | :--- | :--- |
 | $S_{\text{tech}}$ | `0 – 100` | Đối chiếu `canonical` + `proven_skills` + `min_proficiency` (`must_have` vs `nice_to_have`) | Chỉ liệt kê kỹ năng mà không có trong dự án/kinh nghiệm chỉ được điểm thấp |
-| $S_{\text{exp\_depth}}$ | `0 – 100` | Rubric LLM (`complexity`, `impact`, `ownership`, `evidence_quote`) + đối chiếu `experience_range` | Ưu tiên bằng chứng có số liệu & quyền làm chủ thật; tách request riêng với bước parse |
-| $S_{\text{domain}}$ | `0 – 100` | Khớp `domains` & `technical_focus` + độ tương đồng ngữ nghĩa (`pgvector`/reranker) | Không khớp domain cứng vẫn tính tương đồng ngữ nghĩa để tránh `0` oan |
+| $S_{\text{exp\_depth}}$ | `0 – 100` | Rubric LLM (`complexity`, `impact`, `ownership`) + top-3/all; fallback khi thiếu depth | `evidence_quote` chỉ audit; `max_experience_months` chưa dùng |
+| $S_{\text{domain}}$ | `0 – 100` | Tỷ lệ khớp `domains` & `technical_focus` (rule-based thuần, `0.60/0.40`) | Không dùng embedding; JD không yêu cầu → sub-metric đó = `1.0` |
 | $S_{\text{edu}}$ | `0 – 100` | Bậc học vấn vs `required_degree`, `is_tech_major` / `preferred_majors`, GPA chuẩn hóa | Không để bằng cấp/GPA lấn át năng lực làm việc thực tế |
 | $S_{\text{lang\_cert}}$ | `0 – 100` | Khớp `languages` (`requirement_type`, `min_level`) + `certifications` & `credibility_tier` | Kiểm tra hiệu lực chứng chỉ; JD không yêu cầu thì cho điểm cơ sở hợp lý |
-| $P_{\text{penalty}}$ | `>= 0` (có cap) | Trừ trực tiếp cho thiếu `must_have`, thiếu `min_experience_months`, vi phạm `required`/`is_strict`, `red_flags` | Luôn có trần phạt và kẹp kết quả cuối bằng `clamp(..., 0, 100)` |
+| $P_{\text{penalty}}$ | `>= 0` (trần 45) | Thiếu must-have, thiếu `min_exp`, `language` required, `red_flags` | Edu strict $\rightarrow$ knockout (2b), không penalty; cert required chỉ trong $S_{\text{lang\_cert}}$ |
+
+---
+
+## Phụ lục A — Module và cấu trúc file
+
+```
+src/modules/scoring/
+├── di.py
+├── domain/
+│   ├── constants.py
+│   ├── models.py
+│   └── interfaces.py
+└── application/
+    ├── context_builder.py
+    ├── scoring_service.py
+    ├── cv_scoring_orchestrator.py   # load DB → build input → score → persist
+    └── scorers/
+        ├── hard_filter.py
+        ├── tech_skills_scorer.py
+        ├── exp_depth_scorer.py
+        ├── domain_scorer.py
+        ├── education_scorer.py
+        ├── lang_cert_scorer.py
+        └── penalty_calculator.py
+```
+
+**Luồng runtime:**
+
+1. `UploadAndExtractCvHandler` — sau `COMPLETED`, gọi `CvScoringOrchestrator.run(cv_id)` (transaction riêng; lỗi scoring **không** rollback trạng thái CV).
+2. Orchestrator load `CvModel` + work/project/edu/cert/lang/skill rows, `JobDescriptionModel` qua `recruitment_session`, build `ScoringInput`.
+3. `ScoringService.score()` — hard filter → sub-scorers → penalty → aggregate.
+4. Persist `cvs.final_score` (NUMERIC, sort) + `cvs.score` (JSONB breakdown, `ScoringResult` serialized).
+
+**Lưu ý:** Chưa có API/job re-score khi JD đổi; điểm phản ánh JD tại thời điểm chấm sau extract.
+
+---
+
+## Phụ lục B — Preset trọng số theo level
+
+Preset được load tại runtime từ `constants.py` → `SCORING_WEIGHTS_PRESETS`.  
+**Thứ tự ưu tiên:** `JD.scoring_weights` (do HM cấu hình) > preset theo `JD.level` > `DEFAULT_SCORING_WEIGHTS` (= preset MIDDLE).
+
+| Level | $w_{\text{tech}}$ | $w_{\text{exp}}$ | $w_{\text{dom}}$ | $w_{\text{edu}}$ | $w_{\text{lang}}$ |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| Intern | 0.30 | 0.15 | 0.10 | 0.30 | 0.15 |
+| Fresher | 0.35 | 0.20 | 0.10 | 0.25 | 0.10 |
+| Junior | 0.35 | 0.25 | 0.15 | 0.15 | 0.10 |
+| **Middle** (default) | **0.35** | **0.30** | **0.20** | **0.10** | **0.05** |
+| Senior | 0.30 | 0.35 | 0.25 | 0.05 | 0.05 |
+| Lead | 0.25 | 0.40 | 0.25 | 0.05 | 0.05 |
+
+**Lý do phân tầng:**
+- Intern/Fresher: giáo dục và ngoại ngữ chiếm tỷ trọng cao hơn vì kinh nghiệm còn ít.
+- Senior/Lead: chiều sâu kinh nghiệm và domain fit là yếu tố phân hóa chính; bằng cấp không còn quan trọng.
