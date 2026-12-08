@@ -5,6 +5,7 @@ from __future__ import annotations
 import uuid
 from decimal import Decimal
 from types import SimpleNamespace
+from unittest.mock import MagicMock
 
 import pytest
 from dishka import Provider, Scope, make_async_container
@@ -59,6 +60,17 @@ from modules.cv.presentation.dtos.partial_update import (
 )
 from modules.cv.presentation.endpoints import CANDIDATE_PREFIX, CV_PREFIX
 from modules.users.domain.enums import Role
+
+
+@pytest.fixture(autouse=True)
+def _patch_cv_embed_after_patch(monkeypatch: pytest.MonkeyPatch) -> None:
+    async def _noop(*_args, **_kwargs) -> None:
+        return None
+
+    monkeypatch.setattr(
+        'modules.ai.embed.schedule_embed._run_embedding_cv',
+        _noop,
+    )
 
 
 @pytest.fixture
@@ -140,10 +152,16 @@ def candidate_handler(candidate_repo: MockCandidateRepository) -> PartialUpdateC
 
 
 @pytest.fixture
+def db_conn_mock() -> MagicMock:
+    return MagicMock()
+
+
+@pytest.fixture
 def cv_handler(
     candidate_repo: MockCandidateRepository,
     cv_repo: MockCvRepository,
     child_repos: dict,
+    db_conn_mock: MagicMock,
 ) -> PartialUpdateCvHandler:
     loader = _build_loader(candidate_repo, cv_repo, child_repos)
     upsert = _build_upsert_handler(candidate_repo, cv_repo, child_repos)
@@ -151,6 +169,7 @@ def cv_handler(
         loader,
         upsert,
         PartialUpdateCandidateHandler(candidate_repo),
+        db_conn_mock,
     )
 
 
@@ -263,6 +282,7 @@ def api_client(
     candidate_repo: MockCandidateRepository,
     cv_repo: MockCvRepository,
     child_repos: dict,
+    db_conn_mock: MagicMock,
 ) -> TestClient:
     loader = _build_loader(candidate_repo, cv_repo, child_repos)
     upsert = _build_upsert_handler(candidate_repo, cv_repo, child_repos)
@@ -279,6 +299,7 @@ def api_client(
             loader,
             upsert,
             PartialUpdateCandidateHandler(candidate_repo),
+            db_conn_mock,
         ),
         provides=PartialUpdateCvHandler,
     )

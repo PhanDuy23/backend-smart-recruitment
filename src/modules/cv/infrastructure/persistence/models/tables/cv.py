@@ -52,6 +52,7 @@ class CvModel(BaseModel):
         nullable=False,
         default=CvStatus.DRAFT,
     )
+    error_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_by: Mapped[UUID | None] = mapped_column(nullable=True)
     updated_by: Mapped[UUID | None] = mapped_column(nullable=True)
     deleted_at: Mapped[datetime | None] = mapped_column(
@@ -135,6 +136,7 @@ class CvModel(BaseModel):
             total_months_of_experience=self.total_months_of_experience,
             processing_status=self.processing_status,
             status=self.status,
+            error_reason=self.error_reason,
             created_by=self.created_by,
             updated_by=self.updated_by,
             deleted_at=self.deleted_at.timestamp() if self.deleted_at else None,
@@ -161,6 +163,7 @@ class CvModel(BaseModel):
             total_months_of_experience=entity.total_months_of_experience,
             processing_status=entity.processing_status,
             status=entity.status,
+            error_reason=entity.error_reason,
             created_by=entity.created_by,
             updated_by=entity.updated_by,
             deleted_at=(

@@ -2,17 +2,27 @@
 
 from __future__ import annotations
 
+from pydantic import BaseModel, Field
 
-from pydantic import BaseModel
+
+class ProvenSkillEmbedInputDTO(BaseModel):
+    canonical: str
+    total_months_used: int | None = None
+
+
+class ProfileLanguageEmbedInputDTO(BaseModel):
+    name: str
+    certificate: str | None = None
 
 
 class ProfileEmbedInputDTO(BaseModel):
-    """Thông tin mang ngữ nghĩa của ứng viên.
+    """Hồ sơ tổng quan — không gồm PII / URL ứng viên."""
 
-    Bỏ: email, phone_number, gender, address, linked_in_url, github_url,
-    portfolio_url — đây là thông tin định danh/liên hệ, không mang ngữ nghĩa
-    tìm kiếm.
-    """
-    
+    title: str | None = None
+    level: str | None = None
     total_months_of_experience: int | None = None
     summary: str | None = None
+    domains: list[str] = Field(default_factory=list)
+    technical_focus: list[str] = Field(default_factory=list)
+    proven_skills: list[ProvenSkillEmbedInputDTO] = Field(default_factory=list)
+    languages: list[ProfileLanguageEmbedInputDTO] = Field(default_factory=list)

@@ -110,18 +110,21 @@ class TestSkillEmbedInputDTO:
 
     def test_valid_full(self) -> None:
         dto = SkillEmbedInputDTO(
-            name='Python', months_of_experience=Decimal('3'), description='Backend'
+            name='Python',
+            canonical='python',
+            months_of_experience=3,
+            description='Backend',
         )
-        assert dto.months_of_experience == Decimal('3')
+        assert dto.canonical == 'python'
 
 
 # ── WorkExperienceEmbedInputDTO ────────────────────────────────────────────────
 
 
 class TestWorkExperienceEmbedInputDTO:
-    def test_required_fields(self) -> None:
-        with pytest.raises(Exception):
-            WorkExperienceEmbedInputDTO(position='Dev')  # type: ignore[call-arg]
+    def test_valid_with_position_only(self) -> None:
+        dto = WorkExperienceEmbedInputDTO(position='Dev')
+        assert dto.position == 'Dev'
 
     def test_valid_minimal(self) -> None:
         dto = WorkExperienceEmbedInputDTO(company_name='FPT', position='Backend Dev')
@@ -230,23 +233,9 @@ class TestCvEmbedInputDTO:
         assert dto.projects == []
         assert dto.certificates == []
 
-    def test_summary_optional(self) -> None:
-        dto = CvEmbedInputDTO(cv_id=CV_ID, profile=self._make_profile())
-        assert dto.summary is None
-
-    def test_summary_set(self) -> None:
-        dto = CvEmbedInputDTO(
-            cv_id=CV_ID,
-            profile=self._make_profile(),
-            summary='Experienced backend engineer',
-        )
-        assert dto.summary == 'Experienced backend engineer'
-
-    def test_missing_profile_raises(self) -> None:
-        with pytest.raises(Exception):
-            CvEmbedInputDTO(
-                cv_id=CV_ID,
-            )  # type: ignore[call-arg]
+    def test_profile_defaults(self) -> None:
+        dto = CvEmbedInputDTO(cv_id=CV_ID)
+        assert dto.profile.title is None
 
     def test_with_sections(self) -> None:
         dto = CvEmbedInputDTO(

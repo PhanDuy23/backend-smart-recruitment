@@ -70,6 +70,8 @@ class UpsertCvDetailCommand:
     cv_level_id: uuid.UUID | None = None
     cv_level_id_set: bool = False
     preserve_cv_note: bool = True
+    """Luồng extract: không ghi đè processing_status/status từ DTO."""
+    preserve_processing_state: bool = False
 
 
 # ── Result ─────────────────────────────────────────────────────────────────────
@@ -156,6 +158,7 @@ class UpsertCvDetailHandler:
                 cv_level_id=command.cv_level_id,
                 cv_level_id_set=command.cv_level_id_set,
                 preserve_cv_note=command.preserve_cv_note,
+                preserve_processing_state=command.preserve_processing_state,
             )
             work_experiences = await self._upsert_list(
                 cv_id,
@@ -271,6 +274,7 @@ class UpsertCvDetailHandler:
         cv_level_id: uuid.UUID | None = None,
         cv_level_id_set: bool = False,
         preserve_cv_note: bool = True,
+        preserve_processing_state: bool = False,
     ) -> Cv:
         existing = await self._cv_repo.get_by_id(cv_id)
         rs_id = dto.recruitment_session_id
@@ -283,6 +287,15 @@ class UpsertCvDetailHandler:
         interview_schedule = dto.interview_schedule
         if preserve_cv_note and interview_schedule is None and existing is not None:
             interview_schedule = existing.interview_schedule
+        if preserve_processing_state and existing is not None:
+            proc_status = existing.processing_status
+            business_status = existing.status
+            error_reason = existing.error_reason
+        else:
+            proc_status = CvProcessingStatus(dto.processing_status)
+            business_status = CvStatus(dto.status)
+            error_reason = None
+
         entity = (
             Cv.Builder()
             .with_id(cv_id)
@@ -295,8 +308,9 @@ class UpsertCvDetailHandler:
             .with_note(note)
             .with_interview_schedule(interview_schedule)
             .with_total_months_of_experience(dto.total_months_of_experience)
-            .with_processing_status(CvProcessingStatus(dto.processing_status))
-            .with_status(CvStatus(dto.status))
+            .with_processing_status(proc_status)
+            .with_status(business_status)
+            .with_error_reason(error_reason)
             .with_updated_by(updated_by)
             .build()
         )

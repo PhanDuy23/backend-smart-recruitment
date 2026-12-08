@@ -141,6 +141,7 @@ class RepositoryCvDetailLoader:
             currency=None,
             available_from=None,
             processing_status=cv.processing_status.value,
+            error_reason=cv.error_reason,
             status=cv.status.value,
             created_at=to_api_datetime(cv.created_at) or now,
             updated_at=to_api_datetime(cv.updated_at) or now,

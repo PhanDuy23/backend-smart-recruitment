@@ -22,6 +22,7 @@ class Cv(Entity):
 
     processing_status: CvProcessingStatus = CvProcessingStatus.PENDING
     status: CvStatus = CvStatus.DRAFT
+    error_reason: str | None = None
 
     cv_structured_json: dict | None = None  # Enriched cv_structured snapshot (JSONB)
 
@@ -57,6 +58,7 @@ class Cv(Entity):
             self._total_months_of_experience = None
             self._processing_status = CvProcessingStatus.PENDING
             self._status = CvStatus.DRAFT
+            self._error_reason = None
             self._cv_structured_json = None
             self._experience_stats = None
             self._proven_skills: list = []
@@ -122,6 +124,10 @@ class Cv(Entity):
             self._status = status
             return self
 
+        def with_error_reason(self, error_reason: str | None) -> Self:
+            self._error_reason = error_reason
+            return self
+
         def with_cv_structured_json(self, cv_structured_json: dict | None) -> Self:
             self._cv_structured_json = cv_structured_json
             return self
@@ -165,6 +171,7 @@ class Cv(Entity):
                     'total_months_of_experience': self._total_months_of_experience,
                     'processing_status': self._processing_status,
                     'status': self._status,
+                    'error_reason': self._error_reason,
                     'cv_structured_json': self._cv_structured_json,
                     'experience_stats': self._experience_stats,
                     'proven_skills': self._proven_skills,

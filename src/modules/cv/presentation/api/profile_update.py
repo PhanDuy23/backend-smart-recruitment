@@ -3,7 +3,7 @@ from uuid import UUID
 
 from dishka import FromDishka
 from dishka.integrations.fastapi import DishkaRoute
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, BackgroundTasks, Depends
 
 from modules.auth.presentation.dependencies import require_session_viewer
 from modules.cv.application.use_cases.partial_update_candidate import (
@@ -106,10 +106,13 @@ async def update_cv_status(
 async def partial_update_cv(
     id_: UUID,
     dto: PartialUpdateCvRequestDTO,
+    background_tasks: BackgroundTasks,
     actor: Annotated[User, Depends(require_session_viewer)],
     handler: FromDishka[PartialUpdateCvHandler],
 ) -> DataResponse[CvDetailDTO]:
-    result = await handler.handle(id_, actor.id, dto)
+    result = await handler.handle(
+        id_, actor.id, dto, background_tasks=background_tasks
+    )
     if not result:
         raise result.unwrap_error()
     return data_response(result.unwrap_value())

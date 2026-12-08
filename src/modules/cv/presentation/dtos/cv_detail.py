@@ -54,6 +54,7 @@ class CvDetailDTO(EntityResponseDTO):
     interview_schedule: str | None = None
     total_months_of_experience: int | None
     processing_status: str
+    error_reason: str | None = None
     status: str
     level: str | None = None  # LLM-extracted seniority: Intern|Junior|Middle|Senior|Lead|Principal
 

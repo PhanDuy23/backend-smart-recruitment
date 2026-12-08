@@ -30,7 +30,8 @@ docs/cv-v2/
 ├── 02-domain-and-orm.md        ← Domain entities, value objects, ORM models
 ├── 03-enrichment-service.md    ← Python enrichment logic
 ├── 04-extraction-pipeline.md   ← LLM schema changes và pipeline flow
-└── 05-api-and-dtos.md          ← DTO changes và API response
+├── 05-api-and-dtos.md          ← DTO changes và API response
+└── 06-cv-detail-json.md        ← Schema JSON đầy đủ CvDetailDTO (ví dụ + bảng trường)
 ```
 
 ## Thứ tự triển khai

@@ -14,7 +14,8 @@ from sqlactive import DBConnection
 
 from core.config import settings
 from core.logger import get_app_logger
-from modules.ai.embed.embeding_main import build_embed_input, embedding_cv
+from modules.ai.embed.embeding_main import build_embed_input
+from modules.ai.embed.schedule_embed import schedule_embedding_cv
 from modules.ai.extract.application.extract_cv import ExtractCVHandler
 from modules.ai.extract.domain.exceptions import ExtractionError
 from modules.cv.application.extracted_profile_mapper import map_extracted_profile
@@ -32,7 +33,7 @@ from modules.cv.application.use_cases.upload_cv_file import (
 from modules.cv.application.use_cases.upsert_cv_detail import (
     UpsertCvDetailCommand,
 )
-from modules.cv.domain.enums import CvProcessingStatus
+from modules.cv.domain.enums import CvProcessingStatus, CvStatus
 from modules.cv.domain.interfaces.candidate_repository import CandidateRepositoryABC
 from modules.cv.domain.interfaces.cv_file_repository import CvFileRepositoryABC
 from modules.cv.domain.interfaces.cv_repository import CvRepositoryABC
@@ -42,6 +43,16 @@ from modules.recruitment_sessions.manual_upload_session import (
 )
 
 logger = get_app_logger('cv.upload')
+
+_UNSET = object()
+
+
+def _error_reason_from_report(report: dict[str, Any]) -> str | None:
+    err = report.get('error')
+    if not isinstance(err, dict):
+        return None
+    message = err.get('message') or err.get('type')
+    return str(message).strip() if message else None
 
 
 class CvExtractionError(Exception):
@@ -297,7 +308,12 @@ class UploadAndExtractCvHandler:
             )
             result.cv_file.extraction_report = report
             try:
-                await self._set_status(result, CvProcessingStatus.FAILED)
+                await self._set_status(
+                    result,
+                    CvProcessingStatus.FAILED,
+                    error_reason=_error_reason_from_report(report)
+                    or 'Could not prepare uploaded CV for extraction.',
+                )
             except Exception as status_error:
                 return Err(
                     CvPersistenceError(
@@ -333,7 +349,9 @@ class UploadAndExtractCvHandler:
                 }
             report.update(stage='parsing', error=None)
             result.cv_file.extraction_report = report
-            await self._set_status(result, CvProcessingStatus.PROCESSING)
+            await self._set_status(
+                result, CvProcessingStatus.PROCESSING, error_reason=None
+            )
             step = 'parse'
             if confirmed_text is None:
                 parsed = await self._extract.parse_document(
@@ -383,6 +401,7 @@ class UploadAndExtractCvHandler:
                     updated_by=updated_by,
                     reuse_candidate_cv=reuse_candidate_cv,
                     recruitment_session_id=result.recruitment_session_id,
+                    preserve_processing_state=True,
                 )
             )
             detail = _unwrap(saved, CvPersistenceError)
@@ -392,6 +411,13 @@ class UploadAndExtractCvHandler:
                 candidate_id=str(detail.candidate.id) if detail.candidate else None,
                 candidate_name=detail.candidate.full_name if detail.candidate else None,
             )
+            temporary_cv_id = result.cv.id
+            temporary_candidate_id = result.candidate.id
+            if detail.cv.id != temporary_cv_id:
+                result.cv_file.cv_id = detail.cv.id
+                await self._update_file(result)
+            result.candidate = detail.candidate
+            result.cv = detail.cv
             step = 'save_cv_structured_json'
             try:
                 structured = build_structured_json(
@@ -430,34 +456,22 @@ class UploadAndExtractCvHandler:
                     cv_id=str(detail.cv.id),
                     error_type=type(error).__name__,
                 )
-            temporary_cv_id = result.cv.id
-            temporary_candidate_id = result.candidate.id
-            if detail.cv.id != temporary_cv_id:
-                result.cv_file.cv_id = detail.cv.id
-                await self._update_file(result)
-            result.candidate = detail.candidate
-            result.cv = detail.cv
             step = 'embed'
-            report['stage'] = 'embedding'
+            report.update(stage='embedding', needs_review=False)
             result.cv_file.extraction_report = dict(report)
-            await self._update_file(result)
-            try:
-                embed_dto = dto.model_copy(update={'id': str(detail.cv.id)})
-                await embedding_cv(build_embed_input(embed_dto), self._db_conn)
-            except Exception:
-                report['embedding_warning'] = (
-                    'Profile saved; search index update failed.'
-                )
-                logger.warning(
-                    'CV embedding failed, search index may be stale',
-                    cv_id=str(result.cv.id),
-                )
-            step = 'set_completed_status'
-            report.update(stage='completed', needs_review=False)
-            result.cv_file.extraction_report = dict(report)
-            await self._set_status(result, CvProcessingStatus.COMPLETED)
+            await self._set_status(
+                result,
+                CvProcessingStatus.PROCESSING,
+                error_reason=None,
+                business_status=CvStatus.ACTIVE,
+            )
+            embed_dto = dto.model_copy(update={'id': str(detail.cv.id)})
+            schedule_embedding_cv(
+                self._db_conn,
+                build_embed_input(embed_dto),
+            )
             logger.info(
-                'CV processing completed',
+                'CV extract saved; embedding scheduled',
                 cv_id=str(result.cv.id),
                 candidate_id=str(result.candidate.id) if result.candidate else None,
             )
@@ -465,7 +479,7 @@ class UploadAndExtractCvHandler:
             try:
                 await self._score_cv(detail.cv.id)
             except Exception as score_err:
-                # Scoring failure không làm fail toàn bộ pipeline — CV đã COMPLETED
+                # Scoring failure không làm fail pipeline — embedding vẫn chạy nền
                 logger.warning(
                     'CV scoring failed; score column will be NULL',
                     cv_id=str(detail.cv.id),
@@ -494,7 +508,11 @@ class UploadAndExtractCvHandler:
                     },
                 )
                 result.cv_file.extraction_report = dict(report)
-                await self._set_status(result, CvProcessingStatus.FAILED)
+                await self._set_status(
+                    result,
+                    CvProcessingStatus.FAILED,
+                    error_reason=_error_reason_from_report(report) or str(error),
+                )
             except Exception as status_error:
                 logger.exception(
                     'Could not mark CV as failed',
@@ -525,9 +543,16 @@ class UploadAndExtractCvHandler:
         self,
         result: UploadCvFileResult,
         status: CvProcessingStatus,
+        *,
+        error_reason: str | None | object = _UNSET,
+        business_status: CvStatus | None = None,
     ) -> None:
         result.cv.processing_status = status
         result.cv_file.processing_status = status
+        if error_reason is not _UNSET:
+            result.cv.error_reason = error_reason  # type: ignore[assignment]
+        if business_status is not None:
+            result.cv.status = business_status
         updated = await self._cv_repo.update(result.cv)
         if updated is None:
             message = 'Uploaded CV no longer exists.'

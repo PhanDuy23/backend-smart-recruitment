@@ -55,6 +55,7 @@ class CvProcessingStatus(StrEnum):
     COMPLETED = 'completed'
     FAILED = 'failed'
     REVIEW_REQUIRED = 'review_required'
+    EMBEDDING_FAILED = 'embedding_failed'
 
 
 class CvFileType(StrEnum):

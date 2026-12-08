@@ -38,13 +38,13 @@ Nếu nội dung một section rỗng hoặc chỉ có khoảng trắng, section
 
 | Type | Nội dung | Chunking | Trạng thái |
 |---|---|---|---|
-| `SUMMARY` | Tóm tắt CV 2–3 câu do AI tạo | 1 chunk / CV | ✅ Hoàn thành |
-| `PROFILE` | Tổng số năm kinh nghiệm + summary | 1 chunk / CV | 🔲 Chưa triển khai |
-| `SKILLS` | Toàn bộ kỹ năng gộp lại | 1 chunk / CV | ✅ Hoàn thành (`skill_embed.py`) |
-| `EXPERIENCE` | Mỗi vị trí làm việc | 1 chunk / công ty | 🔲 Chưa triển khai |
-| `EDUCATION` | Toàn bộ học vấn | 1 chunk / CV | 🔲 Chưa triển khai |
-| `PROJECT` | Mỗi dự án | 1 chunk / CV (gộp danh sách) | ✅ Hoàn thành (`project_embed.py`) |
-| `CERTIFICATE` | Toàn bộ chứng chỉ | 1 chunk / CV | 🔲 Chưa triển khai |
+| `PROFILE` | Hồ sơ tổng quan (title, level, proven skills, summary, …) | 1 chunk / CV | ✅ |
+| `SKILLS` | Kỹ năng (canonical, proven) | 1 chunk / CV | ✅ |
+| `EXPERIENCE` | Mỗi vị trí làm việc | 1 chunk / mục | ✅ |
+| `EDUCATION` | Học vấn gộp | 1 chunk / CV | ✅ |
+| `PROJECT` | Mỗi dự án (nội dung đầy đủ) | 1 chunk / mục | ✅ |
+| `CERTIFICATE` | Chứng chỉ gộp | 1 chunk / CV | ✅ |
+| `SUMMARY` | — | — | Không dùng (thay bằng PROFILE) |
 
 ---
 

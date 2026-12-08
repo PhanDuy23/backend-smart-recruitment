@@ -1,9 +1,13 @@
 from __future__ import annotations
 
+from typing import Any
 from uuid import UUID
 
 from simple_result import Err, Ok, Result
+from sqlactive import DBConnection
 
+from modules.ai.embed.embeding_main import build_embed_input
+from modules.ai.embed.schedule_embed import schedule_embedding_cv
 from modules.cv.application.exceptions import CvNotFoundError
 from modules.cv.application.services.cv_detail_loader import RepositoryCvDetailLoader
 from modules.cv.application.services.cv_detail_merge import anchor_candidate_id, merge_cv_detail
@@ -24,16 +28,20 @@ class PartialUpdateCvHandler:
         loader: RepositoryCvDetailLoader,
         upsert: UpsertCvDetailHandler,
         candidate_patch: PartialUpdateCandidateHandler,
+        db_conn: DBConnection,
     ) -> None:
         self._loader = loader
         self._upsert = upsert
         self._candidate_patch = candidate_patch
+        self._db_conn = db_conn
 
     async def handle(
         self,
         cv_id: UUID,
         actor_id: UUID,
         dto: PartialUpdateCvRequestDTO,
+        *,
+        background_tasks: Any | None = None,
     ) -> Result[CvDetailDTO, Exception]:
         current = await self._loader.load(cv_id)
         if current is None:
@@ -64,4 +72,11 @@ class PartialUpdateCvHandler:
         reloaded = await self._loader.load(cv_id)
         if reloaded is None:
             return Err(CvNotFoundError(cv_id))
+
+        schedule_embedding_cv(
+            self._db_conn,
+            build_embed_input(reloaded),
+            background_tasks=background_tasks,
+        )
+
         return Ok(reloaded)

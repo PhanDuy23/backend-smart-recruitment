@@ -233,34 +233,63 @@ def build_cv_list_id_query(criteria: ListCvsCriteria) -> Select:  # noqa: C901, 
     return stmt.distinct()
 
 
+def _max_cv_jd_req_similarity_subq(
+    jd_id: UUID,
+    cv_embedding_type: EmbeddingType,
+):
+    """MAX cosine similarity per cv_id for REQUIREMENTS ↔ many CV chunks."""
+    jd_row = aliased(JdEmbeddingModel)
+    cv_row = aliased(CvEmbeddingModel)
+    similarity = literal(1.0) - cv_row.embedding.cosine_distance(jd_row.embedding)
+    return (
+        select(
+            cv_row.cv_id.label('cv_id'),
+            func.max(similarity).label('max_sim'),
+        )
+        .select_from(cv_row)
+        .join(
+            jd_row,
+            and_(
+                jd_row.jd_id == jd_id,
+                jd_row.embedding_type == JdEmbeddingType.REQUIREMENTS,
+                jd_row.chunk_index == 0,
+                cv_row.embedding.isnot(None),
+                jd_row.embedding.isnot(None),
+            ),
+        )
+        .where(cv_row.embedding_type == cv_embedding_type)
+        .group_by(cv_row.cv_id)
+        .subquery()
+    )
+
+
 def _jd_cv_similarity_score_label(
     criteria: ListCvsCriteria,
     jd_id: UUID,
     *,
     allowed_cv_ids: Select | None = None,
 ) -> Select:
-    """Build SELECT(cv_id, match_score, pair_count, ...) for ordering by JD–CV embedding similarity.
+    """JD–CV similarity: 4 cặp; EXPERIENCE/PROJECT = MAX trên chunk.
 
-    Uses fixed pairs (see module docstring / docs):
-    - JD description  ↔ CV summary
+    - JD description  ↔ CV profile
     - JD skills       ↔ CV skills
-    - JD requirements ↔ CV projects (closest available experience signal on CV today)
-    Cosine similarity via pgvector: 1 - (embedding <=> other).
+    - JD requirements ↔ MAX(CV experience)
+    - JD requirements ↔ MAX(CV project)
     """
     jd_desc = aliased(JdEmbeddingModel)
     jd_skills = aliased(JdEmbeddingModel)
-    jd_req = aliased(JdEmbeddingModel)
-    cv_summary = aliased(CvEmbeddingModel)
+    cv_profile = aliased(CvEmbeddingModel)
     cv_skills = aliased(CvEmbeddingModel)
-    cv_projects = aliased(CvEmbeddingModel)
+    exp_subq = _max_cv_jd_req_similarity_subq(jd_id, EmbeddingType.EXPERIENCE)
+    proj_subq = _max_cv_jd_req_similarity_subq(jd_id, EmbeddingType.PROJECT)
 
     sim_desc = case(
         (
             and_(
-                cv_summary.embedding.isnot(None),
+                cv_profile.embedding.isnot(None),
                 jd_desc.embedding.isnot(None),
             ),
-            literal(1.0) - cv_summary.embedding.cosine_distance(jd_desc.embedding),
+            literal(1.0) - cv_profile.embedding.cosine_distance(jd_desc.embedding),
         ),
         else_=literal(0.0),
     )
@@ -274,21 +303,19 @@ def _jd_cv_similarity_score_label(
         ),
         else_=literal(0.0),
     )
-    sim_req = case(
-        (
-            and_(
-                cv_projects.embedding.isnot(None),
-                jd_req.embedding.isnot(None),
-            ),
-            literal(1.0) - cv_projects.embedding.cosine_distance(jd_req.embedding),
-        ),
+    sim_exp = case(
+        (exp_subq.c.max_sim.isnot(None), exp_subq.c.max_sim),
+        else_=literal(0.0),
+    )
+    sim_proj = case(
+        (proj_subq.c.max_sim.isnot(None), proj_subq.c.max_sim),
         else_=literal(0.0),
     )
 
     pair_desc = case(
         (
             and_(
-                cv_summary.embedding.isnot(None),
+                cv_profile.embedding.isnot(None),
                 jd_desc.embedding.isnot(None),
             ),
             1,
@@ -305,19 +332,11 @@ def _jd_cv_similarity_score_label(
         ),
         else_=0,
     )
-    pair_req = case(
-        (
-            and_(
-                cv_projects.embedding.isnot(None),
-                jd_req.embedding.isnot(None),
-            ),
-            1,
-        ),
-        else_=0,
-    )
+    pair_exp = case((exp_subq.c.max_sim.isnot(None), 1), else_=0)
+    pair_proj = case((proj_subq.c.max_sim.isnot(None), 1), else_=0)
 
-    total_sim = sim_desc + sim_skills + sim_req
-    pair_count = pair_desc + pair_skills + pair_req
+    total_sim = sim_desc + sim_skills + sim_exp + sim_proj
+    pair_count = pair_desc + pair_skills + pair_exp + pair_proj
 
     if criteria.jd_cv_match_aggregate == JdCvMatchAggregate.SUM:
         match_expr = case((pair_count > 0, total_sim), else_=None)
@@ -352,19 +371,11 @@ def _jd_cv_similarity_score_label(
             ),
         )
         .outerjoin(
-            jd_req,
+            cv_profile,
             and_(
-                jd_req.jd_id == jd_id,
-                jd_req.embedding_type == JdEmbeddingType.REQUIREMENTS,
-                jd_req.chunk_index == 0,
-            ),
-        )
-        .outerjoin(
-            cv_summary,
-            and_(
-                cv_summary.cv_id == CvModel.id,
-                cv_summary.embedding_type == EmbeddingType.SUMMARY,
-                cv_summary.chunk_index == 0,
+                cv_profile.cv_id == CvModel.id,
+                cv_profile.embedding_type == EmbeddingType.PROFILE,
+                cv_profile.chunk_index == 0,
             ),
         )
         .outerjoin(
@@ -375,14 +386,8 @@ def _jd_cv_similarity_score_label(
                 cv_skills.chunk_index == 0,
             ),
         )
-        .outerjoin(
-            cv_projects,
-            and_(
-                cv_projects.cv_id == CvModel.id,
-                cv_projects.embedding_type == EmbeddingType.PROJECT,
-                cv_projects.chunk_index == 0,
-            ),
-        )
+        .outerjoin(exp_subq, CvModel.id == exp_subq.c.cv_id)
+        .outerjoin(proj_subq, CvModel.id == proj_subq.c.cv_id)
         .where(
             CvModel.deleted_at.is_(None),
             CandidateModel.deleted_at.is_(None),

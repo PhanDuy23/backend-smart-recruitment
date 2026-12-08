@@ -1,6 +1,8 @@
 """Hiring Manager service — tạo, đọc, cập nhật, gửi và xóa JD."""
 
+import logging
 from datetime import UTC, datetime
+from typing import Any
 from uuid import UUID
 
 from sqlalchemy import func, or_, select
@@ -37,7 +39,11 @@ from modules.job_description.dtos import (
 from modules.job_description.errors import JdDomainError
 from modules.job_description.services.base import BaseJdService, to_response
 from modules.recruitment_sessions.models import JdApprovalEventModel, JobDescriptionModel
+from modules.ai.embed.jd_embedding_main import build_jd_embed_input
+from modules.ai.embed.schedule_embed import schedule_embedding_jd
 from modules.notifications.events import notify_jd
+
+logger = logging.getLogger(__name__)
 
 
 class HiringManagerJdService(BaseJdService):
@@ -129,7 +135,13 @@ class HiringManagerJdService(BaseJdService):
     # Create
     # ------------------------------------------------------------------
 
-    async def create(self, actor_id: UUID, dto: CreateJdRequest) -> JdResponse:
+    async def create(
+        self,
+        actor_id: UUID,
+        dto: CreateJdRequest,
+        *,
+        background_tasks: Any | None = None,
+    ) -> JdResponse:
         """Tạo mới JD ở trạng thái DRAFT. Thông tin liên lạc/phúc lợi để HR bổ sung."""
         async with self.conn.async_sessionmaker() as session, session.begin():
             jd = JobDescriptionModel(
@@ -172,14 +184,27 @@ class HiringManagerJdService(BaseJdService):
             session.add(jd)
             await session.flush()
             await session.refresh(jd)
-            return to_response(jd)
+            embed_input = build_jd_embed_input(jd)
+            response = to_response(jd)
+
+        schedule_embedding_jd(
+            self.conn,
+            embed_input,
+            background_tasks=background_tasks,
+        )
+        return response
 
     # ------------------------------------------------------------------
     # Update (patch)
     # ------------------------------------------------------------------
 
     async def update(
-        self, actor_id: UUID, jd_id: UUID, dto: UpdateJdRequest
+        self,
+        actor_id: UUID,
+        jd_id: UUID,
+        dto: UpdateJdRequest,
+        *,
+        background_tasks: Any | None = None,
     ) -> JdResponse:
         """Cập nhật nội dung JD. Chỉ ghi trường có mặt trong request body."""
         async with self.conn.async_sessionmaker() as session, session.begin():
@@ -241,7 +266,15 @@ class HiringManagerJdService(BaseJdService):
             jd.updated_at = datetime.now(UTC)
             await session.flush()
             await session.refresh(jd)
-            return to_response(jd)
+            embed_input = build_jd_embed_input(jd)
+            response = to_response(jd)
+
+        schedule_embedding_jd(
+            self.conn,
+            embed_input,
+            background_tasks=background_tasks,
+        )
+        return response
 
     # ------------------------------------------------------------------
     # Submit

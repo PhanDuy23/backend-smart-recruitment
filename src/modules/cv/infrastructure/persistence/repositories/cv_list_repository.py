@@ -17,6 +17,9 @@ from modules.cv.infrastructure.persistence.queries.cv_list_query import (
     build_count_query,
     build_cv_list_id_query,
 )
+from modules.cv.infrastructure.persistence.queries.jd_cv_match_pairs import (
+    build_jd_match_by_cv_id,
+)
 from modules.cv.presentation.dtos.jd_cv_match import JdCvMatchDTO
 
 
@@ -77,19 +80,21 @@ class SQLCvListRepository:
         jd_match_by_id: dict[UUID, JdCvMatchDTO] = {}
         if criteria.sort.field == CvListSortField.JD_CV_SIMILARITY:
             assert jd_id is not None
-            agg = criteria.jd_cv_match_aggregate.value
+            sort_scores: dict[UUID, tuple[float | None, int]] = {}
             for row in cv_rows:
                 cv_id = row[0]
                 pair_count = int(row[2] or 0) if len(row) > 2 else 0
                 raw_score = row[1]
                 score = float(raw_score) if raw_score is not None else None
-                jd_match_by_id[cv_id] = JdCvMatchDTO(
-                    jd_id=str(jd_id),
-                    recruitment_session_id=str(criteria.recruitment_session_id),
-                    aggregate=agg,
-                    pair_count=pair_count,
-                    score=score,
-                )
+                sort_scores[cv_id] = (score, pair_count)
+            jd_match_by_id = await build_jd_match_by_cv_id(
+                self._session,
+                jd_id=jd_id,
+                recruitment_session_id=criteria.recruitment_session_id,
+                cv_ids=cv_ids,
+                aggregate=criteria.jd_cv_match_aggregate,
+                sort_scores=sort_scores,
+            )
         if not cv_ids:
             return [], {}, total, jd_match_by_id
 

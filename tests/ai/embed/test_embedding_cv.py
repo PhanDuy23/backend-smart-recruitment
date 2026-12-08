@@ -17,14 +17,12 @@ CV_ID = uuid.uuid4()
 
 
 def _make_input(
-    summary: str | None = None,
     skills: list[SkillEmbedInputDTO] | None = None,
     projects: list[ProjectEmbedInputDTO] | None = None,
 ) -> CvEmbedInputDTO:
     return CvEmbedInputDTO(
         cv_id=CV_ID,
-        summary=summary,
-        profile=ProfileEmbedInputDTO(summary=summary),
+        profile=ProfileEmbedInputDTO(summary='Experienced backend developer'),
         skills=skills or [],
         projects=projects or [],
     )
@@ -48,7 +46,7 @@ def _make_connection(session):
 class TestEmbeddingCv:
     @pytest.mark.asyncio
     async def test_calls_embed_cv_batch(self) -> None:
-        inp = _make_input(summary='Experienced backend developer')
+        inp = _make_input()
         session = _make_session()
 
         with patch(
@@ -60,19 +58,7 @@ class TestEmbeddingCv:
 
     @pytest.mark.asyncio
     async def test_commit_called_after_pipeline(self) -> None:
-        inp = _make_input(summary='Senior dev')
-        session = _make_session()
-
-        with patch(
-            'modules.ai.embed.embeding_main.embed_cv_batch', new_callable=AsyncMock
-        ):
-            await embedding_cv(inp, _make_connection(session))
-
-        session.commit.assert_awaited_once()
-
-    @pytest.mark.asyncio
-    async def test_commit_called_even_when_sections_empty(self) -> None:
-        inp = _make_input(summary=None)
+        inp = _make_input()
         session = _make_session()
 
         with patch(

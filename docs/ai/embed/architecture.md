@@ -159,13 +159,13 @@ PostgreSQL enum **`embeddingtype`** (tạo trong `7963bb9c721b`): nhãn **viết
 
 | EmbeddingType | DTO | Service | Wired trong pipeline |
 |---|---|---|---|
-| `SUMMARY` | ✅ | ✅ `summary_embed.py` | ✅ |
-| `PROFILE` | ✅ | ❌ | ❌ |
-| `SKILLS` | ✅ | ✅ `skill_embed.py` | ✅ |
-| `EXPERIENCE` | ✅ | ❌ | ❌ |
-| `EDUCATION` | ✅ | ❌ | ❌ |
-| `PROJECT` | ✅ | ✅ `project_embed.py` | ✅ |
-| `CERTIFICATE` | ✅ | ❌ | ❌ |
+| `SUMMARY` | — | legacy | ❌ không ghi mới |
+| `PROFILE` | ✅ | ✅ `text/cv.py` + `cv_embed_batch.py` | ✅ |
+| `SKILLS` | ✅ | ✅ `text/cv.py` + batch | ✅ |
+| `EXPERIENCE` | ✅ | ✅ batch | ✅ |
+| `EDUCATION` | ✅ | ✅ batch | ✅ |
+| `PROJECT` | ✅ | ✅ batch | ✅ |
+| `CERTIFICATE` | ✅ | ✅ batch | ✅ |
 
 ---
 

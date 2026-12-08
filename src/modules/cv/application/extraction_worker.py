@@ -90,6 +90,7 @@ class CvExtractionWorker:
             cv = await db.get(CvModel, file.cv_id)
             if cv:
                 cv.processing_status = Status.FAILED
+                cv.error_reason = message
             await notify_extraction(db, file, previous_status)
 
     async def _cleanup_stale_files(self) -> None:

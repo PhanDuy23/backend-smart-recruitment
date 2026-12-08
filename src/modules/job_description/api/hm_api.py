@@ -5,7 +5,7 @@ from uuid import UUID
 
 from dishka import FromDishka
 from dishka.integrations.fastapi import DishkaRoute
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query
 
 from modules.auth.presentation.dependencies import get_current_user
 from modules.job_description.dtos import (
@@ -65,10 +65,15 @@ async def list_jds(
 @router.post('', status_code=201)
 async def create_jd(
     dto: CreateJdRequest,
+    background_tasks: BackgroundTasks,
     actor: Annotated[User, Depends(_require_hiring_manager)],
     service: FromDishka[HiringManagerJdService],
 ) -> DataResponse[JdResponse]:
-    return data_response(await _run(service.create(actor.id, dto)))
+    return data_response(
+        await _run(
+            service.create(actor.id, dto, background_tasks=background_tasks)
+        )
+    )
 
 
 @router.post('/auto-fill', status_code=200)
@@ -98,10 +103,20 @@ async def get_jd(
 async def update_jd(
     jd_id: UUID,
     dto: UpdateJdRequest,
+    background_tasks: BackgroundTasks,
     actor: Annotated[User, Depends(_require_hiring_manager)],
     service: FromDishka[HiringManagerJdService],
 ) -> DataResponse[JdResponse]:
-    return data_response(await _run(service.update(actor.id, jd_id, dto)))
+    return data_response(
+        await _run(
+            service.update(
+                actor.id,
+                jd_id,
+                dto,
+                background_tasks=background_tasks,
+            )
+        )
+    )
 
 
 @router.post('/{jd_id}/submit')

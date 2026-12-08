@@ -142,11 +142,87 @@ Match nếu **ít nhất một** bản ghi `languages` thỏa **tất cả** fie
 
 | JD (`jd_embeddings.embedding_type`) | CV (`cv_embeddings.embedding_type`) | Ghi chú |
 | --- | --- | --- |
-| `description` | `summary` | Mô tả JD vs tóm tắt CV. |
+| `description` | `profile` | Mô tả JD vs hồ sơ tổng quan CV (title, level, proven skills, summary, …). |
 | `skills` | `skills` | Kỹ năng yêu cầu vs kỹ năng ứng viên. |
-| `requirements` | `project` | Yêu cầu kinh nghiệm JD vs **dự án** CV (tạm thời: pipeline CV chưa embed `experience`; sau này có thể đổi sang `experience`). |
+| `requirements` | `experience` | Yêu cầu KN JD vs **MAX** cosine trên mọi chunk kinh nghiệm của CV. |
+| `requirements` | `project` | Yêu cầu KN JD vs **MAX** cosine trên mọi chunk dự án của CV. |
 
-`jd_cv_match_aggregate = mean`: điểm = trung bình các similarity của **các cặp có đủ cả hai vector** (0–3 cặp). `sum`: tổng các similarity đó. Response mỗi CV có thêm `jd_match` (xem dưới).
+`jd_cv_match_aggregate = mean`: điểm = trung bình các similarity của **các cặp có đủ cả hai vector** (0–4 cặp). `sum`: tổng các similarity đó. Response mỗi CV có thêm `jd_match` (xem dưới).
+
+**Object `jd_match`** (chỉ khi `sort.field = jd_cv_similarity`):
+
+| Trường | Kiểu | Mô tả |
+| --- | --- | --- |
+| `jd_id` | UUID string | JD của `recruitment_session_id` |
+| `recruitment_session_id` | UUID string | Session trong request |
+| `aggregate` | `mean` \| `sum` | Cách gộp điểm các cặp |
+| `pair_count` | integer | Số cặp có đủ vector hai phía (0–4); dùng làm mẫu khi `aggregate = mean` |
+| `score` | number \| null | Điểm tổng hợp; `null` nếu `pair_count = 0` |
+| `pairs` | array (length **4**) | Giải thích từng cặp — schema: [jd-match-schema-mo-rong.md](../embedding/jd-match-schema-mo-rong.md) |
+
+Mỗi `pairs[i]`:
+
+| Trường | Mô tả |
+| --- | --- |
+| `pair` | `description_profile` \| `skills_skills` \| `requirements_experience` \| `requirements_project` |
+| `similarity` | Cosine cặp đó; `null` nếu thiếu một vector |
+| `included_in_aggregate` | `true` nếu cặp đếm vào `pair_count` / `score` |
+| `jd_content` | Text đã embed phía JD (`jd_embeddings.content`) |
+| `cv_content` | Text đã embed phía CV (`cv_embeddings.content`); cặp MAX = chunk thắng |
+| `cv_chunk_index` | Chunk CV (cặp experience/project; còn lại thường `0`) |
+| `cv_source_id` | `metadata.source_id` work/project nếu có |
+
+Ví dụ `jd_match` (rút gọn):
+
+```json
+{
+  "jd_id": "660e8400-e29b-41d4-a716-446655440002",
+  "recruitment_session_id": "660e8400-e29b-41d4-a716-446655440000",
+  "aggregate": "mean",
+  "pair_count": 3,
+  "score": 0.76,
+  "pairs": [
+    {
+      "pair": "description_profile",
+      "similarity": 0.81,
+      "included_in_aggregate": true,
+      "jd_content": "Vị trí: Backend Developer\nMô tả: ...",
+      "cv_content": "Vị trí: Senior Backend | KN: 96 tháng\nTóm tắt: ...",
+      "cv_chunk_index": 0,
+      "cv_source_id": null
+    },
+    {
+      "pair": "skills_skills",
+      "similarity": 0.72,
+      "included_in_aggregate": true,
+      "jd_content": "Kỹ năng yêu cầu: python, redis",
+      "cv_content": "Kỹ năng: python (60 tháng, proven), redis",
+      "cv_chunk_index": 0,
+      "cv_source_id": null
+    },
+    {
+      "pair": "requirements_experience",
+      "similarity": 0.75,
+      "included_in_aggregate": true,
+      "jd_content": "Kinh nghiệm: 2+ năm backend\nThời lượng: Tối thiểu 24 tháng",
+      "cv_content": "Vị trí: Backend | Công ty: FPT\nMô tả: ...",
+      "cv_chunk_index": 1,
+      "cv_source_id": "aa0e8400-e29b-41d4-a716-446655440005"
+    },
+    {
+      "pair": "requirements_project",
+      "similarity": null,
+      "included_in_aggregate": false,
+      "jd_content": "Kinh nghiệm: 2+ năm backend\nThời lượng: Tối thiểu 24 tháng",
+      "cv_content": null,
+      "cv_chunk_index": null,
+      "cv_source_id": null
+    }
+  ]
+}
+```
+
+Cặp `requirements_*` dùng **cùng** `jd_content` (một vector JD `REQUIREMENTS`).
 
 ### Quy tắc kết hợp filter
 
@@ -337,7 +413,7 @@ HTTP `200 OK`. Wrapper thống nhất với các list API khác (`PaginatedRespo
 | `skills_preview` | Tối đa **5** skill, ưu tiên `months_of_experience` giảm dần (phục vụ card list). |
 | `counts` | Số phần tử từng collection (không trả full list). |
 | `final_score` | `number \| null`. Điểm tổng 0–100 sau pipeline chấm; `null` khi đang xử lý hoặc chưa chấm được. **Không** có object `score` breakdown ở `expand=summary` — chỉ có ở detail (`GET /cvs/{id}` hoặc `expand=full`). |
-| `jd_match` | `null` trừ khi request dùng `sort.field = jd_cv_similarity`. Khi có: `{ "jd_id", "recruitment_session_id", "aggregate", "pair_count", "score" }` — `score` là mean/sum cosine trên các cặp có vector; `null` nếu không có cặp nào (thiếu embed). |
+| `jd_match` | `null` trừ khi request dùng `sort.field = jd_cv_similarity`. Khi có: `{ "jd_id", "recruitment_session_id", "aggregate", "pair_count", "score", "pairs" }` — `score` là mean/sum cosine trên các cặp có vector; `pairs` luôn **4** phần tử (`description_profile`, `skills_skills`, `requirements_experience`, `requirements_project`) mỗi cặp có `similarity`, `jd_content`, `cv_content` (text đã embed), và `cv_chunk_index` / `cv_source_id` cho cặp MAX. Chi tiết: [jd-match-schema-mo-rong.md](../embedding/jd-match-schema-mo-rong.md). |
 
 ### `expand=full`
 

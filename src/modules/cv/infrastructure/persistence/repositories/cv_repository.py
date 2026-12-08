@@ -75,6 +75,7 @@ class SQLCvRepository(SQLActiveRepository[Cv, CvModel], CvRepositoryABC):
         model.total_months_of_experience = entity.total_months_of_experience
         model.processing_status = entity.processing_status
         model.status = entity.status
+        model.error_reason = entity.error_reason
         model.updated_by = entity.updated_by
 
     async def all_by_candidate(

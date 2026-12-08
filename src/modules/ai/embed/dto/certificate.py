@@ -6,8 +6,7 @@ from pydantic import BaseModel
 
 
 class CertificateEmbedInputDTO(BaseModel):
-    """Một chứng chỉ trong CV."""
-
     name: str
     issuing_organization: str | None = None
     description: str | None = None
+    credibility_tier: str | None = None
