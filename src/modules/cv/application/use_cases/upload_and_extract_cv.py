@@ -4,13 +4,10 @@ import tempfile
 import uuid
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import Any
 from uuid import UUID
 
-if TYPE_CHECKING:
-    from modules.scoring.application.cv_scoring_orchestrator import (
-        CvScoringOrchestrator,
-    )
+from modules.scoring.application.cv_scoring_orchestrator import CvScoringOrchestrator
 
 from simple_result import Err, Ok, Result
 from sqlactive import DBConnection
@@ -74,7 +71,7 @@ class UploadAndExtractCvHandler:
         cv_file_repo: CvFileRepositoryABC,
         candidate_repo: CandidateRepositoryABC,
         db_conn: DBConnection,
-        scoring_orchestrator: 'CvScoringOrchestrator | None' = None,
+        scoring_orchestrator: CvScoringOrchestrator,
     ) -> None:
         self._upload = upload_handler
         self._extract = extract_handler
