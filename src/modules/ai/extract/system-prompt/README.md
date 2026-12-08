@@ -13,7 +13,7 @@ systemInstruction: {'parts': [{'text': _load_system_prompt()}]}
 
 Cấu trúc output được enforce song song bởi:
 - `responseMimeType: application/json`
-- `responseJsonSchema: response_schema()` (từ `gemini_schema.py`)
+- `responseJsonSchema: _response_json_schema()` (từ `application/services/cv_extraction.py`; `response_schema()` trong `gemini_schema.py` giữ cho tham chiếu/validate)
 
 Prompt chỉ là lớp hướng dẫn ngữ nghĩa; schema cứng do API đảm bảo.
 

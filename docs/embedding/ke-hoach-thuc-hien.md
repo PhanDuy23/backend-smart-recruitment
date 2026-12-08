@@ -20,7 +20,7 @@ Tài liệu này là **kế hoạch triển khai** dựa trên [hướng dẫn.m
 Sau khi hoàn thành:
 
 1. Text đưa vào model **có nhãn ngữ cảnh**, ưu tiên `canonical` và field v2 (sau enrichment).
-2. CV có đủ loại vector nghiệp vụ; JD embed **chạy trên create/update** (hiện chỉ có test).
+2. CV có đủ loại vector nghiệp vụ; JD embed **chạy khi HM submit** JD cho HR.
 3. Sort theo JD dùng 4 cặp cosine; work/project lấy **chunk khớp nhất**.
 4. PATCH CV và backfill dữ liệu cũ không làm mất vector.
 5. Keyword/FTS bổ sung tên skill/chứng chỉ mà embedding dễ bỏ sót.
@@ -33,7 +33,7 @@ Tìm kiếm semantic **không** thay scoring rule-based (`final_score`). Hai t�
 
 ```text
 Extract + enrich CV → embedding_cv → SUMMARY (raw) | SKILLS (tên) | PROJECT (chỉ tên)
-Create/Update JD    → embedding_jd  (CHƯA WIRE production)
+HM submit JD        → embedding_jd  (sau response, BackgroundTasks)
 PATCH CV            → không re-embed
 sort jd_cv_similarity
   → JD description ↔ CV summary (chunk 0)
@@ -301,7 +301,7 @@ GET /cvs/{id} → jd_match vẫn null (không đổi)
 
 | Sự kiện | Hành vi |
 |---------|---------|
-| HM create / update JD (`hm_service.py`) | Sau commit: `schedule_embedding_jd` qua `BackgroundTasks`. Lỗi: log nền |
+| HM submit JD (`hm_service.py`) | Sau commit: `schedule_embedding_jd` qua `BackgroundTasks`. Lỗi: log nền |
 | Parse / verify JD làm đổi field ngữ nghĩa | Gọi lại embed |
 | HR chỉ sửa `benefits` / contact | **Không** re-embed (không nằm trong text) |
 
@@ -345,7 +345,7 @@ Khi implement code, làm theo thứ tự dưới (ưu tiên production gap trư�
 ### Phase 2 — JD production
 
 - Sửa `_build_chunks` + validate description/skills/requirements theo template §4.7–4.9.
-- Gọi `embedding_jd` từ HM create/update (try/except log).
+- Gọi `embedding_jd` từ HM submit (try/except log).
 - Test: lưu JD → có 3 row `jd_embeddings`; benefits không có trong `content`.
 
 ### Phase 3 — CV text đầy đủ

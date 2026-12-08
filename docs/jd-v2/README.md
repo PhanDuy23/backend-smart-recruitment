@@ -14,7 +14,7 @@ Phiên bản mới của module Job Description, áp dụng schema chuẩn hóa 
 | Domains / Technical focus | Không có | `domains[]`, `technical_focus[]` |
 | Parse status | Không có | `parse_status`: PENDING → PARSED → VERIFIED_BY_HR / FAILED |
 | complete/approve/reject | 3 endpoint riêng | Gộp 1 endpoint `PATCH /{id}/status` |
-| Embedding JD | Trigger tự động (v1) | Embed riêng sau khi JD approved — phục vụ search / `jd_cv_similarity`, **không** nhập `FinalScore` |
+| Embedding JD | Trigger tự động (v1) | Embed nền khi HM **submit** JD cho HR — phục vụ search / `jd_cv_similarity`, **không** nhập `FinalScore` |
 | Chấm CV theo JD | — | `scoring_weights` + JD criteria; `FinalScore` rule-based (`src/modules/scoring/`) sau CV extract |
 
 ## Cấu trúc tài liệu

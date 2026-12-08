@@ -74,7 +74,7 @@ Template đầy đủ: [ke-hoach-thuc-hien.md](./ke-hoach-thuc-hien.md) §4.
 ```text
 Extract + enrich  →  build_embed_input  →  PROFILE | SKILLS | EXPERIENCE* | PROJECT* | EDUCATION | CERTIFICATE
 PATCH CV          →  lên lịch re-embed **sau** response (`BackgroundTasks`)
-HM create/update JD →  embed nền sau response (không benefits)
+HM submit JD (gửi HR) →  embed nền sau response (không benefits)
 Upload/extract      →  embed nền trong pipeline (worker / `create_task`), không chờ HTTP
 
 POST /cvs/filter sort=jd_cv_similarity

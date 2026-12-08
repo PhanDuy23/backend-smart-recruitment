@@ -65,15 +65,10 @@ async def list_jds(
 @router.post('', status_code=201)
 async def create_jd(
     dto: CreateJdRequest,
-    background_tasks: BackgroundTasks,
     actor: Annotated[User, Depends(_require_hiring_manager)],
     service: FromDishka[HiringManagerJdService],
 ) -> DataResponse[JdResponse]:
-    return data_response(
-        await _run(
-            service.create(actor.id, dto, background_tasks=background_tasks)
-        )
-    )
+    return data_response(await _run(service.create(actor.id, dto)))
 
 
 @router.post('/auto-fill', status_code=200)
@@ -103,30 +98,27 @@ async def get_jd(
 async def update_jd(
     jd_id: UUID,
     dto: UpdateJdRequest,
-    background_tasks: BackgroundTasks,
     actor: Annotated[User, Depends(_require_hiring_manager)],
     service: FromDishka[HiringManagerJdService],
 ) -> DataResponse[JdResponse]:
     return data_response(
-        await _run(
-            service.update(
-                actor.id,
-                jd_id,
-                dto,
-                background_tasks=background_tasks,
-            )
-        )
+        await _run(service.update(actor.id, jd_id, dto))
     )
 
 
 @router.post('/{jd_id}/submit')
 async def submit_jd(
     jd_id: UUID,
+    background_tasks: BackgroundTasks,
     actor: Annotated[User, Depends(_require_hiring_manager)],
     service: FromDishka[HiringManagerJdService],
 ) -> DataResponse[JdResponse]:
     """Gửi JD cho HR xem xét. Idempotent nếu đã PENDING_COMPLETION."""
-    return data_response(await _run(service.submit(actor.id, jd_id)))
+    return data_response(
+        await _run(
+            service.submit(actor.id, jd_id, background_tasks=background_tasks)
+        )
+    )
 
 
 @router.delete('/{jd_id}', status_code=200)

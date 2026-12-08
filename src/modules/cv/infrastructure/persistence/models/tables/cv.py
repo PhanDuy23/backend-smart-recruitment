@@ -146,6 +146,8 @@ class CvModel(BaseModel):
             experience_stats=self.experience_stats,
             proven_skills=self.proven_skills or [],
             red_flags=self.red_flags,
+            final_score=self.final_score,
+            score=self.score,
         )
 
     @classmethod

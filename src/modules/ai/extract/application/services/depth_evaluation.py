@@ -19,6 +19,9 @@ from modules.ai.extract.domain.exceptions import (
     ExtractionOutputError,
 )
 from modules.ai.extract.infrastructure.extractors.gemini_client import GeminiClient
+from modules.ai.extract.infrastructure.extractors.gemini_generate_result import (
+    GeminiGenerateResult,
+)
 
 logger = get_app_logger('cv.depth_evaluation')
 
@@ -103,18 +106,20 @@ class DepthEvaluationService:
         self._config = config or settings.extraction
         self._client = GeminiClient(self._config)
 
-    def evaluate(self, entries: list[DepthEntry]) -> list[DepthEvaluationResult]:
-        """Trả về list kết quả cùng thứ tự với entries. Raise khi fail."""
+    def evaluate(
+        self, entries: list[DepthEntry]
+    ) -> tuple[list[DepthEvaluationResult], GeminiGenerateResult | None]:
+        """Trả về (evaluations, gemini usage). Raise khi fail."""
         if not entries:
-            return []
-        raw = self._client.generate(
+            return [], None
+        generated = self._client.generate(
             system_prompt=_load_system_prompt(),
             user_text=self._build_user_content(entries),
             response_schema=_response_json_schema(),
         )
         try:
-            parsed = DepthEvaluationResponse.model_validate_json(raw)
-            return parsed.evaluations
+            parsed = DepthEvaluationResponse.model_validate_json(generated.text)
+            return parsed.evaluations, generated
         except ValidationError:
             raise ExtractionOutputError(
                 'Gemini depth evaluation returned invalid data.'

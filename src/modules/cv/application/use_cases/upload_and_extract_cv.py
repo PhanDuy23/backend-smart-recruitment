@@ -4,6 +4,7 @@ import tempfile
 import uuid
 from datetime import UTC, datetime
 from pathlib import Path
+from time import monotonic
 from typing import Any
 from uuid import UUID
 
@@ -24,6 +25,9 @@ from modules.cv.application.manual_cv_intake import record_manual_cv_import
 from modules.cv.application.services.cv_enrichment import (
     CvEnrichmentService,
     build_structured_json,
+)
+from modules.cv.application.services.extraction_report_llm import (
+    apply_extraction_metrics,
 )
 from modules.cv.application.use_cases.upload_cv_file import (
     UploadCvFileCommand,
@@ -186,7 +190,7 @@ class UploadAndExtractCvHandler:
             )
         result.cv_file.extraction_report = report
 
-    async def _evaluate_depth(self, cv_id, enriched_profile) -> None:
+    async def _evaluate_depth(self, cv_id, enriched_profile) -> dict[str, Any] | None:
         """Đánh giá chiều sâu work/project bằng LLM rubric rồi UPDATE rows."""
         import asyncio
         from uuid import UUID as _UUID
@@ -256,10 +260,11 @@ class UploadAndExtractCvHandler:
                     )
                 )
         if not entries:
-            return
+            return None
 
         service = DepthEvaluationService()
-        results = await asyncio.to_thread(service.evaluate, entries)
+        results, generated = await asyncio.to_thread(service.evaluate, entries)
+        llm_call = generated.to_llm_call('cv_depth') if generated else None
 
         targets = [*works, *projects]
         if len(results) != len(targets):
@@ -268,11 +273,12 @@ class UploadAndExtractCvHandler:
                 expected=len(targets),
                 got=len(results),
             )
-            return
+            return llm_call
         async with self._db_conn.async_sessionmaker() as db, db.begin():
             for row, result in zip(targets, results):
                 row.depth_evaluation = result.model_dump()
             db.add_all(targets)
+        return llm_call
 
     async def _score_cv(self, cv_id: 'UUID') -> None:
         """Chấm điểm CV sau khi extraction hoàn tất, lưu vào cvs.score."""
@@ -331,11 +337,16 @@ class UploadAndExtractCvHandler:
         updated_by=None,
         parse_path: Path | None = None,
         confirmed_text: str | None = None,
-        reuse_candidate_cv: bool = True,
+        reuse_candidate_cv: bool = False,
         authorize=None,
     ) -> Result[UploadCvFileResult, Exception]:
         step = 'set_processing_status'
         report = dict(result.cv_file.extraction_report or {})
+        pipeline_started_at = datetime.now(UTC).isoformat()
+        llm_calls: list[dict[str, Any]] = []
+        llm_model: str | None = settings.extraction.model
+        parse_ms: float | None = None
+        persist_ms: float | None = None
         try:
             if updated_by is not None and not (report.get('job') or {}).get(
                 'requested_by'
@@ -353,6 +364,7 @@ class UploadAndExtractCvHandler:
                 result, CvProcessingStatus.PROCESSING, error_reason=None
             )
             step = 'parse'
+            parse_started = monotonic()
             if confirmed_text is None:
                 parsed = await self._extract.parse_document(
                     parse_path or Path(result.cv_file.file_path)
@@ -365,6 +377,7 @@ class UploadAndExtractCvHandler:
             else:
                 text = confirmed_text
                 report['needs_review'] = False
+            parse_ms = round((monotonic() - parse_started) * 1000, 1)
             result.cv_file.extracted_text = text
             if authorize is not None:
                 await authorize()
@@ -385,6 +398,7 @@ class UploadAndExtractCvHandler:
             await self._update_file(result)
             extracted = await self._extract.extract_text(text)
             profile = _unwrap(extracted, CvExtractionError)
+            llm_calls.extend(profile.extraction_llm_calls)
             if authorize is not None:
                 await authorize()
             step = 'enrich_profile'
@@ -395,6 +409,7 @@ class UploadAndExtractCvHandler:
                 enriched_profile, candidate=result.candidate, cv=result.cv
             )
             step = 'save_cv_detail'
+            persist_started = monotonic()
             saved = await self._detail.handle(
                 UpsertCvDetailCommand(
                     cv_detail=dto,
@@ -404,6 +419,7 @@ class UploadAndExtractCvHandler:
                     preserve_processing_state=True,
                 )
             )
+            persist_ms = round((monotonic() - persist_started) * 1000, 1)
             detail = _unwrap(saved, CvPersistenceError)
             logger.info(
                 'CV detail saved',
@@ -448,7 +464,11 @@ class UploadAndExtractCvHandler:
                 )
             step = 'depth_evaluation'
             try:
-                await self._evaluate_depth(detail.cv.id, enriched_profile)
+                depth_call = await self._evaluate_depth(
+                    detail.cv.id, enriched_profile
+                )
+                if depth_call:
+                    llm_calls.append(depth_call)
             except Exception as error:
                 # Không fail job — depth_evaluation có thể backfill sau.
                 logger.warning(
@@ -456,9 +476,22 @@ class UploadAndExtractCvHandler:
                     cv_id=str(detail.cv.id),
                     error_type=type(error).__name__,
                 )
+            timing: dict[str, Any] = {'pipeline_started_at': pipeline_started_at}
+            if parse_ms is not None:
+                timing['parse_ms'] = parse_ms
+            if persist_ms is not None:
+                timing['persist_ms'] = persist_ms
+            timing['pipeline_finished_at'] = datetime.now(UTC).isoformat()
+            report = apply_extraction_metrics(
+                report,
+                llm_calls=llm_calls,
+                model=llm_model,
+                timing=timing,
+            )
             step = 'embed'
             report.update(stage='embedding', needs_review=False)
             result.cv_file.extraction_report = dict(report)
+            await self._update_file(result)
             await self._set_status(
                 result,
                 CvProcessingStatus.PROCESSING,
@@ -506,6 +539,20 @@ class UploadAndExtractCvHandler:
                         'type': type(error).__name__,
                         'message': 'CV processing failed. Check configuration/input and retry.',
                     },
+                )
+                partial_timing: dict[str, Any] = {
+                    'pipeline_started_at': pipeline_started_at,
+                    'pipeline_finished_at': datetime.now(UTC).isoformat(),
+                }
+                if parse_ms is not None:
+                    partial_timing['parse_ms'] = parse_ms
+                if persist_ms is not None:
+                    partial_timing['persist_ms'] = persist_ms
+                report = apply_extraction_metrics(
+                    report,
+                    llm_calls=llm_calls,
+                    model=llm_model,
+                    timing=partial_timing,
                 )
                 result.cv_file.extraction_report = dict(report)
                 await self._set_status(

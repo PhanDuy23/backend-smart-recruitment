@@ -31,6 +31,9 @@ class Cv(Entity):
     proven_skills: list = Field(default_factory=list)
     red_flags: dict | None = None
 
+    final_score: Decimal | None = None
+    score: dict | None = None
+
     created_by: UUID | None = None
     updated_by: UUID | None = None
     deleted_at: float | None = None  # Unix timestamp, None = not deleted
@@ -63,6 +66,8 @@ class Cv(Entity):
             self._experience_stats = None
             self._proven_skills: list = []
             self._red_flags = None
+            self._final_score = None
+            self._score = None
             self._created_by = None
             self._updated_by = None
             self._deleted_at = None
@@ -144,6 +149,14 @@ class Cv(Entity):
             self._red_flags = red_flags
             return self
 
+        def with_final_score(self, final_score: Decimal | None) -> Self:
+            self._final_score = final_score
+            return self
+
+        def with_score(self, score: dict | None) -> Self:
+            self._score = score
+            return self
+
         def with_created_by(self, created_by: UUID | None) -> Self:
             self._created_by = created_by
             return self
@@ -176,6 +189,8 @@ class Cv(Entity):
                     'experience_stats': self._experience_stats,
                     'proven_skills': self._proven_skills,
                     'red_flags': self._red_flags,
+                    'final_score': self._final_score,
+                    'score': self._score,
                     'created_by': self._created_by,
                     'updated_by': self._updated_by,
                     'deleted_at': self._deleted_at,

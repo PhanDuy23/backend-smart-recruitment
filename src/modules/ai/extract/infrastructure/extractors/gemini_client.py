@@ -18,6 +18,9 @@ from modules.ai.extract.domain.exceptions import (
     ExtractionTimeoutError,
     ExtractionUnavailableError,
 )
+from modules.ai.extract.infrastructure.extractors.gemini_generate_result import (
+    GeminiGenerateResult,
+)
 
 logger = get_app_logger('ai.gemini')
 
@@ -46,8 +49,8 @@ class GeminiClient:
         system_prompt: str,
         user_text: str,
         response_schema: dict,
-    ) -> str:
-        """Trả về text part (không thought) của response STOP, hoặc raise."""
+    ) -> GeminiGenerateResult:
+        """Trả về text + usage của response STOP, hoặc raise."""
         deadline = (
             monotonic() + self._config.total_timeout_seconds
             if self._config.total_timeout_seconds
@@ -88,7 +91,14 @@ class GeminiClient:
                 total_tokens=usage.get('totalTokenCount'),
                 output_chars=len(text),
             )
-            return text
+            return GeminiGenerateResult(
+                text=text,
+                model=self._config.model,
+                duration_ms=elapsed_ms,
+                prompt_tokens=usage.get('promptTokenCount'),
+                candidates_tokens=usage.get('candidatesTokenCount'),
+                total_tokens=usage.get('totalTokenCount'),
+            )
         finally:
             self._limit.release()
 

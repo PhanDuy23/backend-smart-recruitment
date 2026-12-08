@@ -17,10 +17,12 @@ from modules.ai.extract.domain.exceptions import (
     ExtractionOutputError,
 )
 from modules.ai.extract.domain.interfaces import ProfileExtractorABC
+from modules.ai.extract.application.services.cv_extraction import (
+    _response_json_schema,
+)
 from modules.ai.extract.infrastructure.extractors.gemini_client import GeminiClient
 from modules.ai.extract.infrastructure.extractors.gemini_schema import (
     GeminiCVSchemaLenient,
-    response_schema,
 )
 
 logger = get_app_logger('ai.cv.extract')
@@ -55,14 +57,19 @@ class GeminiProfileExtractor(ProfileExtractorABC):
         if not text.strip() or len(text) > self._config.max_text_chars:
             message = 'CV text is empty or exceeds the extraction text limit.'
             raise ExtractionInputError(message)
-        raw = self._client.generate(
+        generated = self._client.generate(
             system_prompt=_load_system_prompt(),
             user_text=text,
-            response_schema=response_schema(),
+            response_schema=_response_json_schema(),
         )
-        logger.debug('CV extraction raw response', raw=raw)
+        logger.debug('CV extraction raw response', raw=generated.text)
         try:
-            profile = GeminiCVSchemaLenient.model_validate_json(raw).to_profile()
+            profile = GeminiCVSchemaLenient.model_validate_json(
+                generated.text
+            ).to_profile()
+            profile.extraction_llm_calls = [
+                generated.to_llm_call('cv_profile'),
+            ]
             logger.info(
                 'CV extraction parsed',
                 candidate_name=profile.candidate.full_name if profile.candidate else None,

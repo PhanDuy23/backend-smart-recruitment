@@ -169,14 +169,14 @@ class JdExtractionService:
         """Raise ExtractionError subclass khi fail; không trả partial data."""
         if not description.strip() or len(description) > self._config.max_text_chars:
             raise ExtractionInputError('JD description is empty or too long.')
-        raw = await asyncio.to_thread(
+        generated = await asyncio.to_thread(
             self._client.generate,
             system_prompt=_load_system_prompt(),
             user_text=description,
             response_schema=_response_json_schema(),
         )
         try:
-            return ExtractedJdData.model_validate_json(raw)
+            return ExtractedJdData.model_validate_json(generated.text)
         except ValidationError as error:
             failure = ExtractionOutputError(
                 'Gemini returned invalid JD data; the result was not saved.'

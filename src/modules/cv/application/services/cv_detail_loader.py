@@ -159,4 +159,6 @@ class RepositoryCvDetailLoader:
             experience_stats=exp_stats,
             proven_skills=proven,
             red_flags=flags,
+            final_score=float(cv.final_score) if cv.final_score is not None else None,
+            score=cv.score,
         )

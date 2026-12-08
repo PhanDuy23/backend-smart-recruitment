@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import uuid
+from decimal import Decimal
 from types import SimpleNamespace
 
 import pytest
@@ -157,3 +158,49 @@ async def test_api_get_cv_detail(
     assert body['id'] == str(cv.id)
     assert body['title'] == 'Backend'
     assert body['candidate']['full_name'] == 'Nguyen Van A'
+
+
+@pytest.mark.asyncio
+async def test_get_cv_detail_includes_scoring_breakdown(
+    candidate_repo: MockCandidateRepository,
+    cv_repo: MockCvRepository,
+    child_repos: dict,
+) -> None:
+    cv = await _seed(candidate_repo, cv_repo)
+    breakdown = {
+        'final_score': 72.45,
+        'component_scores': {'tech_skills': 85.2},
+    }
+    await cv_repo.update(
+        cv.model_copy(
+            update={
+                'final_score': Decimal('72.45'),
+                'score': breakdown,
+            }
+        )
+    )
+    loader = _build_loader(candidate_repo, cv_repo, child_repos)
+    detail = (await GetCvDetailHandler(cv_repo, loader).handle(cv.id)).unwrap_value()
+    assert detail.final_score == 72.45
+    assert detail.score == breakdown
+
+
+@pytest.mark.asyncio
+async def test_api_get_cv_detail_includes_scoring(
+    candidate_repo: MockCandidateRepository,
+    cv_repo: MockCvRepository,
+    client: TestClient,
+) -> None:
+    cv = await _seed(candidate_repo, cv_repo)
+    breakdown = {'final_score': 61.0, 'reasons': {'tech': 'ok'}}
+    await cv_repo.update(
+        cv.model_copy(
+            update={
+                'final_score': Decimal('61.00'),
+                'score': breakdown,
+            }
+        )
+    )
+    body = client.get(f'/api/v1{CV_PREFIX}/{cv.id}').json()['data']
+    assert body['final_score'] == 61.0
+    assert body['score'] == breakdown

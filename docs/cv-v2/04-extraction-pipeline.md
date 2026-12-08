@@ -178,7 +178,7 @@ async def _enqueue_depth_evaluation(self, cv_id: UUID) -> None:
 
 **File:** `src/modules/ai/extract/infrastructure/extractors/gemini_extractor.py`
 
-Không thay đổi logic chính. Chỉ cần đảm bảo `response_schema()` được tái generate sau khi thêm fields vào `WorkSchema` và `ProjectSchema` — hàm `response_schema()` trong `gemini_schema.py` tự động build từ Pydantic model nên không cần sửa thủ công.
+Gemini nhận `_response_json_schema()` từ `application/services/cv_extraction.py` (schema tay, không `anyOf`, đồng bộ với JD). Khi thêm field vào `WorkSchema` / `ProjectSchema`, cập nhật **cả** schema đó và model Pydantic; `response_schema()` trong `gemini_schema.py` giữ để tham chiếu/kiểm thử, không gửi lên API.
 
 ---
 

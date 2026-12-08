@@ -246,3 +246,5 @@ class CVProfile:
     certificates: list[Certificate] = field(default_factory=list)
     languages: list[CVLanguage] = field(default_factory=list)
     processing_history: list[CVProcessing] = field(default_factory=list)
+    # Pipeline-only: Gemini usage rows merged into cv_files.extraction_report.
+    extraction_llm_calls: list[dict[str, Any]] = field(default_factory=list)

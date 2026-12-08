@@ -39,6 +39,7 @@ from modules.job_description.dtos import (
 from modules.job_description.errors import JdDomainError
 from modules.job_description.services.base import BaseJdService, to_response
 from modules.recruitment_sessions.models import JdApprovalEventModel, JobDescriptionModel
+from modules.ai.embed.dto.jd_embed_input import JdEmbedInputDTO
 from modules.ai.embed.jd_embedding_main import build_jd_embed_input
 from modules.ai.embed.schedule_embed import schedule_embedding_jd
 from modules.notifications.events import notify_jd
@@ -139,8 +140,6 @@ class HiringManagerJdService(BaseJdService):
         self,
         actor_id: UUID,
         dto: CreateJdRequest,
-        *,
-        background_tasks: Any | None = None,
     ) -> JdResponse:
         """Tạo mới JD ở trạng thái DRAFT. Thông tin liên lạc/phúc lợi để HR bổ sung."""
         async with self.conn.async_sessionmaker() as session, session.begin():
@@ -184,15 +183,7 @@ class HiringManagerJdService(BaseJdService):
             session.add(jd)
             await session.flush()
             await session.refresh(jd)
-            embed_input = build_jd_embed_input(jd)
-            response = to_response(jd)
-
-        schedule_embedding_jd(
-            self.conn,
-            embed_input,
-            background_tasks=background_tasks,
-        )
-        return response
+            return to_response(jd)
 
     # ------------------------------------------------------------------
     # Update (patch)
@@ -203,8 +194,6 @@ class HiringManagerJdService(BaseJdService):
         actor_id: UUID,
         jd_id: UUID,
         dto: UpdateJdRequest,
-        *,
-        background_tasks: Any | None = None,
     ) -> JdResponse:
         """Cập nhật nội dung JD. Chỉ ghi trường có mặt trong request body."""
         async with self.conn.async_sessionmaker() as session, session.begin():
@@ -266,62 +255,70 @@ class HiringManagerJdService(BaseJdService):
             jd.updated_at = datetime.now(UTC)
             await session.flush()
             await session.refresh(jd)
-            embed_input = build_jd_embed_input(jd)
-            response = to_response(jd)
-
-        schedule_embedding_jd(
-            self.conn,
-            embed_input,
-            background_tasks=background_tasks,
-        )
-        return response
+            return to_response(jd)
 
     # ------------------------------------------------------------------
     # Submit
     # ------------------------------------------------------------------
 
-    async def submit(self, actor_id: UUID, jd_id: UUID) -> JdResponse:
+    async def submit(
+        self,
+        actor_id: UUID,
+        jd_id: UUID,
+        *,
+        background_tasks: Any | None = None,
+    ) -> JdResponse:
         """Gửi JD cho HR xem xét.
 
-        Idempotent nếu đã PENDING_COMPLETION.
+        Idempotent nếu đã PENDING_COMPLETION (không chạy lại embed).
         Validate role và level không được trống trước khi gửi.
         """
+        embed_input: JdEmbedInputDTO | None = None
         async with self.conn.async_sessionmaker() as session, session.begin():
             jd = await self._get_owned(session, actor_id, jd_id, lock=True)
 
-            # Idempotent
             if jd.status == 'PENDING_COMPLETION':
-                return to_response(jd)
-
-            if jd.status not in ('DRAFT', 'REQUESTED_CHANGES'):
+                response = to_response(jd)
+            elif jd.status not in ('DRAFT', 'REQUESTED_CHANGES'):
                 raise JdDomainError(
                     409,
                     'Chỉ được gửi JD đang nháp hoặc có yêu cầu chỉnh sửa.',
                 )
+            else:
+                if not str(jd.role or '').strip():
+                    raise JdDomainError(
+                        422, 'Vị trí tuyển dụng (role) không được để trống.'
+                    )
+                if not str(jd.level or '').strip():
+                    raise JdDomainError(422, 'Cấp bậc (level) không được để trống.')
 
-            if not str(jd.role or '').strip():
-                raise JdDomainError(422, 'Vị trí tuyển dụng (role) không được để trống.')
-            if not str(jd.level or '').strip():
-                raise JdDomainError(422, 'Cấp bậc (level) không được để trống.')
+                now = datetime.now(UTC)
+                jd.status = 'PENDING_COMPLETION'
+                jd.updated_at = now
 
-            now = datetime.now(UTC)
-            jd.status = 'PENDING_COMPLETION'
-            jd.updated_at = now
-
-            session.add(
-                JdApprovalEventModel(
-                    jd_id=jd.id,
-                    actor_id=actor_id,
-                    action='SUBMITTED',
-                    reason='Hiring Manager gửi HR xem xét JD.',
-                    created_at=now,
+                session.add(
+                    JdApprovalEventModel(
+                        jd_id=jd.id,
+                        actor_id=actor_id,
+                        action='SUBMITTED',
+                        reason='Hiring Manager gửi HR xem xét JD.',
+                        created_at=now,
+                    )
                 )
-            )
-            await notify_jd(session, jd, actor_id, 'SUBMITTED')
+                await notify_jd(session, jd, actor_id, 'SUBMITTED')
 
-            await session.flush()
-            await session.refresh(jd)
-            return to_response(jd)
+                await session.flush()
+                await session.refresh(jd)
+                embed_input = build_jd_embed_input(jd)
+                response = to_response(jd)
+
+        if embed_input is not None:
+            schedule_embedding_jd(
+                self.conn,
+                embed_input,
+                background_tasks=background_tasks,
+            )
+        return response
 
     # ------------------------------------------------------------------
     # Delete (chỉ DRAFT)

@@ -8,7 +8,7 @@ Tài liệu tóm tắt **đã làm gì**, **khác gì** so với pipeline embed 
 
 ## 1. Tóm tắt một dòng
 
-Luồng cũ chỉ embed **3 phần mỏng** trên CV (`SUMMARY` raw, `SKILLS` tên, `PROJECT` gần như chỉ tên) và sort JD–CV **3 cặp** (project **chunk đầu tiên**). Luồng mới embed **đủ section** với text có nhãn tiếng Việt, JD v2, sort **4 cặp** (profile + MAX experience/project), re-embed sau PATCH CV và embed JD sau create/update HM — **không giữ** logic/fallback cũ.
+Luồng cũ chỉ embed **3 phần mỏng** trên CV (`SUMMARY` raw, `SKILLS` tên, `PROJECT` gần như chỉ tên) và sort JD–CV **3 cặp** (project **chunk đầu tiên**). Luồng mới embed **đủ section** với text có nhãn tiếng Việt, JD v2, sort **4 cặp** (profile + MAX experience/project), re-embed sau PATCH CV và embed JD khi HM **submit** JD cho HR — **không giữ** logic/fallback cũ.
 
 ---
 
@@ -24,7 +24,7 @@ Luồng cũ chỉ embed **3 phần mỏng** trên CV (`SUMMARY` raw, `SKILLS` t�
 | Text CV skills              | Ghép `skill.name`, prefix cũ                                              | `canonical` + tháng + `(proven)`; prefix `Kỹ năng:`                                                          |
 | Text CV project             | Kiểu `có kinh nghiệm làm dự án {name}`                                    | Đầy đủ: vai trò, mô tả, trách nhiệm, thành tựu, domain, stack, evidence                                      |
 | Work experience             | **Không** embed                                                           | **Có** — 1 vector / mục làm việc                                                                             |
-| JD embed production         | Chỉ test / gọi thủ công                                                   | **HM create + update** gọi `embedding_jd` (lỗi log, không fail API)                                          |
+| JD embed production         | Chỉ test / gọi thủ công                                                   | **HM submit** gọi `embedding_jd` (lỗi log, không fail API); gửi lại sau chỉnh sửa cũng embed              |
 | Input JD                    | `skills[]`, `description`, `required_experience`, `min_experience_months` | Thêm `role`, `level`, `domains`, `technical_focus`, must/nice skills, edu/lang/cert, `max_experience_months` |
 | PATCH CV                    | Không re-embed                                                            | Re-embed sau khi lưu (lỗi log, không fail PATCH)                                                             |
 | Sort `jd_cv_similarity`     | **3** cặp, `pair_count` 0–3                                               | **4** cặp, `pair_count` 0–4                                                                                  |
@@ -96,7 +96,7 @@ Trước:
 
 Sau:
   Upload/extract CV  → embedding_cv (profile | skills | experience* | project* | education | certificate)
-  HM create/update   → embedding_jd (description | skills | requirements)
+  HM submit JD       → embedding_jd (description | skills | requirements)
   PATCH CV           → embedding_cv (cùng batch mới)
 ```
 
@@ -180,7 +180,7 @@ Chi tiết field response: [filter-api.md](../cv/filter-api.md), [jd-match-schem
 ### 5.2 Cần làm sau triển khai code
 
 1. **Backfill / re-embed** toàn bộ CV quan trọng (upload lại, PATCH no-op không đủ nếu không trigger — nên job script hoặc re-extract).
-2. **Re-embed JD** đã tạo trước khi wire HM (create/update mới tự embed).
+2. **Re-embed JD** đã tạo trước khi wire HM submit (submit mới tự embed).
 3. QA: so sánh thứ hạng `jd_cv_similarity` trước/sau trên cùng session (kỳ vọng **đổi** — ưu tiên khớp JD đúng hơn).
 
 
@@ -192,10 +192,11 @@ Chi tiết field response: [filter-api.md](../cv/filter-api.md), [jd-match-schem
 
 
 
-### 5.4 HM JD create/update
+### 5.4 HM JD submit
 
-- Tương tự: lỗi embed không rollback JD.
-- JD mới tạo với `required_experience = ''` vẫn có thể có vector REQUIREMENTS từ min/max tháng, education, languages, certifications.
+- Lỗi embed không rollback submit (status vẫn `PENDING_COMPLETION`).
+- Gửi lại idempotent (đã `PENDING_COMPLETION`) **không** chạy embed lần nữa; sau `REQUESTED_CHANGES` → sửa → submit lại **có** embed (incremental theo hash section).
+- JD với `required_experience = ''` vẫn có thể có vector REQUIREMENTS từ min/max tháng, education, languages, certifications.
 
 ---
 
@@ -213,7 +214,7 @@ Chi tiết field response: [filter-api.md](../cv/filter-api.md), [jd-match-schem
 | Metadata `source_id`              | Gắn chunk work/project với id nguồn                            |
 | Sort cặp 4                        | experience MAX + project MAX tách riêng                        |
 | Re-embed PATCH                    | Đồng bộ vector khi sửa tay                                     |
-| JD embed on HM write              | Vector JD luôn gần với bản JD hiện tại                         |
+| JD embed on HM submit             | Vector JD sau khi HM gửi HR (bản đã hoàn thiện để review)      |
 | JD input v2                       | Align với schema JD v2 / scoring                               |
 | Tests                             | `tests/ai/embed/test_text_format.py`, cập nhật batch/DTO tests |
 
@@ -243,7 +244,7 @@ Chi tiết field response: [filter-api.md](../cv/filter-api.md), [jd-match-schem
 
 - [ ] CV mới sau extract: trong `cv_embeddings` có `PROFILE`, `SKILLS`, (optional) `EXPERIENCE`*,* `PROJECT`, `EDUCATION`, `CERTIFICATE`; **không** có `SUMMARY` mới.
 - [ ] PATCH CV: sau sửa skill/project, vector cập nhật (hoặc log warning nếu embed fail).
-- [ ] HM create/update JD: có bản ghi `jd_embeddings` 3 type.
+- [ ] HM submit JD: có bản ghi `jd_embeddings` 3 type.
 - [ ] Filter `sort.field = jd_cv_similarity`: `jd_match.pair_count` ∈ [0, 4]; `pairs` length 4; CV nhiều project → cặp project dùng chunk MAX (`cv_chunk_index` khớp chunk thắng).
 - [ ] `final_score` sort vẫn hoạt động như trước.
 

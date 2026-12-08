@@ -146,7 +146,7 @@ def test_incomplete_results_are_not_accepted(finish):
     [
         {'organization_id': 'model-owned-id'},
         {'candidate': {'gender': 'invalid', 'full_name': 'PRIVATE NAME'}},
-        {'projects': [{'start_date': '2025-01-01', 'end_date': '2024-01-01'}]},
+        # Inverted project dates are accepted — GeminiCVSchemaLenient skips date order checks.
         {'total_months_of_experience': -1},
     ],
 )

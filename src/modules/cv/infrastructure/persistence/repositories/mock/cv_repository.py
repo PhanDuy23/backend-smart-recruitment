@@ -1,5 +1,6 @@
 """Mock in-memory repository cho Cv — dùng trong test."""
 
+from decimal import Decimal
 from typing import Any
 from uuid import UUID
 
@@ -29,6 +30,8 @@ class _MockCvModel(BaseModel):
     deleted_at: float | None = None
     created_at: float = 0.0
     updated_at: float = 0.0
+    final_score: Decimal | None = None
+    score: dict | None = None
 
     def to_entity(self) -> Cv:
         return Cv(
@@ -48,6 +51,8 @@ class _MockCvModel(BaseModel):
             deleted_at=self.deleted_at,
             created_at=self.created_at,
             updated_at=self.updated_at,
+            final_score=self.final_score,
+            score=self.score,
         )
 
     @classmethod
@@ -69,6 +74,8 @@ class _MockCvModel(BaseModel):
             deleted_at=entity.deleted_at,
             created_at=entity.created_at,
             updated_at=entity.updated_at,
+            final_score=entity.final_score,
+            score=entity.score,
         )
 
 

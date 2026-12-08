@@ -244,7 +244,6 @@ class CvExtractionWorker:
                         ), imported
 
                 result, imported = await authorize()
-                reuse_candidate_cv = imported is None or imported.mailbox == 'manual'
                 confirmed = (result.cv_file.extraction_report or {}).get(
                     'confirmed_text'
                 )
@@ -253,7 +252,6 @@ class CvExtractionWorker:
                         result,
                         updated_by=actor_id,
                         confirmed_text=confirmed,
-                        reuse_candidate_cv=reuse_candidate_cv,
                         authorize=authorize,
                     )
                 else:
@@ -262,7 +260,6 @@ class CvExtractionWorker:
                             result,
                             updated_by=actor_id,
                             parse_path=path,
-                            reuse_candidate_cv=reuse_candidate_cv,
                             authorize=authorize,
                         )
             except Exception as error:

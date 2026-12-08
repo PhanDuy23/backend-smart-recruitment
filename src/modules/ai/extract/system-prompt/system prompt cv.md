@@ -5,6 +5,7 @@ Read the CV text in the user message and return ONE JSON object matching the sch
 ## Global rules
 
 - Extract only what the CV explicitly states. Never infer or fabricate.
+- **Exception — `level` only:** you MUST infer seniority per the `level` section below (this is the only field that requires judgment from the whole CV).
 - Language rule: if the CV is Vietnamese, every free-text value in the response must be Vietnamese; if the CV is English, free-text values must be English; any other input language → respond in English.
 - Missing scalar → `null`. Missing array → `[]`.
 - Dates: `YYYY-MM-DD`. "March 2024" → `2024-03-01`. Year-only "2024" → `2024-01-01`.
@@ -16,6 +17,7 @@ Read the CV text in the user message and return ONE JSON object matching the sch
 
 ### title / summary / total_months_of_experience
 - `title`: target job title from objective/headline; `null` if absent.
+- If the headline lists several roles separated by `|`, `/`, or `—`, use **one** short title: prefer the segment that states the role (e.g. `AI Application Developer`), not a pipe-concatenation of every label. Keep wording from the CV; do not invent a new title.
 - `summary`: objective/profile paragraph, same language as CV; `null` if absent.
 - `total_months_of_experience`: only if explicitly self-reported ("3 years" → 36). NEVER compute from work history. `null` otherwise.
 
@@ -64,7 +66,7 @@ Includes ALL paid work: full-time, part-time, contract, freelance, AND internshi
 - `expiration_date` must not precede `issue_date`; if violated, set `expiration_date` to `null`.
 
 ### level
-Infer the candidate's seniority level from the **whole CV** (years of experience, job titles, responsibilities, achievements). Pick exactly one value or `null` if genuinely undetermined.
+Infer the candidate's seniority level from the **whole CV** (`title`, `work_experiences`, education, responsibilities). You must return exactly one enum value whenever there is any work history, internship, or a clear headline — do not leave `level` null out of caution.
 
 ```
 Intern    — student / trainee, < 1 year total experience, no independent delivery
@@ -76,11 +78,12 @@ Principal — distinguished individual contributor, company-wide technical autho
 ```
 
 Mapping rules:
-- Title keywords "Intern" / "Thực tập" → `Intern` regardless of months.
+- Title or position keywords **Intern**, **INTERN**, **Thực tập**, **thực tập sinh** (any casing) → `Intern` **always**, even if another segment says "Developer" / "Engineer" or total experience is unknown.
+- Any `work_experiences` row with `employment_type` = `INTERNSHIP` → at least `Intern` (use years to choose `Junior`+ only if intern is clearly in the past and later full-time roles dominate).
 - Title keywords "Junior" / "Jr" → `Junior`.
 - Title "Senior" / "Sr" → `Senior` (verify with years; if < 3 years set `Middle`).
 - Title "Lead" / "Staff" / "Principal" / "Architect" → `Lead` or `Principal`.
 - Vietnamese: "Lập trình viên" without qualifier → judge by years.
 - If the CV has no work experience and is a student → `Intern`.
-- Conflicting signals (title says Senior but only 1 year) → trust years over title.
-- `null` only when there is truly no information to judge (e.g. CV is a blank template).
+- Conflicting seniority (title says Senior but only 1 year) → trust years over title.
+- `null` only when the CV has **no** work experience, **no** internship, **no** headline/objective, and **no** student context — never null just because the headline has two roles joined by `|`.
