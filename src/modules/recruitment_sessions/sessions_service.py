@@ -1,10 +1,12 @@
 """Recruitment session management service."""
 
+from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
 from sqlactive import DBConnection
-from sqlalchemy import exists, func, or_, select
+from sqlalchemy import exists, func, or_, select, text
+from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.exc import IntegrityError
 
 from modules.recruitment_sessions.dtos import (
@@ -482,9 +484,16 @@ class RecruitmentSessionService:
             )
 
     async def update(
-        self, identity: UUID, dto: UpdateSessionRequest, *, actor_id: UUID | None = None
+        self,
+        identity: UUID,
+        dto: UpdateSessionRequest,
+        *,
+        actor_id: UUID | None = None,
+        check_handoff: Callable[[AsyncSession], Awaitable[None]] | None = None,
     ) -> SessionResponse:
         async with self.conn.async_sessionmaker() as session, session.begin():
+            if check_handoff:
+                await session.execute(text('SET TRANSACTION ISOLATION LEVEL SERIALIZABLE'))
             rec = await self._get_session(session, identity, lock=True)
             if rec.status == 'CLOSED':
                 raise JdError(409, 'Phiên tuyển dụng đã đóng, không thể chỉnh sửa.')
@@ -492,8 +501,13 @@ class RecruitmentSessionService:
             # Validate HR if changed
             hr_user = None
             if dto.assigned_hr_id is not None:
-                hr_user = await session.get(UserModel, dto.assigned_hr_id)
-                if hr_user is None or not hr_user.is_active:
+                if check_handoff:
+                    hr_user = await session.get(
+                        UserModel, dto.assigned_hr_id, with_for_update=True
+                    )
+                else:
+                    hr_user = await session.get(UserModel, dto.assigned_hr_id)
+                if hr_user is None or not hr_user.is_active or (check_handoff and hr_user.deleted_at is not None):
                     raise JdError(
                         400, 'Tài khoản HR được phân công không hợp lệ hoặc đã bị khóa.'
                     )
@@ -510,6 +524,9 @@ class RecruitmentSessionService:
                 raise JdError(
                     409, 'Không được đổi mã phiên hoặc địa chỉ đã dùng đăng tuyển.'
                 )
+
+            if check_handoff:
+                await check_handoff(session)
 
             # Apply fields
             previous_hr = rec.assigned_hr_id

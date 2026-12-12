@@ -1,0 +1,17 @@
+{
+  "jd": "fixture-software",
+  "cutoff_hours": 360,
+  "sessions": [
+    {"name":"cohort-a","traces":[{"copies":5,"steps":[[0,"import"],[1,"accept"],[2,"screening_rejected"]]}]},
+    {"name":"cohort-b","traces":[{"copies":5,"steps":[[0,"import"],[2,"accept"],[3,"screening_rejected"]]}]},
+    {"name":"cohort-c","traces":[{"copies":5,"steps":[[0,"import"],[3,"accept"],[6,"screening_rejected"]]}]},
+    {"name":"slow-intake","traces":[
+      {"copies":5,"steps":[[0,"import"],[100,"accept"],[110,"screening_rejected"]]},
+      {"copies":3,"steps":[[48,"import"]]},
+      {"copies":1,"steps":[[0,"import"],[101,"accept"],[104,"screening_passed"],[106,"screening_rejected"],[108,"screening_passed"]]},
+      {"copies":1,"steps":[[10,"OFFER_SENT"],[20,"ACCEPTED"]]},
+      {"copies":1,"steps":[[0,"import"],[5,"accept"],[5,"screening_passed"]]},
+      {"copies":1,"steps":[[4,"import"],[50,"reject"]]}
+    ]}
+  ]
+}

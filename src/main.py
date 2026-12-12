@@ -31,6 +31,9 @@ from modules.cv.presentation.api import (
 from modules.cv.presentation.api.cv_download import router as cv_download_router
 from modules.cv.presentation.api.get_cv_detail import router as cv_detail_router
 from modules.cv.presentation.api.extraction import router as cv_extraction_router
+from modules.dashboard.api import router as dashboard_router
+from modules.process_intelligence.api import router as intelligence_router
+from modules.process_intelligence.investigation_api import router as investigation_router
 from modules.email_cv.api import router as gmail_router
 from modules.email_cv.candidate_email_api import router as candidate_email_router
 from modules.email_cv.invitation_api import router as invitation_email_router
@@ -65,6 +68,9 @@ app = create_default_app(
     routers=[
         notifications_router,
         sessions_router,
+        dashboard_router,
+        intelligence_router,
+        investigation_router,
         jd_hm_router,
         jd_hr_router,
         availability_router,
