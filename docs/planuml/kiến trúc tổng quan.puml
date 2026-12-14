@@ -1,0 +1,35 @@
+@startuml kien_truc_tong_quan
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+
+LAYOUT_TOP_DOWN()
+
+title Kiến trúc tổng quan\nHệ thống Tuyển dụng Thông minh
+
+Person(actor_internal, "Người dùng nội bộ", "Admin, HR, HM, Interviewer")
+Person(actor_candidate, "Ứng viên", "Nộp hồ sơ qua web hoặc email")
+
+System_Boundary(sys_boundary, "Hệ thống Tuyển dụng Thông minh") {
+
+    Container(fe_app, "Frontend", "React, Vite", "SPA theo vai trò: JD, CV, phiên tuyển dụng, lịch phỏng vấn, Offer, thông báo")
+
+    Container(be_api, "Backend", "FastAPI, Python 3.13, Uvicorn", "REST API, JWT, WebSocket thông báo, tác vụ nền đồng bộ Gmail và trích xuất CV")
+
+    ContainerDb(pg_db, "Database", "PostgreSQL, pgvector", "Metadata nghiệp vụ, embedding phục vụ tìm kiếm và so khớp CV với JD")
+
+    Container(s3_store, "Object Storage", "Amazon S3", "File Storage: lưu file CV gốc PDF và DOCX")
+}
+
+System_Ext(ext_gmail, "Gmail API", "OAuth 2.0, đọc thư ứng tuyển, gửi email ứng viên")
+System_Ext(ext_gemini, "Google Gemini API", "LLM trích xuất thông tin từ nội dung CV")
+
+Rel(actor_internal, fe_app, "Truy cập giao diện", "HTTPS")
+Rel(actor_candidate, fe_app, "Nộp hồ sơ", "HTTPS")
+Rel(actor_candidate, ext_gmail, "Gửi CV kèm email", "SMTP")
+
+Rel(fe_app, be_api, "Gọi REST API và WebSocket", "HTTPS/JSON")
+Rel(be_api, pg_db, "Đọc và ghi metadata", "SQL/TCP asyncpg")
+Rel(be_api, s3_store, "Upload và tải file CV", "HTTPS, AWS SDK")
+Rel(be_api, ext_gmail, "Đồng bộ thư và gửi outbound", "HTTPS")
+Rel(be_api, ext_gemini, "Trích xuất thông tin CV", "HTTPS/JSON")
+
+@enduml

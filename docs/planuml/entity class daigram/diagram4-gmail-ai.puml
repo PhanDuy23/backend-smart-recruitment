@@ -19,7 +19,9 @@ class User <<ref>> {
 }
 class Cv <<ref>> {
     + status : CvStatus
+    + final_score : Decimal
     --
+    + scoreDetail : CvScoreDetail
     + embeddings : List<CvEmbedding>
     + sentEmails : List<CandidateEmail>
 }
@@ -37,13 +39,15 @@ class JobDescription <<ref>> {
     + embeddings : List<JdEmbedding>
 }
 
-' ── Package: Gmail Kết Nối ───────────────────────────────────────────────────
-package "Gmail Ket Noi" #FDEBD0 {
+' ── Package: Gmail — Kết nối & Đồng bộ ───────────────────────────────────────
+package "Gmail — Kết nối & Đồng bộ" #FDEBD0 {
 
     class OAuthState {
         + browser_hash : String
         + verifier_encrypted : String
         + expires_at : DateTime
+        --
+        + admin : User
     }
 
     class GmailConnection {
@@ -54,11 +58,17 @@ package "Gmail Ket Noi" #FDEBD0 {
         + expires_at : DateTime
         + connected_at : DateTime
         + requires_reconnect : Boolean
+        --
+        + connectedBy : User
     }
 
     class GmailSyncState {
         + mailbox : String
         + history_id : String
+        + bootstrap_history_id : String
+        + bootstrap_page_token : String
+        + history_page_token : String
+        + pending_batch : String
         + last_checked_at : DateTime
         + last_success_at : DateTime
         + next_poll_at : DateTime
@@ -67,46 +77,68 @@ package "Gmail Ket Noi" #FDEBD0 {
     }
 }
 
-' ── Package: Gmail Xử Lý CV ──────────────────────────────────────────────────
-package "Gmail Xu Ly CV" #FAD7A0 {
+' ── Package: Gmail — Xử lý CV & Email ─────────────────────────────────────────
+package "Gmail — Xử lý CV & Email" #FAD7A0 {
 
     class GmailCvImport {
         + mailbox : String
+        + message_id : String
+        + part_id : String
         + sender : String
         + subject : String
         + filename : String
         + s3_key : String
-        + intake_status : IntakeStatus
+        + recipient_addresses : List<String>
+        + intake_status : String
         + routing_reason : String
         + imported_at : DateTime
         + screening_result : String
         + screening_note : String
         + screened_at : DateTime
         --
+        + cv : Cv
+        + session : RecruitmentSession
+        + screenedBy : User
         + intakeEvents : List<GmailIntakeEvent>
         + candidateEmails : List<CandidateEmail>
     }
 
-    class GmailIntakeEvent {
-        + action : IntakeAction
-        + reason : String
-        + created_at : DateTime
-    }
+    together {
+        class GmailIntakeEvent {
+            + action : String
+            + reason : String
+            + created_at : DateTime
+            --
+            + actor : User
+            + session : RecruitmentSession
+        }
 
-    class CandidateEmail {
-        + kind : EmailKind
-        + recipient : String
-        + subject : String
-        + body : String
-        + status : EmailStatus
-        + attempts : Integer
-        + gmail_thread_id : String
-        + sent_at : DateTime
+        class CandidateEmail {
+            + kind : String
+            + mailbox : String
+            + recipient : String
+            + subject : String
+            + body : String
+            + status : String
+            + attempts : Integer
+            + revision : Integer
+            + idempotency_key : UUID
+            + rfc_message_id : String
+            + gmail_message_id : String
+            + gmail_thread_id : String
+            + last_error : String
+            + started_at : DateTime
+            + sent_at : DateTime
+            --
+            + cv : Cv
+            + session : RecruitmentSession
+            + requestedBy : User
+        }
     }
 }
 
-' ── Package: AI Vector Embedding ─────────────────────────────────────────────
-package "AI Vector Embedding" #EDE7F6 {
+' ── Package: AI — Vector Embedding ───────────────────────────────────────────
+package "AI — Vector Embedding" #EDE7F6 {
 
     class CvEmbedding {
         + embedding_type : EmbeddingType
@@ -114,10 +146,10 @@ package "AI Vector Embedding" #EDE7F6 {
         + chunk_count : Integer
         + content : String
         + content_hash : String
-        + embedding : Vector
+        + embedding : List<Float>
         + embedding_model : String
         + embedding_dim : Integer
-        + metadata : Map
+        + chunkContext : Map
     }
 
     class JdEmbedding {
@@ -126,64 +158,140 @@ package "AI Vector Embedding" #EDE7F6 {
         + chunk_count : Integer
         + content : String
         + content_hash : String
-        + embedding : Vector
+        + embedding : List<Float>
         + embedding_model : String
         + embedding_dim : Integer
-        + metadata : Map
+        + chunkContext : Map
     }
 
     note right of CvEmbedding
-        Model: BAAI/bge-m3, Dims: 1024
-        EmbeddingType: SUMMARY, SKILL,
-        WORK_EXPERIENCE, PROJECT,
-        EDUCATION, CERTIFICATE
+        Model: BAAI/bge-m3 (1024 chiều)
+        EmbeddingType (pipeline):
+        PROFILE, SKILLS, EXPERIENCE,
+        EDUCATION, PROJECT, CERTIFICATE
+        chunkContext: source_id cho
+        EXPERIENCE / PROJECT (nếu có)
     end note
 
     note right of JdEmbedding
-        JdEmbeddingType:
+        Model: BAAI/bge-m3 (1024 chiều)
+        JdEmbeddingType (pipeline):
         DESCRIPTION, SKILLS, REQUIREMENTS
     end note
 }
 
+' ── Package: AI — Chấm điểm CV ───────────────────────────────────────────────
+package "AI — Chấm điểm CV" #E8F5E9 {
+
+    class CvScoreDetail {
+        + final_score : Decimal
+        + weighted_sum : Decimal
+        + disqualified : Boolean
+        + disqualification_reasons : List<String>
+        + has_unevaluated_items : Boolean
+        + unevaluated_item_titles : List<String>
+        --
+        + jobDescription : JobDescription
+        + componentScores : ComponentScores
+        + weightsUsed : ScoringWeights
+        + penalty : PenaltyDetail
+        + reasons : ScoringReasons
+    }
+
+    together {
+        class ComponentScores {
+            + tech_skills : Decimal
+            + experience_depth : Decimal
+            + domain_semantic : Decimal
+            + education : Decimal
+            + language_cert : Decimal
+        }
+
+        class ScoringWeights {
+            + tech_skills : Decimal
+            + experience_depth : Decimal
+            + domain_semantic : Decimal
+            + education : Decimal
+            + language_cert : Decimal
+        }
+    }
+
+    together {
+        class ScoringReasons {
+            + tech : String
+            + exp : String
+            + domain : String
+            + edu : String
+            + lang_cert : String
+            + penalty : String
+        }
+
+        class PenaltyDetail {
+            + missing_must_have_skills : List<String>
+            + missing_must_have_penalty : Decimal
+            + exp_range_shortage_months : Integer
+            + exp_range_penalty : Decimal
+            + hard_constraint_violations : List<String>
+            + hard_constraint_penalty : Decimal
+            + job_hopping_penalty : Decimal
+            + employment_gap_penalty : Decimal
+            + keyword_stuffing_penalty : Decimal
+        }
+    }
+
+    note bottom of CvScoreDetail
+        Lưu JSONB cvs.score (ScoringResult).
+        final_score trên Cv dùng sort/filter list.
+        SkillScoreDetail / ExpItemScoreDetail:
+        in-process, không lưu DB.
+    end note
+}
+
 ' ── Layout hints ─────────────────────────────────────────────────────────────
-' Stub hàng trên xếp ngang
 User -[hidden]right-> Cv
 Cv -[hidden]right-> RecruitmentSession
 RecruitmentSession -[hidden]right-> JobDescription
 
-' Gmail Ket Noi: 3 class xếp ngang
 OAuthState -[hidden]right-> GmailConnection
 GmailConnection -[hidden]right-> GmailSyncState
 
-' Gmail Xu Ly: Import trái, Event & Email phải
-GmailIntakeEvent -[hidden]right-> CandidateEmail
+GmailCvImport -[hidden]right-> GmailIntakeEvent
 
-' AI Embedding: 2 class nằm ngang
 CvEmbedding -[hidden]right-> JdEmbedding
 
+ComponentScores -[hidden]right-> ScoringReasons
+CvScoreDetail -[hidden]right-> ComponentScores
+
+User -[hidden]down-> OAuthState
+Cv -[hidden]down-> CvEmbedding
+CvScoreDetail -[hidden]down-> CvEmbedding
+
 ' ── Relationships ────────────────────────────────────────────────────────────
-' Session nhan CV qua Gmail
-RecruitmentSession "1" o-- "0..*" GmailCvImport : nhan_qua_gmail
+User "1" o-- "0..*" OAuthState : "Khởi tạo OAuth"
+User "1" o-- "0..*" GmailConnection : "Kết nối hộp thư"
 
-' HR duyet import
-User "1" o-- "0..*" GmailCvImport : duyet
+RecruitmentSession "1" o-- "0..*" GmailCvImport : "Nhận qua Gmail"
+GmailCvImport "0..*" o-- "1" Cv : "Tạo hồ sơ"
+User "0..1" o-- "0..*" GmailCvImport : "Duyệt sàng lọc"
 
-' Import so huu lich su hanh dong
-GmailCvImport "1" *-- "0..*" GmailIntakeEvent : lich_su
+GmailCvImport "1" *-- "0..*" GmailIntakeEvent : "Lịch sử xử lý"
+GmailCvImport "1" *-- "0..*" CandidateEmail : "Email phát sinh"
 
-' Import tao ra email gui ung vien
-GmailCvImport "1" *-- "0..*" CandidateEmail : sinh_ra
+User "1" o-- "0..*" GmailIntakeEvent : "Thực hiện"
+RecruitmentSession "0..1" o-- "0..*" GmailIntakeEvent : "Ngữ cảnh phiên"
 
-' HR thuc hien hanh dong
-User "1" o-- "0..*" GmailIntakeEvent : thuc_hien
+Cv "0..1" o-- "0..*" CandidateEmail : "Liên quan hồ sơ"
+RecruitmentSession "1" o-- "0..*" CandidateEmail : "Thuộc phiên"
+User "1" o-- "0..*" CandidateEmail : "Yêu cầu gửi"
 
-' Email lien quan den CV & Session
-Cv "1" o-- "0..*" CandidateEmail : lien_quan
-RecruitmentSession "1" o-- "0..*" CandidateEmail : thuoc_phien
-User "1" o-- "0..*" CandidateEmail : yeu_cau
+Cv "1" *-- "0..*" CvEmbedding : "Vector hóa"
+JobDescription "1" *-- "0..*" JdEmbedding : "Vector hóa"
 
-' CV & JD duoc vector hoa
-Cv "1" *-- "0..*" CvEmbedding : vector_hoa
-JobDescription "1" *-- "0..*" JdEmbedding : vector_hoa
+Cv "1" *-- "0..1" CvScoreDetail : "Chi tiết điểm"
+CvScoreDetail "0..1" o-- "1" JobDescription : "Đối chiếu JD"
+CvScoreDetail "1" *-- "1" ComponentScores : "Điểm thành phần"
+CvScoreDetail "1" *-- "1" ScoringWeights : "Trọng số áp dụng"
+CvScoreDetail "1" *-- "1" PenaltyDetail : "Điểm trừ"
+CvScoreDetail "1" *-- "1" ScoringReasons : "Giải thích"
 
 @enduml

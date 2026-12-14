@@ -127,14 +127,14 @@ opt HR duyệt import thủ công (intake_status = PENDING_REVIEW)
     TblIntakeEvent --> HR : 32. OK
     deactivate TblIntakeEvent
 
-    HR -> TblCvFile : 33. Đưa vào hàng chờ xử lý
+    HR -> TblCvFile : 33. HR gọi API extract enqueue
     activate TblCvFile
-    TblCvFile -> TblCvFile : enqueue(cv_file_id, requested_by)
+    TblCvFile -> TblCvFile : CvExtractionJobs.enqueue()\n→ job.requested_by, stage=queued
     TblCvFile --> HR : 34. OK
     deactivate TblCvFile
 
 end
 
-note over TblCvFile : cv_file ở trạng thái PENDING\nCvExtractionWorker sẽ poll và xử lý tiếp\n(xem seq-cv-extraction.puml)
+note over TblCvFile : cv_file PENDING + job.requested_by\nWorker: seq-cv-extraction.puml\n→ seq-cv-depth-score-embed.puml
 
 @enduml
