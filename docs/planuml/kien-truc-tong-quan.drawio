@@ -1,0 +1,102 @@
+<mxfile host="app.diagrams.net" agent="Cursor">
+  <diagram id="kien-truc-tong-quan" name="Kiến trúc tổng quan">
+    <mxGraphModel dx="1000" dy="703" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1169" pageHeight="827" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="sys_boundary" parent="1" style="rounded=0;whiteSpace=wrap;html=1;dashed=1;dashPattern=8 8;verticalAlign=top;fontStyle=1;spacingTop=8;fontSize=17;" value="" vertex="1">
+          <mxGeometry height="870" width="720" x="40" y="70" as="geometry" />
+        </mxCell>
+        <mxCell id="fe_app" parent="1" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;fontSize=17;" value="&lt;b&gt;Frontend&lt;/b&gt;&lt;br&gt;&lt;font&gt;React&lt;/font&gt;&lt;br&gt;&lt;br&gt;&lt;font&gt;SPA: JD, CV, phiên tuyển dụng,&lt;br&gt;lịch PV, Offer, thông báo&lt;/font&gt;" vertex="1">
+          <mxGeometry height="130" width="270" x="295" y="110" as="geometry" />
+        </mxCell>
+        <mxCell id="be_api" parent="1" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;fontSize=17;" value="&lt;b&gt;Backend&lt;/b&gt;&lt;br&gt;&lt;font&gt;FastAPI, Python&amp;nbsp;&lt;/font&gt;&lt;br&gt;&lt;br&gt;&lt;font&gt;Xử lý JD, CV, chấm điểm&lt;br&gt;Tác vụ nền: Gmail sync, trích xuất CV/JD&lt;/font&gt;" vertex="1">
+          <mxGeometry height="161" width="280" x="270" y="364" as="geometry" />
+        </mxCell>
+        <mxCell id="pg_db" parent="1" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;size=12;fontSize=17;" value="&lt;b&gt;Database&lt;/b&gt;&lt;br&gt;&lt;font&gt;PostgreSQL, pgvector&lt;/font&gt;&lt;br&gt;&lt;br&gt;&lt;font&gt;Metadata nghiệp vụ,&lt;br&gt;embedding tìm kiếm / so khớp&lt;/font&gt;" vertex="1">
+          <mxGeometry height="170" width="190" x="200" y="657" as="geometry" />
+        </mxCell>
+        <mxCell id="s3_store" parent="1" style="shape=folder;fontStyle=1;spacingTop=10;tabWidth=40;tabHeight=14;tabPosition=left;html=1;whiteSpace=wrap;fontSize=17;" value="Object Storage&lt;br&gt;&lt;font style=&quot;font-weight: normal;&quot;&gt;Amazon S3&lt;/font&gt;&lt;br&gt;&lt;br&gt;&lt;font style=&quot;font-weight: normal;&quot;&gt;File Storage: CV PDF, DOCX&lt;/font&gt;" vertex="1">
+          <mxGeometry height="150" width="180" x="450" y="677" as="geometry" />
+        </mxCell>
+        <mxCell id="ext_gmail" parent="1" style="rounded=1;whiteSpace=wrap;html=1;dashed=1;dashPattern=4 4;arcSize=8;fontSize=17;" value="&lt;b&gt;Gmail API&lt;/b&gt;&lt;br&gt;&lt;font&gt;OAuth 2.0&lt;br&gt;Đọc thư ứng tuyển, gửi email&lt;/font&gt;" vertex="1">
+          <mxGeometry height="80" width="180" x="870" y="340" as="geometry" />
+        </mxCell>
+        <mxCell id="ext_gemini" parent="1" style="rounded=1;whiteSpace=wrap;html=1;dashed=1;dashPattern=4 4;arcSize=8;fontSize=17;" value="&lt;b&gt;Google Gemini API&lt;/b&gt;&lt;br&gt;&lt;font&gt;LLM trích xuất thông tin CV/JD&lt;/font&gt;" vertex="1">
+          <mxGeometry height="120" width="180" x="870" y="470" as="geometry" />
+        </mxCell>
+        <mxCell id="e4" edge="1" parent="1" source="fe_app" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;fontSize=17;" target="be_api">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="410" y="280" />
+              <mxPoint x="410" y="280" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e4l" connectable="0" parent="e4" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];fontSize=17;" value="REST API, WebSocket&lt;br&gt;HTTPS/JSON" vertex="1">
+          <mxGeometry relative="1" x="-0.1" as="geometry">
+            <mxPoint x="-110" y="-6" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e5" edge="1" parent="1" source="be_api" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;fontSize=17;exitX=0.04;exitY=1.004;exitDx=0;exitDy=0;exitPerimeter=0;" target="pg_db">
+          <mxGeometry relative="1" x="-0.044" as="geometry">
+            <Array as="points">
+              <mxPoint x="320" y="610" />
+              <mxPoint x="320" y="610" />
+            </Array>
+            <mxPoint x="357.5" y="510" as="sourcePoint" />
+            <mxPoint x="372.5" y="642" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e5l" connectable="0" parent="e5" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];fontSize=17;" value="Đọc/ghi metadata&lt;br&gt;SQL/TCP asyncpg" vertex="1">
+          <mxGeometry relative="1" x="-0.0049" as="geometry">
+            <mxPoint x="-80" y="8" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e6" edge="1" parent="1" source="be_api" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;fontSize=17;">
+          <mxGeometry relative="1" x="-0.3086" as="geometry">
+            <Array as="points">
+              <mxPoint x="510" y="580" />
+              <mxPoint x="510" y="580" />
+            </Array>
+            <mxPoint x="520" y="540" as="sourcePoint" />
+            <mxPoint x="510" y="692" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e6l" connectable="0" parent="e6" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];fontSize=17;" value="Upload/tải file CV&lt;br&gt;HTTPS, AWS&amp;nbsp;" vertex="1">
+          <mxGeometry relative="1" x="-0.4321" as="geometry">
+            <mxPoint x="100" y="23" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e7" edge="1" parent="1" source="be_api" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=classic;endFill=1;fontSize=17;entryX=0;entryY=0.75;entryDx=0;entryDy=0;exitX=1;exitY=0.234;exitDx=0;exitDy=0;exitPerimeter=0;">
+          <mxGeometry relative="1" x="-0.027" as="geometry">
+            <Array as="points">
+              <mxPoint x="550" y="400" />
+            </Array>
+            <mxPoint x="550" y="413.5" as="sourcePoint" />
+            <mxPoint x="870" y="400.0000000000002" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e7l" connectable="0" parent="e7" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];fontSize=17;" value="Đồng bộ thư, gửi outbound" vertex="1">
+          <mxGeometry relative="1" x="-0.0825" as="geometry">
+            <mxPoint x="-14" y="-20" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e8" edge="1" parent="1" source="be_api" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;fontSize=17;exitX=0.998;exitY=0.911;exitDx=0;exitDy=0;exitPerimeter=0;" target="ext_gemini">
+          <mxGeometry relative="1" x="0.2352" as="geometry">
+            <Array as="points">
+              <mxPoint x="549.5" y="509.5" />
+            </Array>
+            <mxPoint x="530" y="509.5" as="sourcePoint" />
+            <mxPoint x="858.3800000000001" y="513.88" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e8l" connectable="0" parent="e8" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];fontSize=17;" value="Trích xuất&amp;nbsp;" vertex="1">
+          <mxGeometry relative="1" x="-0.0694" as="geometry">
+            <mxPoint x="-18" y="-19" as="offset" />
+          </mxGeometry>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

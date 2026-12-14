@@ -24,8 +24,8 @@
 - `->>` : message bất đồng bộ (gửi và không chờ, ví dụ: enqueue, notification).
 - `->x` : message thất bại / lỗi.
 - **Mỗi mũi tên ghi số thứ tự tăng dần** từ 1 ở đầu diagram: `1. Chọn file, click Upload`, `2. uploadCv(file, session_id)`.
-- Nhãn mũi tên mô tả bằng **tiếng Việt tự nhiên** khi là bước người dùng; dùng **tên hàm kỹ thuật** khi là bước hệ thống.
-- Không ghi SQL query trên mũi tên — chỉ ghi tên hàm: `getById(id)`, `insert(cv_id, s3_key)`.
+- Nhãn mũi tên giữa participant: **tiếng Việt ngắn, dễ hiểu** (vd. «Đọc file», «Chấm điểm theo JD»); không bắt buộc ghi tên hàm đầy đủ.
+- Self-message trên cột **database**: ghi thao tác DB ngắn — `insert(Entity)`, `update()`, `delete()`, `getOrCreate()`; không ghi SQL.
 
 ## 4. Self-message trên cột entity DB
 - Khi gọi đến một bảng DB, dùng **self-message** (`TblCv -> TblCv`) để thể hiện thao tác trực tiếp lên bảng đó.
@@ -50,7 +50,12 @@
 ## 8. Tách file
 - Mỗi luồng chức năng độc lập là một file riêng.
 - Nếu hai luồng có phần chung (ví dụ pipeline extraction), tham chiếu bằng note thay vì lặp lại.
-- Luồng upload và luồng extraction tách thành file riêng vì có thể xảy ra ở thời điểm khác nhau (async).
+- Luồng upload và worker extraction tách file vì thời điểm khác nhau (async).
+- Pipeline sau worker (giả định `EXTRACTION__WORKER_ENABLED=true`):
+  - `seq-cv-upload.puml` — FE → API đến **201**; ghi S3 + INSERT + `job.requested_by` (await, trước response); không vẽ intake Gmail/manual import
+  - `seq-cv-extraction.puml` — poll, parse, Gemini extract, enrich, lưu chi tiết DB
+  - `seq-cv-depth-score-embed.puml` — depth LLM, chấm điểm JD, embedding, `COMPLETED`
+- Không vẽ nhánh FastAPI `BackgroundTasks` khi mô tả luồng worker chuẩn.
 
 ## 9. Độ chính xác
 - Tên hàm phải lấy từ code thực, không đặt tên tùy tiện.
