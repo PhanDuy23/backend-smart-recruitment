@@ -81,6 +81,7 @@ jobs:
           echo "Pushed $IMAGE_URI"
 
       - name: Update ECS task definition and service
+        if: vars.ECS_DEPLOY_ENABLED == 'true'
         env:
           ECS_CLUSTER: smart-recruitment-cluster
           ECS_SERVICE: smart-recruitment-backend
