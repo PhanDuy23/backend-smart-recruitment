@@ -16,6 +16,8 @@ import modules.users.infrastructure.persistence.models  # noqa: F401
 from core.app import create_default_app
 from core.config import settings
 from modules.ai.extract.di import provider as extract_provider
+from modules.ai.presentation.gemini_usage_api import router as gemini_usage_router
+from modules.ai.usage.di import provider as gemini_usage_provider
 from modules.auth.di import provider as auth_provider
 from modules.auth.presentation.api import router as auth_router
 from modules.availability.api import router as availability_router
@@ -60,6 +62,7 @@ app = create_default_app(
         auth_provider,
         availability_provider,
         extract_provider,
+        gemini_usage_provider,
         users_provider,
         cv_file_provider,
         scoring_provider,
@@ -82,6 +85,7 @@ app = create_default_app(
         users_router,
         cv_upload_router,
         cv_extraction_router,
+        gemini_usage_router,
         cv_list_router,
         cv_profile_router,
         cv_download_router,

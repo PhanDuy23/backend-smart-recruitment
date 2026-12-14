@@ -134,6 +134,9 @@ class ExtractionConfig(BaseModel):
     max_concurrent_requests: int = Field(default=2, ge=1, le=20)
     max_text_chars: int = Field(default=100_000, gt=0)
     max_output_tokens: int = Field(default=8192, ge=256, le=65_536)
+    # Giá USD / 1M token (Google AI pricing); để 0 thì API không ước lượng chi phí.
+    input_token_usd_per_million: float = Field(default=0, ge=0)
+    output_token_usd_per_million: float = Field(default=0, ge=0)
 
 
 class InvestigationConfig(BaseModel):
