@@ -1,6 +1,6 @@
 from importlib import import_module
 from pathlib import Path
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, Mock
 from uuid import uuid4
 
 import pytest
@@ -29,6 +29,7 @@ from modules.cv.infrastructure.persistence.repositories.language_repository impo
 from modules.cv.infrastructure.persistence.repositories.skill_repository import (
     SQLSkillRepository,
 )
+from modules.scoring.di import scoring_provider
 
 
 @pytest.mark.asyncio
@@ -38,6 +39,12 @@ async def test_real_sql_repositories_upload_extract_and_query(
     mock_profile_extractor,
 ) -> None:
     session_id = uuid4()
+    schedule_embedding = Mock()
+    monkeypatch.setattr(
+        'modules.cv.application.use_cases.upload_and_extract_cv.schedule_embedding_cv',
+        schedule_embedding,
+    )
+    monkeypatch.setattr('core.config.settings.extraction.worker_enabled', False)
     monkeypatch.setattr(
         'modules.ai.extract.di.GeminiProfileExtractor',
         lambda _config: mock_profile_extractor,
@@ -62,7 +69,9 @@ async def test_real_sql_repositories_upload_extract_and_query(
     await conn.init_db(BaseModel)
     db_provider = Provider(scope=Scope.APP)
     db_provider.provide(lambda: conn, provides=DBConnection)
-    container = make_async_container(db_provider, cv_file_provider, extract_provider)
+    container = make_async_container(
+        db_provider, cv_file_provider, extract_provider, scoring_provider
+    )
     try:
         handler = await container.get(UploadAndExtractCvHandler)
         sample = Path(__file__).parents[1] / 'fixtures' / 'cv' / 'Sample CV.docx'
@@ -76,7 +85,8 @@ async def test_real_sql_repositories_upload_extract_and_query(
         )
         assert result, str(result.unwrap_error()) if not result else ''
         uploaded = result.unwrap_value()
-        assert uploaded.cv.processing_status.value == 'completed'
+        assert uploaded.cv.processing_status.value == 'processing'
+        schedule_embedding.assert_called_once()
         assert uploaded.cv_file.extracted_text
         candidates = SQLCandidateRepository(conn)
         email_match = await candidates.get_by_email(uploaded.candidate.email)
@@ -91,16 +101,16 @@ async def test_real_sql_repositories_upload_extract_and_query(
         )
         assert len(await SQLCvFileRepository(conn).all_by_cv(uploaded.cv.id)) == 1
         skill_repo = SQLSkillRepository(conn)
-        first_skill = await skill_repo.get_or_create('Regression skill', 1)
+        first_skill = await skill_repo.get_or_create('Regression skill', 'backend')
         assert (
-            await skill_repo.get_or_create('Regression skill', 1)
+            await skill_repo.get_or_create('Regression skill', 'backend')
         ).id == first_skill.id
         language_repo = SQLLanguageRepository(conn)
         first_language = await language_repo.get_or_create('Regression language', 'en')
         assert (
             await language_repo.get_or_create('Regression language', 'en')
         ).id == first_language.id
-        # Re-uploading the same candidate replaces details under the original CV ID.
+        # Each manual upload keeps a separate CV for the same candidate.
         repeated = await handler.handle(
             UploadCvFileCommand(
                 original_filename=sample.name,
@@ -110,16 +120,16 @@ async def test_real_sql_repositories_upload_extract_and_query(
         )
         assert repeated, str(repeated.unwrap_error()) if not repeated else ''
         replacement = repeated.unwrap_value()
-        assert replacement.cv.id == uploaded.cv.id
+        assert replacement.cv.id != uploaded.cv.id
         assert replacement.candidate.id == uploaded.candidate.id
-        assert replacement.cv_file.cv_id == uploaded.cv.id
-        assert replacement.cv_file.processing_status.value == 'completed'
+        assert replacement.cv_file.cv_id == replacement.cv.id
+        assert replacement.cv_file.processing_status.value == 'processing'
         assert replacement.cv_file.id != uploaded.cv_file.id
         assert (
             len(await SQLCvRepository(conn).all_by_candidate(uploaded.candidate.id))
-            == 1
+            == 2
         )
-        assert len(await SQLCvFileRepository(conn).all_by_cv(uploaded.cv.id)) == 2
+        assert len(await SQLCvFileRepository(conn).all_by_cv(uploaded.cv.id)) == 1
         assert await candidates.count() == 1
         # Legacy duplicate CVs must not prevent subsequent uploads.
         legacy = uploaded.cv.model_copy(
@@ -137,10 +147,12 @@ async def test_real_sql_repositories_upload_extract_and_query(
             )
         )
         assert repeated, str(repeated.unwrap_error()) if not repeated else ''
-        assert repeated.unwrap_value().cv.id == uploaded.cv.id
+        assert repeated.unwrap_value().cv.id not in {
+            uploaded.cv.id, replacement.cv.id, legacy.id
+        }
         assert (
             len(await SQLCvRepository(conn).all_by_candidate(uploaded.candidate.id))
-            == 2
+            == 4
         )
         assert await SQLCvRepository(conn).get_by_id(legacy.id) is not None
         await _check_child_queries(conn, uploaded.cv.id)
@@ -209,7 +221,9 @@ async def test_upload_records_job_for_durable_worker(
     await conn.init_db(BaseModel)
     db_provider = Provider(scope=Scope.APP)
     db_provider.provide(lambda: conn, provides=DBConnection)
-    container = make_async_container(db_provider, cv_file_provider, extract_provider)
+    container = make_async_container(
+        db_provider, cv_file_provider, extract_provider, scoring_provider
+    )
     try:
         handler = await container.get(UploadAndExtractCvHandler)
         sample = Path(__file__).parents[1] / 'fixtures' / 'cv' / 'Sample CV.docx'

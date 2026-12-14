@@ -63,7 +63,7 @@ async def test_partial_profile_can_be_saved() -> None:
         work_experiences=[WorkExperience(description='Experience section')],
         projects=[Project(description='Project section')],
         certificates=[Certificate(description='Certificate section')],
-        skills=[CVSkill(skill=Skill(name='Communication', skill_type=2))],
+        skills=[CVSkill(skill=Skill(name='Communication', skill_type='soft'))],
     )
     profile.candidate.email = 'candidate@example.com'
     profile.candidate.date_of_birth = date(2000, 1, 2)
@@ -102,7 +102,7 @@ async def test_partial_profile_can_be_saved() -> None:
     assert saved.educations[0].description == 'Education section'
     skill = await skill_repo.get_by_id(saved.cv_skills[0].skill_id)
     assert skill
-    assert skill.skill_type.value == 2
+    assert skill.skill_type.value == 'soft'
 
     _assert_sql_sections(saved)
 

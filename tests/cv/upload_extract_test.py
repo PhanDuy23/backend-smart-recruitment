@@ -1,6 +1,6 @@
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import AsyncMock, MagicMock, Mock
 from uuid import uuid4
 
 import pytest
@@ -48,6 +48,10 @@ SESSION_ID = str(uuid4())
 @pytest.fixture
 def pipeline(tmp_path, monkeypatch, mock_profile_extractor):
     monkeypatch.setattr(
+        'modules.cv.application.use_cases.upload_and_extract_cv.schedule_embedding_cv',
+        Mock(),
+    )
+    monkeypatch.setattr(
         'modules.cv.application.use_cases.upload_and_extract_cv.ensure_session_accepts_manual_upload',
         AsyncMock(),
     )
@@ -84,7 +88,8 @@ def pipeline(tmp_path, monkeypatch, mock_profile_extractor):
         cvs,
         files,
         candidates,
-        MagicMock(),
+        MagicMock(async_sessionmaker=Mock(side_effect=RuntimeError('No SQL fixture'))),
+        scoring_orchestrator=None,
     )
     provider = Provider(scope=Scope.APP)
     provider.provide(lambda: handler, provides=UploadAndExtractCvHandler)
@@ -99,7 +104,12 @@ def pipeline(tmp_path, monkeypatch, mock_profile_extractor):
 
 
 @pytest.mark.parametrize('filename', ['Sample CV.docx', 'Sample CV_pdf.pdf'])
-def test_upload_extracts_real_cv_before_returning(pipeline, filename):
+def test_upload_extracts_real_cv_and_schedules_embedding(pipeline, filename, monkeypatch):
+    schedule_embedding = Mock()
+    monkeypatch.setattr(
+        'modules.cv.application.use_cases.upload_and_extract_cv.schedule_embedding_cv',
+        schedule_embedding,
+    )
     client, candidates, cvs, files, educations, _ = pipeline
     sample = Path(__file__).parents[1] / 'fixtures' / 'cv' / filename
     response = client.post(
@@ -116,7 +126,8 @@ def test_upload_extracts_real_cv_before_returning(pipeline, filename):
     candidate = candidates.all_raw()[0]
     assert candidate.phone_number
     assert str(candidate.id) == data['candidate_id']
-    assert cvs.all_raw()[0].processing_status == 'completed'
+    assert cvs.all_raw()[0].processing_status == 'processing'
+    schedule_embedding.assert_called_once()
     stored_file = files.all_raw()[0]
     assert stored_file.extracted_text
     assert stored_file.file_name == filename

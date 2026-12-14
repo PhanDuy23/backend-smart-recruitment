@@ -111,9 +111,9 @@ async def test_api_patch_status(cv_repo: MockCvRepository, client: TestClient) -
     cv = await _seed_cv(cv_repo)
     response = client.patch(
         f'/api/v1{CV_PREFIX}/{cv.id}/status',
-        json={'status': 'cv_passed'},
+        json={'status': 'CV_PASSED'},
     )
     assert response.status_code == 200
     body = response.json()['data']
-    assert body['status'] == 'cv_passed'
+    assert body['status'] == 'CV_PASSED'
     assert body['id'] == str(cv.id)

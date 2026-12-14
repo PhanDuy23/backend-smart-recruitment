@@ -13,6 +13,7 @@ import uuid
 from types import SimpleNamespace
 
 import pytest
+import pytest_asyncio
 from dishka import Provider, Scope, make_async_container
 from dishka.integrations.fastapi import FastapiProvider
 from fastapi.testclient import TestClient
@@ -190,6 +191,22 @@ class _MockDetailLoader(RepositoryCvDetailLoader):
         return None
 
 
+@pytest_asyncio.fixture
+async def cv_repo() -> MockCvRepository:
+    repo = MockCvRepository()
+    candidate = Candidate.Builder().with_full_name('Test Candidate').build()
+    cv = (
+        Cv.Builder()
+        .with_id(CV_ID)
+        .with_candidate_id(candidate.id)
+        .with_recruitment_session_id(SESSION_ID)
+        .with_title('Backend Developer')
+        .build()
+    )
+    await repo.create(cv)
+    return repo
+
+
 @pytest.fixture
 def detail_client(cv_repo: MockCvRepository) -> TestClient:
     dto = _make_cv_detail(final_score=72.45, score=_SCORE_BREAKDOWN)
@@ -285,7 +302,9 @@ class _MockListCvsHandler(ListCvsHandler):
         self._items = items  # type: ignore[misc]
 
     async def handle(self, command: ListCvsCommand) -> Ok:  # type: ignore[override]
-        return Ok({'items': self._items, 'total': len(self._items), 'page': 1, 'page_size': 20})
+        return Ok(ListCvsResult(
+            items=self._items, total=len(self._items), page=1, page_size=20, skip=0
+        ))
 
 
 @pytest.fixture
@@ -314,7 +333,7 @@ def test_cv_list_items_have_final_score(list_client: TestClient) -> None:
         json={'recruitment_session_id': str(SESSION_ID)},
     )
     assert resp.status_code == 200
-    items = resp.json()['data']['items']
+    items = resp.json()['data']
     assert len(items) == 2
     assert items[0]['final_score'] == 72.45
     assert items[1]['final_score'] is None
@@ -326,7 +345,7 @@ def test_cv_list_no_score_field_in_items(list_client: TestClient) -> None:
         f'/api/v1{CV_PREFIX}/filter',
         json={'recruitment_session_id': str(SESSION_ID)},
     )
-    items = resp.json()['data']['items']
+    items = resp.json()['data']
     for item in items:
         assert 'score' not in item, 'List response không được trả score breakdown'
 

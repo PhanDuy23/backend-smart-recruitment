@@ -268,7 +268,7 @@ def _make_skill_dto(name: str = 'Python') -> SkillDetailDTO:
     return SkillDetailDTO(
         cv_skill_id=str(uuid.uuid4()),
         skill_id=str(uuid.uuid4()),
-        skill_type='TECHNICAL',
+        skill_type='backend',
         name=name,
         description=None,
         months_of_experience=Decimal('3.00'),

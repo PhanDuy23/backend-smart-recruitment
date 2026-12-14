@@ -64,7 +64,7 @@ async def test_list_cvs_filter_by_skill_and_search() -> None:
 
         skill = SkillModel(
             name='Python',
-            skill_type=SkillType.TECHNICAL,
+            skill_type=SkillType.BACKEND,
         )
         await skill.save()
         cv_skill = CvSkillModel(

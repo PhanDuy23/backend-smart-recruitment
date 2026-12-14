@@ -6,6 +6,7 @@ import uuid
 from datetime import UTC, datetime
 from typing import Any
 
+from modules.cv.domain.enums import SkillType
 from modules.cv.presentation.dtos.candidate import CandidateDTO
 from modules.cv.presentation.dtos.certificate import CertificateDTO
 from modules.cv.presentation.dtos.cv_detail import CvDetailDTO
@@ -53,14 +54,29 @@ def _merge_entity_dto[
 def _merge_skill_items(
     items: list[Any], current: list[SkillDetailDTO]
 ) -> list[SkillDetailDTO]:
+    by_id = {item.cv_skill_id: item for item in current}
     merged: list[SkillDetailDTO] = []
     for raw in items:
         data = raw.model_dump()
+        prior = by_id.get(data.get('cv_skill_id'))
+        skill_type = data.get('skill_type')
+        if skill_type == 'technical':
+            skill_type = (
+                prior.skill_type
+                if (
+                    prior
+                    and prior.skill_type in SkillType
+                    and prior.skill_type != SkillType.SOFT
+                )
+                else SkillType.OTHER
+            )
+        elif skill_type is None:
+            skill_type = prior.skill_type if prior else SkillType.OTHER
         merged.append(
             SkillDetailDTO(
                 cv_skill_id=data.get('cv_skill_id') or str(uuid.uuid4()),
                 skill_id=data.get('skill_id') or str(uuid.uuid4()),
-                skill_type=data.get('skill_type') or 'TECHNICAL',
+                skill_type=skill_type,
                 name=data['name'],
                 description=None,
                 months_of_experience=data.get('months_of_experience'),

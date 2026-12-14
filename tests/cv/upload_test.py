@@ -133,7 +133,8 @@ def container(
         mock_cv_repo,
         mock_cv_file_repo,
         mock_candidate_repo,
-        MagicMock(),
+        MagicMock(async_sessionmaker=Mock(side_effect=RuntimeError('No SQL fixture'))),
+        scoring_orchestrator=None,
     )
     provider.provide(lambda: upload_handler, provides=UploadAndExtractCvHandler)
 
@@ -179,6 +180,10 @@ def clear_repos(
     monkeypatch.setattr(
         'modules.cv.application.use_cases.upload_and_extract_cv.record_manual_cv_import',
         AsyncMock(),
+    )
+    monkeypatch.setattr(
+        'modules.cv.application.use_cases.upload_and_extract_cv.schedule_embedding_cv',
+        Mock(),
     )
     # These tests exercise the in-process background fallback; the durable
     # queue path requires a real DBConnection for the enqueue update.
@@ -291,8 +296,8 @@ def test_upload_creates_cv_record(
 
     assert len(cvs) == 1
     assert cvs[0].title == 'my_resume'
-    assert cvs[0].status == CvStatus.DRAFT.value
-    assert cvs[0].processing_status == CvProcessingStatus.COMPLETED.value
+    assert cvs[0].status == CvStatus.ACTIVE.value
+    assert cvs[0].processing_status == CvProcessingStatus.PROCESSING.value
 
 
 def test_upload_creates_cv_file_record(

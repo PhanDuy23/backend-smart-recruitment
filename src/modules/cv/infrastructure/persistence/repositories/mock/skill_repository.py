@@ -17,7 +17,7 @@ from shared.infrastructure.persistence.repositories.mock import MockRepository
 
 class _MockSkillModel(BaseModel):
     id: UUID
-    skill_type: int
+    skill_type: str
     name: str
     description: str | None = None
     canonical: str | None = None
@@ -39,7 +39,7 @@ class _MockSkillModel(BaseModel):
     def from_entity(cls, e: Skill) -> '_MockSkillModel':
         return cls(
             id=e.id,
-            skill_type=int(e.skill_type),
+            skill_type=e.skill_type.value,
             name=e.name,
             description=e.description,
             canonical=e.canonical,
@@ -55,7 +55,7 @@ class MockSkillRepository(MockRepository[Skill, _MockSkillModel], SkillRepositor
     async def get_or_create(
         self,
         name: str,
-        skill_type: int,
+        skill_type: str,
         canonical: str | None = None,
     ) -> Skill:
         for m in self._storage.values():

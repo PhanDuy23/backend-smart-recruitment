@@ -1,6 +1,6 @@
 import json
 from pathlib import Path
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, Mock
 from uuid import uuid4
 
 import httpx
@@ -34,6 +34,7 @@ from modules.cv.infrastructure.persistence.repositories.project_repository impor
 from modules.cv.infrastructure.persistence.repositories.work_experience_repository import (
     SQLWorkExperienceRepository,
 )
+from modules.scoring.di import scoring_provider
 
 
 @pytest.mark.asyncio
@@ -41,6 +42,11 @@ async def test_upload_with_mock_gemini_persists_structured_sections(
     tmp_path, monkeypatch
 ):
     seen_text = []
+    schedule_embedding = Mock()
+    monkeypatch.setattr(
+        'modules.cv.application.use_cases.upload_and_extract_cv.schedule_embedding_cv',
+        schedule_embedding,
+    )
     monkeypatch.setattr(
         'modules.cv.application.use_cases.upload_and_extract_cv.ensure_session_accepts_manual_upload',
         AsyncMock(),
@@ -110,7 +116,7 @@ async def test_upload_with_mock_gemini_persists_structured_sections(
     provider.provide(get_ocr_service)
     provider.provide(get_text_parser, provides=TextParserABC)
     provider.provide(ExtractCVHandler)
-    container = make_async_container(provider, cv_file_provider)
+    container = make_async_container(provider, cv_file_provider, scoring_provider)
     try:
         handler = await container.get(UploadAndExtractCvHandler)
         sample = Path(__file__).parents[1] / 'fixtures' / 'cv' / 'Sample CV.docx'
@@ -125,7 +131,8 @@ async def test_upload_with_mock_gemini_persists_structured_sections(
         uploaded = result.unwrap_value()
         assert uploaded.candidate.full_name == 'Test Candidate'
         assert uploaded.cv_file.extracted_text == seen_text[0]
-        assert uploaded.cv_file.processing_status.value == 'completed'
+        assert uploaded.cv_file.processing_status.value == 'processing'
+        schedule_embedding.assert_called_once()
         education = (await SQLEducationRepository(conn).all_by_cv(uploaded.cv.id))[0]
         assert education.institution == 'Test University'
         certificate = (await SQLCertificateRepository(conn).all_by_cv(uploaded.cv.id))[

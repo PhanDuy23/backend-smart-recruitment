@@ -9,7 +9,7 @@ from uuid import UUID
 
 from pydantic import ConfigDict, EmailStr, Field, field_validator, model_validator
 
-from modules.cv.domain.enums import Gender, Proficiency
+from modules.cv.domain.enums import Gender, Proficiency, SkillType
 from shared.presentation.dtos import RequestDTO
 
 
@@ -116,7 +116,7 @@ class SkillPatchDTO(RequestDTO):
 
     cv_skill_id: str | None = None
     skill_id: str | None = None
-    skill_type: Literal['TECHNICAL', 'SOFT'] | None = None
+    skill_type: SkillType | Literal['technical'] | None = None
     name: str = Field(..., min_length=1, max_length=255)
     months_of_experience: int | None = Field(default=None, ge=0)
 
@@ -124,7 +124,7 @@ class SkillPatchDTO(RequestDTO):
     @classmethod
     def normalize_skill_type(cls, value):
         if isinstance(value, str):
-            return value.strip().upper()
+            return value.strip().lower()
         return value
 
 
