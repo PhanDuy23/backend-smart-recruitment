@@ -59,14 +59,18 @@ def _ts_from_unix(ts: float | None) -> datetime | None:
 
 def build_cv_list_id_query(criteria: ListCvsCriteria) -> Select:  # noqa: C901, PLR0912, PLR0915
     """Select distinct CV ids matching filters (before pagination)."""
+    where_clauses = [
+        CvModel.deleted_at.is_(None),
+        CandidateModel.deleted_at.is_(None),
+    ]
+    if criteria.recruitment_session_id is not None:
+        where_clauses.append(
+            CvModel.recruitment_session_id == criteria.recruitment_session_id
+        )
     stmt = (
         select(CvModel.id)
         .join(CandidateModel, CvModel.candidate_id == CandidateModel.id)
-        .where(
-            CvModel.deleted_at.is_(None),
-            CandidateModel.deleted_at.is_(None),
-            CvModel.recruitment_session_id == criteria.recruitment_session_id,
-        )
+        .where(*where_clauses)
     )
 
     if search := (criteria.search or '').strip():
@@ -81,9 +85,13 @@ def build_cv_list_id_query(criteria: ListCvsCriteria) -> Select:  # noqa: C901, 
 
     if criteria.cv:
         cv = criteria.cv
+        if cv.ids:
+            stmt = stmt.where(CvModel.id.in_(cv.ids))
         if (cond := _ilike_contains(CvModel.title, cv.title)) is not None:
             stmt = stmt.where(cond)
-        if cv.status:
+        if cv.statuses:
+            stmt = stmt.where(CvModel.status.in_([CvStatus(s) for s in cv.statuses]))
+        elif cv.status:
             stmt = stmt.where(CvModel.status == CvStatus(cv.status))
         if cv.processing_status:
             stmt = stmt.where(
@@ -230,7 +238,7 @@ def build_cv_list_id_query(criteria: ListCvsCriteria) -> Select:  # noqa: C901, 
                 )
             )
 
-    return stmt.distinct()
+    return stmt
 
 
 def _max_cv_jd_req_similarity_subq(
@@ -416,7 +424,6 @@ def apply_sort(
             criteria, jd_id, allowed_cv_ids=allowed_cv_ids
         )
         sim_subq = inner.subquery()
-        joined = stmt.outerjoin(sim_subq, CvModel.id == sim_subq.c.cv_id)
         score_col = sim_subq.c.jd_cv_match_score
         pair_col = sim_subq.c.jd_cv_match_pair_count
         order = (
@@ -425,8 +432,8 @@ def apply_sort(
             else score_col.asc().nulls_last()
         )
         return (
-            select(CvModel.id, score_col, pair_col)
-            .select_from(joined)
+            stmt.add_columns(score_col, pair_col)
+            .outerjoin(sim_subq, CvModel.id == sim_subq.c.cv_id)
             .order_by(order, CvModel.id.asc())
         )
 

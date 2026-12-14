@@ -146,6 +146,8 @@ class PartialUpdateCvRequestDTO(RequestDTO):
     summary: str | None = Field(default=None, max_length=50_000)
     note: str | None = Field(default=None, max_length=200_000)
     interview_schedule: str | None = Field(default=None, max_length=2000)
+    interview_mode: str | None = Field(default=None, max_length=50)
+    interview_location: str | None = Field(default=None, max_length=500)
     total_months_of_experience: int | None = Field(default=None, ge=0)
     cv_level_id: UUID | None = None
 

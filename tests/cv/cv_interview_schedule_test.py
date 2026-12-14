@@ -64,10 +64,17 @@ async def test_update_interview_schedule_and_clear(
         uuid.uuid4(),
         UpdateCvInterviewScheduleRequestDTO(
             interview_schedule='14/11/2026 14:00 — Google Meet',
+            interview_mode='ONLINE',
+            interview_location='https://meet.google.com/abc-defg-hij',
         ),
     )
     assert saved
     assert saved.unwrap_value().interview_schedule == '14/11/2026 14:00 — Google Meet'
+    assert saved.unwrap_value().interview_mode == 'ONLINE'
+    assert (
+        saved.unwrap_value().interview_location
+        == 'https://meet.google.com/abc-defg-hij'
+    )
 
     cleared = await handler.handle(
         cv.id,
@@ -75,6 +82,8 @@ async def test_update_interview_schedule_and_clear(
         UpdateCvInterviewScheduleRequestDTO(interview_schedule=None),
     )
     assert cleared.unwrap_value().interview_schedule is None
+    assert cleared.unwrap_value().interview_mode is None
+    assert cleared.unwrap_value().interview_location is None
 
 
 @pytest.fixture
@@ -103,9 +112,15 @@ async def test_api_patch_interview_schedule(
     cv = await _seed_cv(cv_repo)
     response = client.patch(
         f'/api/v1{CV_PREFIX}/{cv.id}/interview-schedule',
-        json={'interview_schedule': 'PV vòng 1: thứ Hai 9h'},
+        json={
+            'interview_schedule': 'PV vòng 1: thứ Hai 9h',
+            'interview_mode': 'OFFLINE',
+            'interview_location': 'Tầng 12, Quận 1',
+        },
     )
     assert response.status_code == 200
     body = response.json()['data']
     assert body['interview_schedule'].startswith('PV vòng 1')
+    assert body['interview_mode'] == 'OFFLINE'
+    assert body['interview_location'] == 'Tầng 12, Quận 1'
     assert body['id'] == str(cv.id)

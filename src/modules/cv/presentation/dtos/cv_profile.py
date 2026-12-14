@@ -18,6 +18,8 @@ class CvProfileDTO(EntityResponseDTO):
     summary: str | None
     note: str | None
     interview_schedule: str | None = None
+    interview_mode: str | None = None
+    interview_location: str | None = None
     total_months_of_experience: int | None
     processing_status: str
     status: str
@@ -33,6 +35,8 @@ class CvProfileDTO(EntityResponseDTO):
             summary=entity.summary,
             note=entity.note,
             interview_schedule=entity.interview_schedule,
+            interview_mode=entity.interview_mode,
+            interview_location=entity.interview_location,
             total_months_of_experience=entity.total_months_of_experience,
             processing_status=CvProcessingStatus(entity.processing_status).value,
             status=CvStatus(entity.status).value,

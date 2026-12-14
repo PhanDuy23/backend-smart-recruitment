@@ -6,7 +6,7 @@ from dishka.integrations.fastapi import DishkaRoute
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import Response
 
-from modules.auth.presentation.dependencies import require_session_viewer
+from modules.auth.presentation.dependencies import require_interview_participant
 from modules.cv.application.use_cases.download_cv_file import DownloadCvFileHandler
 from modules.cv.presentation.endpoints import CV_FILE, CV_PREFIX
 from modules.email_cv.google_client import GmailOAuthError
@@ -23,7 +23,7 @@ router = APIRouter(
 @router.get(CV_FILE)
 async def download_cv_file(
     id_: UUID,
-    _: Annotated[User, Depends(require_session_viewer)],
+    _: Annotated[User, Depends(require_interview_participant)],
     handler: FromDishka[DownloadCvFileHandler],
 ) -> Response:
     result = await handler.handle(id_)

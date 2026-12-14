@@ -106,6 +106,16 @@ class InterviewInvitationService:
                 recipient = EMAIL.validate_python(person.email)
             except ValidationError:
                 recipient = None
+            raw_mode = (getattr(cv, 'interview_mode', None) or '').strip().upper()
+            mode_label = (
+                'Trực tuyến qua Google Meet'
+                if raw_mode == 'ONLINE'
+                else (
+                    'Phỏng vấn trực tiếp tại văn phòng'
+                    if raw_mode == 'OFFLINE'
+                    else (getattr(cv, 'interview_mode', None) or None)
+                )
+            )
             variables = {
                 'candidate_name': person.full_name,
                 'candidate_email': person.email,
@@ -121,8 +131,8 @@ class InterviewInvitationService:
                 'company_email': company.email,
                 'company_website': company.website,
                 'company_signature': company.email_signature,
-                'interview_mode': None,
-                'interview_location': None,
+                'interview_mode': mode_label,
+                'interview_location': getattr(cv, 'interview_location', None),
             }
             query = select(EmailTemplateModel).where(
                 EmailTemplateModel.kind == 'INTERVIEW_INVITATION',

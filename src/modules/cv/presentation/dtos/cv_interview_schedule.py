@@ -17,11 +17,23 @@ class UpdateCvInterviewScheduleRequestDTO(RequestDTO):
         max_length=2000,
         description='Lịch phỏng vấn (text tự do); gửi null để xóa.',
     )
+    interview_mode: str | None = Field(
+        default=None,
+        max_length=50,
+        description='Hình thức phỏng vấn: ONLINE hoặc OFFLINE.',
+    )
+    interview_location: str | None = Field(
+        default=None,
+        max_length=500,
+        description='Link họp trực tuyến hoặc địa điểm phỏng vấn trực tiếp.',
+    )
 
 
 class CvInterviewScheduleDTO(ResponseDTO):
     id: str
     interview_schedule: str | None
+    interview_mode: str | None = None
+    interview_location: str | None = None
     updated_at: datetime
 
     @classmethod
@@ -29,5 +41,7 @@ class CvInterviewScheduleDTO(ResponseDTO):
         return cls(
             id=str(entity.id),
             interview_schedule=entity.interview_schedule,
+            interview_mode=entity.interview_mode,
+            interview_location=entity.interview_location,
             updated_at=to_api_datetime(entity.updated_at) or datetime.now(),
         )

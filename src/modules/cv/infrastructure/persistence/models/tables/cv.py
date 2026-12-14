@@ -39,6 +39,12 @@ class CvModel(BaseModel):
     interview_schedule: Mapped[str | None] = mapped_column(
         String(2000), nullable=True
     )
+    interview_mode: Mapped[str | None] = mapped_column(
+        String(50), nullable=True
+    )
+    interview_location: Mapped[str | None] = mapped_column(
+        String(500), nullable=True
+    )
     total_months_of_experience: Mapped[int | None] = mapped_column(
         Integer, nullable=True
     )
@@ -133,6 +139,8 @@ class CvModel(BaseModel):
             summary=self.summary,
             note=self.note,
             interview_schedule=self.interview_schedule,
+            interview_mode=self.interview_mode,
+            interview_location=self.interview_location,
             total_months_of_experience=self.total_months_of_experience,
             processing_status=self.processing_status,
             status=self.status,
@@ -162,6 +170,8 @@ class CvModel(BaseModel):
             summary=entity.summary,
             note=entity.note,
             interview_schedule=entity.interview_schedule,
+            interview_mode=entity.interview_mode,
+            interview_location=entity.interview_location,
             total_months_of_experience=entity.total_months_of_experience,
             processing_status=entity.processing_status,
             status=entity.status,
