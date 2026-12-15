@@ -1,4 +1,4 @@
-@startuml seq-cv-upload.d
+@startuml seq-cv-upload
 skinparam sequenceMessageAlign center
 skinparam maxMessageSize 220
 skinparam shadowing false
@@ -8,7 +8,9 @@ skinparam sequenceArrowFontSize 11
 skinparam sequenceParticipantBackgroundColor #F8F8F8
 
 actor "HR" as HR
+boundary "Ứng dụng Web (FE)" as FE
 
+participant "upload.py" as UploadAPI
 participant "UploadAndExtractCvHandler" as MainHandler
 participant "UploadCvFileHandler" as UploadHandler
 collections "S3" as S3
@@ -17,68 +19,66 @@ database "recruitment_sessions" as TblSession
 database "candidates" as TblCandidate
 database "cvs" as TblCv
 database "cv_files" as TblCvFile
-database "gmail_cv_imports" as TblImport
-database "notifications" as TblNotif
 
-HR -> MainHandler : 1. Chọn file CV, nhập thông tin,\nclick Upload
+HR -> FE : 1. Chọn phiên, chọn file CV,\nclick Upload
+activate FE
+
+FE -> UploadAPI : 2. Upload multipart\n(file + recruitment_session_id)
+activate UploadAPI
+
+UploadAPI -> MainHandler : 3. Xử lý upload
 activate MainHandler
 
-MainHandler -> TblSession : 2. Kiểm tra phiên tuyển dụng hợp lệ
+MainHandler -> TblSession : 4. Kiểm tra phiên cho phép upload
 activate TblSession
-TblSession -> TblSession : getById(session_id)
-TblSession --> MainHandler : 3. Trả về session / lỗi
+TblSession -> TblSession : getById()
+TblSession --> MainHandler : 5. OK / lỗi
 deactivate TblSession
 
-MainHandler -> UploadHandler : 4. Gọi xử lý upload file
+MainHandler -> UploadHandler : 6. Validate và lưu file
 activate UploadHandler
 
-UploadHandler -> UploadHandler : 5. validateFile(file)
+UploadHandler -> UploadHandler : 7. Kiểm tra định dạng, kích thước
 
-UploadHandler -> S3 : 6. Tải file lên S3
+UploadHandler -> S3 : 8. Upload file lên S3
 activate S3
-S3 --> UploadHandler : 7. Trả về s3_key
+S3 --> UploadHandler : 9. OK
 deactivate S3
 
-UploadHandler -> TblCandidate : 8. Lưu thông tin ứng viên
+UploadHandler -> TblCandidate : 10. Tạo ứng viên tạm (tên file)
 activate TblCandidate
-TblCandidate -> TblCandidate : upsertByEmail(candidate_info)
-TblCandidate --> UploadHandler : 9. Trả về candidate_id
+TblCandidate -> TblCandidate : insert(Candidate)
+TblCandidate --> UploadHandler : 11. OK
 deactivate TblCandidate
 
-UploadHandler -> TblCv : 10. Tạo bản ghi CV
+UploadHandler -> TblCv : 12. Tạo CV DRAFT
 activate TblCv
-TblCv -> TblCv : insert(candidate_id, session_id)
-TblCv --> UploadHandler : 11. Trả về cv_id
+TblCv -> TblCv : insert(Cv)
+TblCv --> UploadHandler : 13. OK
 deactivate TblCv
 
-UploadHandler -> TblCvFile : 12. Lưu thông tin file CV
+UploadHandler -> TblCvFile : 14. Ghi metadata file PENDING
 activate TblCvFile
-TblCvFile -> TblCvFile : insert(cv_id, s3_key)
-TblCvFile --> UploadHandler : 13. Trả về cv_file_id
+TblCvFile -> TblCvFile : insert(CvFile)
+TblCvFile --> UploadHandler : 15. OK
 deactivate TblCvFile
 
-UploadHandler --> MainHandler : 14. Trả về UploadCvFileResult
+UploadHandler --> MainHandler : 16. Thông tin upload
 deactivate UploadHandler
 
-MainHandler -> TblImport : 15. Ghi nhận import thủ công
-activate TblImport
-TblImport -> TblImport : insert(cv_id, cv_file_id, session_id)
-TblImport --> MainHandler : 16. Trả về import_id
-deactivate TblImport
-
-MainHandler -> TblNotif : 17. Gửi thông báo nhận CV
-activate TblNotif
-TblNotif -> TblNotif : insert(cv_received)
-TblNotif --> MainHandler : 18. OK
-deactivate TblNotif
-
-MainHandler -> TblCvFile : 19. Đưa vào hàng chờ xử lý
+MainHandler -> TblCvFile : 17. Xếp hàng cho worker extract
 activate TblCvFile
-TblCvFile -> TblCvFile : enqueue(cv_file_id, requested_by)
-TblCvFile --> MainHandler : 20. OK
+TblCvFile -> TblCvFile : update(extraction_report)
+TblCvFile --> MainHandler : 18. OK
 deactivate TblCvFile
 
-MainHandler --> HR : 21. Trả về 201 Created (cv_id)
+MainHandler --> UploadAPI : 19. Thành công
 deactivate MainHandler
+
+UploadAPI --> FE : 20. 201 — CV đang chờ xử lý
+deactivate UploadAPI
+
+FE --> HR : 21. Hiển thị trạng thái pending
+deactivate FE
 
 @enduml

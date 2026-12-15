@@ -1,0 +1,193 @@
+@startuml seq-cv-depth-score-embed
+skinparam sequenceMessageAlign center
+skinparam maxMessageSize 220
+skinparam shadowing false
+skinparam DefaultFontName Arial
+skinparam sequenceFontSize 12
+skinparam sequenceArrowFontSize 11
+skinparam sequenceParticipantBackgroundColor #F8F8F8
+
+participant "UploadAndExtractCvHandler" as Processor
+participant "DepthEvaluationService" as DepthSvc
+participant "CvScoringOrchestrator" as Scorer
+participant "ScoringService" as ScoreSvc
+participant "schedule_embedding_cv" as EmbedScheduler
+participant "_run_embedding_cv" as EmbedRunner
+participant "embedding_cv" as EmbedPipeline
+participant "embed_cv_batch" as EmbedBatch
+
+database "cv_files" as TblCvFile
+database "cvs" as TblCv
+database "work_experiences" as TblWorkExp
+database "projects" as TblProject
+database "educations" as TblEdu
+database "certificates" as TblCert
+database "skills" as TblSkill
+database "cv_skills" as TblCvSkill
+database "languages" as TblLang
+database "cv_languages" as TblCvLang
+database "job_descriptions" as TblJd
+database "recruitment_sessions" as TblSession
+database "cv_embeddings" as TblEmbedding
+
+activate Processor
+
+opt Chấm chiều sâu kinh nghiệm / dự án (có thể bỏ qua nếu lỗi)
+
+    Processor -> TblWorkExp : 1. Đọc kinh nghiệm đã lưu
+    activate TblWorkExp
+    TblWorkExp --> Processor : 2. Danh sách WorkExperience
+    deactivate TblWorkExp
+
+    Processor -> TblProject : 3. Đọc dự án đã lưu
+    activate TblProject
+    TblProject --> Processor : 4. Danh sách Project
+    deactivate TblProject
+
+    Processor -> DepthSvc : 5. LLM chấm chiều sâu từng mục
+    activate DepthSvc
+    DepthSvc --> Processor : 6. Kết quả depth_evaluation
+    deactivate DepthSvc
+
+    Processor -> TblWorkExp : 7. Ghi điểm depth kinh nghiệm
+    activate TblWorkExp
+    TblWorkExp -> TblWorkExp : update(WorkExperience)
+    TblWorkExp --> Processor : 8. OK
+    deactivate TblWorkExp
+
+    Processor -> TblProject : 9. Ghi điểm depth dự án
+    activate TblProject
+    TblProject -> TblProject : update(Project)
+    TblProject --> Processor : 10. OK
+    deactivate TblProject
+
+end
+
+Processor -> TblCvFile : 11. Ghi metric LLM, stage embedding
+activate TblCvFile
+TblCvFile -> TblCvFile : update(extraction_report)
+TblCvFile --> Processor : 12. OK
+deactivate TblCvFile
+
+Processor -> TblCv : 13. CV nghiệp vụ ACTIVE,\nvẫn đang xử lý
+activate TblCv
+TblCv -> TblCv : update(Cv)
+TblCv --> Processor : 14. OK
+deactivate TblCv
+
+Processor -> TblCvFile : 15. Đồng bộ trạng thái file
+activate TblCvFile
+TblCvFile -> TblCvFile : update(CvFile)
+TblCvFile --> Processor : 16. OK
+deactivate TblCvFile
+
+group Luồng embedding
+
+    Processor -> EmbedScheduler : 17. Lên lịch embedding (không chờ)
+    activate EmbedScheduler
+    EmbedScheduler ->> EmbedRunner : 18. Chạy task nền
+    deactivate EmbedScheduler
+
+end
+
+group Luồng chấm điểm
+
+    Processor -> Scorer : 19. Chấm điểm CV theo JD
+    activate Scorer
+
+    Scorer -> TblCv : 20. Lấy CV và enrichment
+    activate TblCv
+    TblCv --> Scorer : 21. Dữ liệu CV
+    deactivate TblCv
+
+    Scorer -> TblWorkExp : 22. Lấy kinh nghiệm
+    activate TblWorkExp
+    TblWorkExp --> Scorer : 23. OK
+    deactivate TblWorkExp
+
+    Scorer -> TblProject : 24. Lấy dự án
+    activate TblProject
+    TblProject --> Scorer : 25. OK
+    deactivate TblProject
+
+    Scorer -> TblEdu : 26. Lấy học vấn
+    activate TblEdu
+    TblEdu --> Scorer : 27. OK
+    deactivate TblEdu
+
+    Scorer -> TblCert : 28. Lấy chứng chỉ
+    activate TblCert
+    TblCert --> Scorer : 29. OK
+    deactivate TblCert
+
+    Scorer -> TblCvSkill : 30. Lấy kỹ năng CV
+    activate TblCvSkill
+    TblCvSkill --> Scorer : 31. OK
+    deactivate TblCvSkill
+
+    Scorer -> TblCvLang : 32. Lấy ngôn ngữ CV
+    activate TblCvLang
+    TblCvLang --> Scorer : 33. OK
+    deactivate TblCvLang
+
+    Scorer -> TblSession : 34. Lấy phiên tuyển dụng
+    activate TblSession
+    TblSession --> Scorer : 35. OK
+    deactivate TblSession
+
+    Scorer -> TblJd : 36. Lấy JD gắn phiên
+    activate TblJd
+    TblJd --> Scorer : 37. OK
+    deactivate TblJd
+
+    Scorer -> ScoreSvc : 38. Tính điểm rule-based
+    activate ScoreSvc
+    ScoreSvc --> Scorer : 39. Điểm và chi tiết
+    deactivate ScoreSvc
+
+    Scorer -> TblCv : 40. Lưu điểm lên CV
+    activate TblCv
+    TblCv -> TblCv : update(Cv)
+    TblCv --> Scorer : 41. OK
+    deactivate TblCv
+
+    Scorer --> Processor : 42. Hoàn tất hoặc bỏ qua nếu thiếu JD
+    deactivate Scorer
+
+end
+
+deactivate Processor
+
+group Luồng embedding
+
+    activate EmbedRunner
+    EmbedRunner -> EmbedPipeline : 43. Chạy pipeline embedding
+    activate EmbedPipeline
+    EmbedPipeline -> EmbedBatch : 44. Encode từng section CV
+    activate EmbedBatch
+    EmbedBatch -> TblEmbedding : 45. Lưu vector tìm kiếm
+    activate TblEmbedding
+    TblEmbedding -> TblEmbedding : insert(CvEmbedding)
+    TblEmbedding --> EmbedBatch : 46. OK
+    deactivate TblEmbedding
+    EmbedBatch --> EmbedPipeline : 47. OK
+    deactivate EmbedBatch
+    EmbedPipeline --> EmbedRunner : 48. OK
+    deactivate EmbedPipeline
+
+    EmbedRunner -> TblCv : 49. Đánh dấu COMPLETED
+    activate TblCv
+    TblCv -> TblCv : update(Cv)
+    TblCv --> EmbedRunner : 50. OK
+    deactivate TblCv
+
+    EmbedRunner -> TblCvFile : 51. Đồng bộ file COMPLETED
+    activate TblCvFile
+    TblCvFile -> TblCvFile : update(CvFile)
+    TblCvFile --> EmbedRunner : 52. OK
+    deactivate TblCvFile
+    deactivate EmbedRunner
+
+end
+
+@enduml

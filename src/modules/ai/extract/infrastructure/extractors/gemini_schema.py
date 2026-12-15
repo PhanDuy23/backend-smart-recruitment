@@ -21,13 +21,42 @@ from modules.ai.extract.domain.cv_profile import CvLevelEnum
 
 Name = Annotated[str, Field(min_length=1, max_length=255)]
 
+# Per work/project entry; senior CVs can list long explicit tech stacks.
+SKILLS_USED_LIST_MAX = 50
+
+_LLM_ABSENT = frozenset({'null', 'none', 'n/a', 'na', 'nil', '-'})
+
+
+def _is_llm_absent_string(text: str) -> bool:
+    stripped = text.strip()
+    if not stripped:
+        return True
+    return stripped.casefold() in _LLM_ABSENT
+
+
+def _coerce_llm_absent_value(value: Any) -> Any:
+    """Map Gemini string sentinels (e.g. ``"null"``) to JSON null before validate."""
+    if isinstance(value, str):
+        return None if _is_llm_absent_string(value) else value
+    if isinstance(value, dict):
+        return {key: _coerce_llm_absent_value(item) for key, item in value.items()}
+    if isinstance(value, list):
+        return [_coerce_llm_absent_value(item) for item in value]
+    return value
+
 
 def _normalize_url(value: Any) -> Any:
     """Supply HTTPS only for an explicitly provided, unambiguous bare domain."""
+    if value is None:
+        return None
     if not isinstance(value, str):
         return value
     text = value.strip()
+    if _is_llm_absent_string(text):
+        return None
     if '://' in text or any(char.isspace() for char in text):
+        if not re.match(r'^https?://', text, re.I):
+            return None
         return text
     try:
         parts = urlsplit('https://' + text)
@@ -41,6 +70,8 @@ def _normalize_url(value: Any) -> Any:
             return 'https://' + text
     except ValueError:
         pass
+    if not re.match(r'^https?://', text, re.I):
+        return None
     return text
 
 
@@ -96,7 +127,9 @@ class ProjectSchema(DatedSection):
     domains: list[Name] = Field(default_factory=list, max_length=10)
     technical_focus: list[TechnicalFocus] = Field(default_factory=list, max_length=10)
     # Tên kỹ năng (raw) thực sự dùng trong mục này; Python chuẩn hóa canonical.
-    skills_used: list[Name] = Field(default_factory=list, max_length=30)
+    skills_used: list[Name] = Field(
+        default_factory=list, max_length=SKILLS_USED_LIST_MAX
+    )
 
 
 class EducationSchema(DatedSection):
@@ -132,7 +165,9 @@ class WorkSchema(DatedSection):
     domains: list[Name] = Field(default_factory=list, max_length=10)
     technical_focus: list[TechnicalFocus] = Field(default_factory=list, max_length=10)
     # Tên kỹ năng (raw) thực sự dùng trong mục này; Python chuẩn hóa canonical.
-    skills_used: list[Name] = Field(default_factory=list, max_length=30)
+    skills_used: list[Name] = Field(
+        default_factory=list, max_length=SKILLS_USED_LIST_MAX
+    )
 
     @model_validator(mode='after')
     def validate_current_work(self) -> Self:
@@ -266,7 +301,9 @@ class ProjectSchemaLenient(DatedSectionLenient):
     github_url: URL | None = None
     domains: list[Name] = Field(default_factory=list, max_length=10)
     technical_focus: list[TechnicalFocus] = Field(default_factory=list, max_length=10)
-    skills_used: list[Name] = Field(default_factory=list, max_length=30)
+    skills_used: list[Name] = Field(
+        default_factory=list, max_length=SKILLS_USED_LIST_MAX
+    )
 
 
 class EducationSchemaLenient(DatedSectionLenient):
@@ -298,7 +335,9 @@ class WorkSchemaLenient(DatedSectionLenient):
     achievements: str | None = None
     domains: list[Name] = Field(default_factory=list, max_length=10)
     technical_focus: list[TechnicalFocus] = Field(default_factory=list, max_length=10)
-    skills_used: list[Name] = Field(default_factory=list, max_length=30)
+    skills_used: list[Name] = Field(
+        default_factory=list, max_length=SKILLS_USED_LIST_MAX
+    )
 
     @model_validator(mode='after')
     def validate_current_work(self) -> Self:  # type: ignore[override]
@@ -313,6 +352,11 @@ class CertificateSchemaLenient(CertificateSchema):
 
 class GeminiCVSchemaLenient(Section):
     """Same as GeminiCVSchema but cross-field date validators do not raise."""
+
+    @model_validator(mode='before')
+    @classmethod
+    def coerce_llm_absent_sentinels(cls, data: Any) -> Any:
+        return _coerce_llm_absent_value(data)
 
     title: Name | None = None
     summary: str | None = None

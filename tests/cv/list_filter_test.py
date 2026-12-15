@@ -25,6 +25,7 @@ from modules.cv.presentation.dtos.list_cv_filter import (
     ListCvsFilterRequestDTO,
     SkillFilterItemRequestDTO,
     SkillsFilterRequestDTO,
+    SortRequestDTO,
 )
 from modules.email_cv.models import GmailCvImport
 
@@ -147,3 +148,194 @@ async def test_list_cvs_filter_by_skill_and_search() -> None:
         assert with_gmail_import.unwrap_value().total == 1
     finally:
         await conn.close()
+
+
+def test_jd_cv_similarity_sort_has_no_cartesian_product_warning() -> None:
+    import warnings
+    from sqlalchemy import select
+    from modules.cv.application.queries.list_cvs_criteria import (
+        CvListSortCriteria,
+        CvListSortField,
+        ListCvsCriteria,
+        SortOrder,
+    )
+    from modules.cv.infrastructure.persistence.queries.cv_list_query import (
+        apply_sort,
+        build_cv_list_id_query,
+    )
+
+    session_id = uuid4()
+    jd_id = uuid4()
+    criteria = ListCvsCriteria(
+        recruitment_session_id=session_id,
+        sort=CvListSortCriteria(
+            field=CvListSortField.JD_CV_SIMILARITY,
+            order=SortOrder.DESC,
+        ),
+    )
+    id_query = build_cv_list_id_query(criteria)
+    base_stmt = (
+        select(CvModel.id)
+        .join(CandidateModel, CvModel.candidate_id == CandidateModel.id)
+        .where(CvModel.id.in_(id_query))
+    )
+
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter('always')
+        sorted_stmt = apply_sort(
+            base_stmt,
+            criteria,
+            jd_id=jd_id,
+            allowed_cv_ids=id_query,
+        )
+        sql_text = str(sorted_stmt)
+
+    sa_warnings = [str(w.message) for w in caught if 'cartesian' in str(w.message).lower()]
+    assert sa_warnings == []
+    assert 'LEFT OUTER JOIN' in sql_text
+    assert 'cvs.id IN' in sql_text
+
+
+@pytest.mark.asyncio
+async def test_list_cvs_basic_expand_returns_score_only_when_sorted_by_final_score() -> None:
+    conn = DBConnection('sqlite+aiosqlite:///:memory:')
+    await conn.init_db(BaseModel)
+    try:
+        candidate = CandidateModel(
+            full_name='Tran Thi Basic',
+            email='basic@example.com',
+            phone_number='0912345678',
+        )
+        await candidate.save()
+
+        session_id = uuid4()
+        cv = CvModel(
+            candidate_id=candidate.id,
+            recruitment_session_id=session_id,
+            title='QA Engineer',
+            summary='Short summary',
+            processing_status=CvProcessingStatus.COMPLETED,
+            status=CvStatus.ACTIVE,
+            final_score=88.5,
+            score={'final_score': 88.5, 'weighted_sum': 88.5},
+        )
+        await cv.save()
+
+        handler = ListCvsHandler(cv_list_repo=SQLCvListRepository(conn))
+
+        basic_default = await handler.handle(
+            ListCvsCommand(
+                filter=ListCvsFilterRequestDTO(
+                    recruitment_session_id=session_id,
+                    expand='basic',
+                ),
+            )
+        )
+        default_item = basic_default.unwrap_value().items[0]
+        assert default_item.candidate.full_name == 'Tran Thi Basic'
+        assert default_item.final_score is None
+        assert default_item.jd_match is None
+
+        basic_sorted_score = await handler.handle(
+            ListCvsCommand(
+                filter=ListCvsFilterRequestDTO(
+                    recruitment_session_id=session_id,
+                    expand='basic',
+                    sort=SortRequestDTO(field='final_score', order='desc'),
+                ),
+            )
+        )
+        score_item = basic_sorted_score.unwrap_value().items[0]
+        assert score_item.final_score == 88.5
+        assert score_item.jd_match is None
+
+        summary_res = await handler.handle(
+            ListCvsCommand(
+                filter=ListCvsFilterRequestDTO(
+                    recruitment_session_id=session_id,
+                    expand='summary',
+                ),
+            )
+        )
+        summary_item = summary_res.unwrap_value().items[0]
+        assert summary_item.summary == 'Short summary'
+        assert summary_item.final_score == 88.5
+        assert summary_item.jd_match is None
+
+        full_res = await handler.handle(
+            ListCvsCommand(
+                filter=ListCvsFilterRequestDTO(
+                    recruitment_session_id=session_id,
+                    expand='full',
+                ),
+            )
+        )
+        full_item = full_res.unwrap_value().items[0]
+        assert full_item.final_score == 88.5
+        assert full_item.score == {'final_score': 88.5, 'weighted_sum': 88.5}
+        assert full_item.jd_match is None
+
+        draft_cv = CvModel(
+            candidate_id=candidate.id,
+            recruitment_session_id=session_id,
+            title='Draft Engineer',
+            processing_status=CvProcessingStatus.COMPLETED,
+            status=CvStatus.DRAFT,
+        )
+        await draft_cv.save()
+
+        grouped_active = await handler.handle(
+            ListCvsCommand(
+                filter=ListCvsFilterRequestDTO(
+                    recruitment_session_id=session_id,
+                    expand='basic',
+                    cv=CvFilterRequestDTO(statuses=[CvStatus.ACTIVE, CvStatus.DRAFT]),
+                ),
+            )
+        )
+        assert grouped_active.unwrap_value().total == 2
+
+        all_sessions = await handler.handle(
+            ListCvsCommand(
+                filter=ListCvsFilterRequestDTO(
+                    recruitment_session_id=None,
+                    expand='basic',
+                ),
+            )
+        )
+        assert all_sessions.unwrap_value().total == 2
+
+        hydrated_phase2 = await handler.handle(
+            ListCvsCommand(
+                filter=ListCvsFilterRequestDTO(
+                    recruitment_session_id=session_id,
+                    expand='full',
+                    cv=CvFilterRequestDTO(ids=[cv.id]),
+                ),
+            )
+        )
+        hydrated_items = hydrated_phase2.unwrap_value().items
+        assert len(hydrated_items) == 1
+        assert hydrated_items[0].id == str(cv.id)
+        assert hydrated_items[0].score == {'final_score': 88.5, 'weighted_sum': 88.5}
+    finally:
+        await conn.close()
+
+
+@pytest.mark.asyncio
+async def test_require_interview_participant_allows_technical_interviewer() -> None:
+    from types import SimpleNamespace
+    from fastapi import HTTPException
+    from modules.auth.presentation.dependencies import (
+        require_interview_participant,
+        require_session_viewer,
+    )
+    from modules.users.domain.enums import Role
+
+    interviewer = SimpleNamespace(role=Role.TECHNICAL_INTERVIEWER)
+    assert await require_interview_participant(interviewer) is interviewer  # type: ignore[arg-type]
+
+    with pytest.raises(HTTPException) as exc_info:
+        await require_session_viewer(interviewer)  # type: ignore[arg-type]
+    assert exc_info.value.status_code == 403
+

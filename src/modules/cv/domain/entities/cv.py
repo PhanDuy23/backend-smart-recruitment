@@ -17,6 +17,8 @@ class Cv(Entity):
     summary: str | None = None
     note: str | None = None
     interview_schedule: str | None = None
+    interview_mode: str | None = None
+    interview_location: str | None = None
 
     total_months_of_experience: int | None = None
 
@@ -58,6 +60,8 @@ class Cv(Entity):
             self._summary = None
             self._note = None
             self._interview_schedule = None
+            self._interview_mode = None
+            self._interview_location = None
             self._total_months_of_experience = None
             self._processing_status = CvProcessingStatus.PENDING
             self._status = CvStatus.DRAFT
@@ -102,6 +106,14 @@ class Cv(Entity):
 
         def with_interview_schedule(self, interview_schedule: str | None) -> Self:
             self._interview_schedule = interview_schedule
+            return self
+
+        def with_interview_mode(self, interview_mode: str | None) -> Self:
+            self._interview_mode = interview_mode
+            return self
+
+        def with_interview_location(self, interview_location: str | None) -> Self:
+            self._interview_location = interview_location
             return self
 
         def with_total_months_of_experience(
@@ -181,6 +193,8 @@ class Cv(Entity):
                     'summary': self._summary,
                     'note': self._note,
                     'interview_schedule': self._interview_schedule,
+                    'interview_mode': self._interview_mode,
+                    'interview_location': self._interview_location,
                     'total_months_of_experience': self._total_months_of_experience,
                     'processing_status': self._processing_status,
                     'status': self._status,

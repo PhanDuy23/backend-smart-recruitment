@@ -1,7 +1,7 @@
 from uuid import UUID
 
 from sqlactive import DBConnection
-from sqlalchemy import func, select
+from sqlalchemy import and_, func, or_, select
 
 from modules.availability.dtos import (
     AvailabilityScheduleListItem,
@@ -20,6 +20,7 @@ from modules.recruitment_sessions.models import JobDescriptionModel, Recruitment
 from modules.notifications.events import notify_availability
 from modules.users.domain.entities import User
 from modules.users.domain.enums import Role
+from modules.users.infrastructure.persistence.models.orm import UserModel
 
 
 class AvailabilityError(Exception):
@@ -174,9 +175,23 @@ class AvailabilityScheduleService:
             await self._assert_recruitment_session_access(
                 session, actor, recruitment_session_id
             )
+            personal_condition = and_(
+                UserAvailabilityScheduleModel.recruitment_session_id.is_(None),
+                UserModel.role == Role.TECHNICAL_INTERVIEWER,
+                UserModel.is_active == True,  # noqa: E712
+                UserModel.deleted_at.is_(None),
+            )
+            if status is None:
+                personal_condition = and_(
+                    personal_condition,
+                    UserAvailabilityScheduleModel.status == 'active',
+                )
             conditions = [
-                UserAvailabilityScheduleModel.recruitment_session_id
-                == recruitment_session_id
+                or_(
+                    UserAvailabilityScheduleModel.recruitment_session_id
+                    == recruitment_session_id,
+                    personal_condition,
+                )
             ]
             if status is not None:
                 conditions.append(UserAvailabilityScheduleModel.status == status)
@@ -184,6 +199,10 @@ class AvailabilityScheduleService:
                 (
                     await session.execute(
                         select(UserAvailabilityScheduleModel)
+                        .join(
+                            UserModel,
+                            UserModel.id == UserAvailabilityScheduleModel.user_id,
+                        )
                         .where(*conditions)
                         .order_by(
                             UserAvailabilityScheduleModel.created_at.desc(),

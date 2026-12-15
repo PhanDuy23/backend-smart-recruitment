@@ -1,0 +1,43 @@
+3.7 Kỹ thuật chấm điểm CV theo mô tả công việc
+
+Bài toán đặt ra là xếp hạng tự động danh sách CV dựa trên mức độ phù hợp với JD trên thang điểm từ 0 đến 100. Trong thực tế, việc chỉ sử dụng độ tương đồng cosine trên vector embedding toàn văn thường khiến điểm số bị dồn cục và không phân biệt được ứng viên có kinh nghiệm thực tế với ứng viên chỉ liệt kê từ khóa. Do đó, hệ thống áp dụng kiến trúc lai (Hybrid) kết hợp LLM để trích xuất và đánh giá chiều sâu với thuật toán rule-based (Python) để tính điểm tổng hợp, đảm bảo phân hóa, tái lập và giải thích được. Vector embedding (BGE-M3, pgvector) chỉ phục vụ tìm kiếm/sắp xếp theo độ tương đồng ngữ nghĩa (jd_cv_similarity), tách biệt khỏi điểm FinalScore.
+
+3.7.1 Kiến trúc luồng xử lý
+
+Quá trình xử lý bất đồng bộ gồm các giai đoạn chính:
+(1) Trích xuất có cấu trúc: Google Gemini chuyển văn bản CV sang JSON; nhận diện domain, technical_focus và kỹ năng gắn từng mục kinh nghiệm/dự án.
+(2) Làm giàu dữ liệu (Python): chuẩn hóa đồng nghĩa kỹ năng, tính thời gian kinh nghiệm, phân loại proven skills / declared-only, experience_stats, red flags (nhảy việc, khoảng trống nghề nghiệp, tỷ lệ nhồi từ khóa).
+(3) Đánh giá chiều sâu: Gemini gọi một lần cho toàn CV; mỗi mục kinh nghiệm/dự án có technical_complexity_score, impact_score (1–5), ownership_level và evidence_quote. Lỗi bước này không hủy trích xuất; khi chấm điểm sẽ dùng điểm fallback.
+(4) Tính điểm tổng hợp: so CV với JD của phiên tuyển dụng, lưu final_score và breakdown JSON.
+(Song song) Sinh embedding theo từng section CV — không tham gia công thức FinalScore.
+
+3.7.2 Mô hình chấm điểm đa tiêu chí
+
+Bộ lọc cứng (HardFilter): Trước khi tính điểm thành phần, nếu JD bật education.is_strict và CV không đạt required_degree thì FinalScore = 0 (disqualified), không tính tiếp. Đây là tiêu chí knockout duy nhất đang triển khai; các vi phạm khác xử lý bằng hạ điểm thành phần và điểm phạt.
+
+Với hồ sơ không bị loại, điểm tổng:
+FinalScore = clamp( Σ (wi × Si) − P_penalty , 0 , 100 )
+trong đó mỗi Si ∈ [0, 100]; wi lấy từ scoring_weights trên JD hoặc preset theo level (ví dụ Middle: w_tech=0,35; w_exp=0,30; w_domain=0,20; w_edu=0,10; w_lang=0,05).
+
+Năm tiêu chí thành phần:
+- Kỹ năng kỹ thuật (S_tech): Must-have chiếm 80% S_tech, nice-to-have 20%. Mỗi must-have: proven thì điểm theo tháng sử dụng (có cap theo level, ví dụ Middle 36 tháng) và min_proficiency JD (basic/working/strong → hệ số 0,6/0,8/1,0); chỉ khai báo (declared-only) đóng góp tối đa 0,25 trên thang 0–1 mỗi skill rồi quy về 0–100; thiếu hẳn thì 0 cho skill đó.
+- Chiều sâu (S_exp_depth): Mỗi mục có normalized_score từ rubric depth (trung bình complexity và impact, quy 0–100, nhân hệ số ownership và ưu tiên kinh nghiệm làm việc ×1,2 so với dự án ×1,0). “Top 3” là ba mục có normalized_score cao nhất (không sort theo thời gian). S_exp_depth = 0,6 × trung bình top-3 + 0,4 × trung bình toàn bộ mục.
+- Domain (S_domain): S_domain = 100 × (0,6 × tỷ lệ khớp domains + 0,4 × tỷ lệ khớp technical_focus), rule-based.
+- Học vấn (S_edu): Điểm nền theo bậc so với JD (cao hơn 85; đúng 78; kém 1 bậc 50; kém ≥2 bậc 35); cộng tối đa +8 chuyên ngành ưu tiên, +5 ngành IT khi không có preferred, GPA chuẩn hóa cộng tối đa +8.
+- Ngoại ngữ & chứng chỉ (S_lang_cert): 0,6 × lang_score + 0,4 × cert_score. Lang_score khởi đầu 100: không đạt ngôn ngữ required −20 mỗi yêu cầu (trên thành phần lang); đạt preferred +3. Cert: required khớp còn hạn +40 (trên thang cert), hết hạn +15; preferred +15; chứng chỉ uy tín ngoài JD +5. JD không yêu cầu cả ngôn ngữ và chứng chỉ → S_lang_cert mặc định 75.
+
+Điểm phạt P_penalty (trừ trực tiếp khỏi tổng có trọng số, trần tổng penalty 45 điểm):
+- Thiếu từng kỹ năng must-have (không proven, không declared-only): −10 điểm/skill, trần nhóm 30.
+- Thiếu kinh nghiệm tối thiểu: sau ngưỡng ân hạn 6 tháng, −1 điểm cho mỗi tháng thiếu, trần nhóm 15.
+- Vi phạm ràng buộc bắt buộc (hiện tại: ngôn ngữ required không đạt min_level): −15 điểm/vi phạm, trần nhóm 30. (Học vấn strict đã knockout ở HardFilter.)
+- Red flags: nhảy việc −7; khoảng trống nghề nghiệp > 6 tháng −5; nhồi từ khóa (tỷ lệ declared-only/list) > 50% −5, > 75% −12.
+
+Ví dụ minh họa (minh họa ý tưởng, wi giả định Middle): CV có S_tech=80, S_exp=70, S_domain=90, S_edu=78, S_lang=85 → tổng có trọng số ≈ 79,05. Thiếu 1 must-have (−10) và job hopping (−7) → P_penalty=17 → FinalScore ≈ 62. Cùng profile nhưng chỉ khai báo skill thay vì proven làm S_tech giảm mạnh trước khi trừ penalty.
+
+Lưu ý: Hầu hết thay đổi “cộng/trừ” ảnh hưởng qua Si (0–100) rồi nhân wi, nên tác động lên FinalScore = wi × ΔSi; chỉ P_penalty trừ thẳng trên thang 0–100. Thiếu must-have vừa hạ S_tech vừa có thể bị −10 penalty.
+
+3.7.3 Khả năng giải thích và tính chịu lỗi
+
+Kết quả lưu final_score (sắp xếp/lọc) và score JSONB (breakdown, skill đạt/thiếu, lý do tiếng Việt). Chấm điểm chạy sau trích xuất; lỗi depth hoặc scoring không xóa dữ liệu CV đã lưu (final_score có thể null nếu scoring lỗi hẳn).
+
+(Nguồn hằng số: src/modules/scoring/domain/constants.py; logic: src/modules/scoring/application/scorers/.)

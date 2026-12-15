@@ -13,12 +13,20 @@ from typing import Any, get_args
 
 from modules.ai.extract.domain.cv_profile import CvLevelEnum
 from modules.ai.extract.domain.extracted_jd import TechnicalFocus
+from modules.ai.extract.infrastructure.extractors.gemini_schema import (
+    SKILLS_USED_LIST_MAX,
+)
 
 _STR = {'type': 'string'}
 _INT = {'type': 'integer'}
 _NUM = {'type': 'number'}
 _BOOL = {'type': 'boolean'}
 _STR_LIST = {'type': 'array', 'items': _STR}
+_SKILLS_USED_LIST = {
+    'type': 'array',
+    'items': _STR,
+    'maxItems': SKILLS_USED_LIST_MAX,
+}
 
 
 def _dated_fields() -> dict[str, Any]:
@@ -45,7 +53,7 @@ def _project_item() -> dict[str, Any]:
                 'type': 'array',
                 'items': {'type': 'string', 'enum': list(get_args(TechnicalFocus))},
             },
-            'skills_used': _STR_LIST,
+            'skills_used': _SKILLS_USED_LIST,
             **_dated_fields(),
         },
     }
@@ -92,7 +100,7 @@ def _work_item() -> dict[str, Any]:
                 'type': 'array',
                 'items': {'type': 'string', 'enum': list(get_args(TechnicalFocus))},
             },
-            'skills_used': _STR_LIST,
+            'skills_used': _SKILLS_USED_LIST,
             **_dated_fields(),
         },
     }

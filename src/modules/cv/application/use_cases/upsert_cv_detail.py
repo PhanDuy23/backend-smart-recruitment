@@ -287,6 +287,12 @@ class UpsertCvDetailHandler:
         interview_schedule = dto.interview_schedule
         if preserve_cv_note and interview_schedule is None and existing is not None:
             interview_schedule = existing.interview_schedule
+        interview_mode = getattr(dto, 'interview_mode', None)
+        if preserve_cv_note and interview_mode is None and existing is not None:
+            interview_mode = existing.interview_mode
+        interview_location = getattr(dto, 'interview_location', None)
+        if preserve_cv_note and interview_location is None and existing is not None:
+            interview_location = existing.interview_location
         if preserve_processing_state and existing is not None:
             proc_status = existing.processing_status
             business_status = existing.status
@@ -307,6 +313,8 @@ class UpsertCvDetailHandler:
             .with_summary(dto.summary)
             .with_note(note)
             .with_interview_schedule(interview_schedule)
+            .with_interview_mode(interview_mode)
+            .with_interview_location(interview_location)
             .with_total_months_of_experience(dto.total_months_of_experience)
             .with_processing_status(proc_status)
             .with_status(business_status)

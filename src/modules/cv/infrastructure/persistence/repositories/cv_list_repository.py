@@ -1,12 +1,16 @@
 from uuid import UUID
 
 from sqlalchemy import select
-from sqlalchemy.orm import selectinload
+from sqlalchemy.orm import defer, noload, selectinload
 from sqlactive import DBConnection, execute
 from modules.recruitment_sessions.models import RecruitmentSessionModel
 
 from modules.cv.application.exceptions import JdCvSimilaritySortError
-from modules.cv.application.queries.list_cvs_criteria import CvListSortField, ListCvsCriteria
+from modules.cv.application.queries.list_cvs_criteria import (
+    CvListExpand,
+    CvListSortField,
+    ListCvsCriteria,
+)
 from modules.cv.infrastructure.persistence.models.tables.candidate import CandidateModel
 from modules.cv.infrastructure.persistence.models.tables.cv import CvModel
 from modules.cv.infrastructure.persistence.models.tables.cv_level import CvLevelModel
@@ -45,6 +49,11 @@ class SQLCvListRepository:
 
         jd_id: UUID | None = None
         if criteria.sort.field == CvListSortField.JD_CV_SIMILARITY:
+            if criteria.recruitment_session_id is None:
+                raise JdCvSimilaritySortError(
+                    'recruitment_session_id is required for jd_cv_similarity sort.',
+                    status_code=422,
+                )
             async with self._session() as session:
                 dialect = session.bind.dialect.name
             if dialect != 'postgresql':
@@ -65,14 +74,17 @@ class SQLCvListRepository:
                 )
             jd_id = row[0]
 
-        page_ids_stmt = apply_sort(
-            select(CvModel.id)
-            .join(CandidateModel, CvModel.candidate_id == CandidateModel.id)
-            .where(CvModel.id.in_(id_query)),
-            criteria,
-            jd_id=jd_id,
-            allowed_cv_ids=id_query,
-        )
+        if criteria.sort.field == CvListSortField.JD_CV_SIMILARITY:
+            page_ids_stmt = apply_sort(
+                select(CvModel.id)
+                .join(CandidateModel, CvModel.candidate_id == CandidateModel.id)
+                .where(CvModel.id.in_(id_query)),
+                criteria,
+                jd_id=jd_id,
+                allowed_cv_ids=id_query,
+            )
+        else:
+            page_ids_stmt = apply_sort(id_query, criteria)
         page_ids_stmt = page_ids_stmt.offset(criteria.skip).limit(criteria.page_size)
         ids_result = await execute(self._session, page_ids_stmt)
         cv_rows = ids_result.all()
@@ -98,10 +110,36 @@ class SQLCvListRepository:
         if not cv_ids:
             return [], {}, total, jd_match_by_id
 
-        load_stmt = (
-            select(CvModel)
-            .where(CvModel.id.in_(cv_ids))
-            .options(
+        load_stmt = select(CvModel).where(CvModel.id.in_(cv_ids))
+        if criteria.expand == CvListExpand.BASIC:
+            deferred_cols = [
+                defer(CvModel.cv_structured_json),
+                defer(CvModel.score),
+                defer(CvModel.experience_stats),
+                defer(CvModel.proven_skills),
+                defer(CvModel.red_flags),
+                defer(CvModel.summary),
+            ]
+            if criteria.sort.field != CvListSortField.FINAL_SCORE:
+                deferred_cols.append(defer(CvModel.final_score))
+            load_stmt = load_stmt.options(
+                *deferred_cols,
+                selectinload(CvModel.candidate),
+                selectinload(CvModel.files),
+                noload(CvModel.work_experiences),
+                noload(CvModel.educations),
+                noload(CvModel.projects),
+                noload(CvModel.certificates),
+                noload(CvModel.cv_skills),
+                noload(CvModel.cv_languages),
+            )
+        elif criteria.expand == CvListExpand.SUMMARY:
+            load_stmt = load_stmt.options(
+                defer(CvModel.cv_structured_json),
+                defer(CvModel.score),
+                defer(CvModel.experience_stats),
+                defer(CvModel.proven_skills),
+                defer(CvModel.red_flags),
                 selectinload(CvModel.candidate),
                 selectinload(CvModel.files),
                 selectinload(CvModel.work_experiences),
@@ -113,14 +151,30 @@ class SQLCvListRepository:
                     CvLanguageModel.language
                 ),
             )
-        )
+        else:
+            load_stmt = load_stmt.options(
+                selectinload(CvModel.candidate),
+                selectinload(CvModel.files),
+                selectinload(CvModel.work_experiences),
+                selectinload(CvModel.educations),
+                selectinload(CvModel.projects),
+                selectinload(CvModel.certificates),
+                selectinload(CvModel.cv_skills).selectinload(CvSkillModel.skill),
+                selectinload(CvModel.cv_languages).selectinload(
+                    CvLanguageModel.language
+                ),
+            )
         load_result = await execute(self._session, load_stmt)
         by_id = {m.id: m for m in load_result.scalars().all()}
         ordered = [by_id[i] for i in cv_ids if i in by_id]
 
         level_ids = {cv.cv_level_id for cv in ordered if cv.cv_level_id}
         levels: dict[UUID, CvLevelModel | None] = {}
-        for level_id in level_ids:
-            levels[level_id] = await CvLevelModel.get(level_id)
+        if level_ids:
+            lvl_result = await execute(
+                self._session,
+                select(CvLevelModel).where(CvLevelModel.id.in_(level_ids)),
+            )
+            levels = {lvl.id: lvl for lvl in lvl_result.scalars().all()}
 
         return ordered, levels, total, jd_match_by_id

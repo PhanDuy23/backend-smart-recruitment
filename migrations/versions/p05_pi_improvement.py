@@ -55,8 +55,10 @@ def upgrade() -> None:
             END IF;
             RETURN NEW;
         END $$;
+    """)
+    op.execute("""
         CREATE TRIGGER pi_improvement_immutable BEFORE UPDATE ON pi.improvement
-            FOR EACH ROW EXECUTE FUNCTION pi.protect_improvement_snapshots();
+            FOR EACH ROW EXECUTE FUNCTION pi.protect_improvement_snapshots()
     """)
 
 

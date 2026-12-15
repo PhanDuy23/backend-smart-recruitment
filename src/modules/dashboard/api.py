@@ -4,14 +4,17 @@ from datetime import UTC, datetime, timedelta
 from typing import Annotated, Literal
 from zoneinfo import ZoneInfo
 
+from uuid import UUID
+
 from dishka import FromDishka
 from dishka.integrations.fastapi import DishkaRoute
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlactive import DBConnection
 from sqlalchemy import func, select
 
 from modules.auth.presentation.dependencies import get_current_user
 from modules.cv.infrastructure.persistence.models.tables.cv import CvModel
+from modules.dashboard.reports import hr_kpi_report
 from modules.dashboard.workload import workload_counts
 from modules.offers.models import OfferModel
 from modules.users.domain.entities import User
@@ -116,3 +119,17 @@ async def workload(
     conn: FromDishka[DBConnection],
 ) -> DataResponse:
     return data_response({'tasks': await workload_counts(conn, datetime.now(UTC))})
+
+
+@router.get('/kpi-report')
+async def kpi_report(
+    _actor: Annotated[User, Depends(require_hr_manager)],
+    conn: FromDishka[DBConnection],
+    month: Annotated[str | None, Query(description='Tháng cần thống kê (YYYY-MM)')] = None,
+    hr_id: Annotated[UUID | None, Query(description='Lọc theo HR phụ trách')] = None,
+) -> DataResponse:
+    try:
+        payload = await hr_kpi_report(conn, month=month, hr_id=hr_id)
+    except ValueError as error:
+        raise HTTPException(422, detail=str(error)) from None
+    return data_response(payload)

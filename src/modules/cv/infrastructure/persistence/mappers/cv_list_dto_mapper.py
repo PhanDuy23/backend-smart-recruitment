@@ -258,6 +258,8 @@ def to_cv_detail_dto(
         summary=cv.summary,
         note=cv.note,
         interview_schedule=cv.interview_schedule,
+        interview_mode=cv.interview_mode,
+        interview_location=cv.interview_location,
         total_months_of_experience=cv.total_months_of_experience,
         expected_salary=None,
         currency=None,
@@ -285,27 +287,81 @@ def to_cv_detail_dto(
     )
 
 
+def to_cv_list_basic_dto(
+    cv: CvModel,
+    levels: dict[UUID, CvLevelModel | None],
+    *,
+    include_final_score: bool = False,
+    jd_match: JdCvMatchDTO | None = None,
+) -> CvListSummaryDTO:
+    """Lightweight mapper for `expand='basic'` — avoids reading deferred JSONBs and child lists."""
+    if cv.candidate is None:
+        msg = f'CV {cv.id} has no candidate loaded'
+        raise ValueError(msg)
+
+    return CvListSummaryDTO(
+        id=str(cv.id),
+        recruitment_session_id=cv.recruitment_session_id,
+        title=cv.title,
+        summary=None,
+        note=cv.note,
+        interview_schedule=cv.interview_schedule,
+        interview_mode=cv.interview_mode,
+        interview_location=cv.interview_location,
+        total_months_of_experience=cv.total_months_of_experience,
+        processing_status=cv.processing_status.value,
+        status=cv.status.value,
+        created_at=cv.created_at,
+        updated_at=cv.updated_at,
+        final_score=(
+            float(cv.final_score)
+            if include_final_score and cv.final_score is not None
+            else None
+        ),
+        candidate=_candidate_dto(cv.candidate),
+        cv_level=_cv_level_dto(cv, levels),
+        primary_file=_primary_file(cv),
+        current_work=None,
+        skills_preview=[],
+        counts=CvListCountsDTO(
+            files=len(cv.files),
+            work_experiences=0,
+            educations=0,
+            projects=0,
+            certificates=0,
+            skills=0,
+            languages=0,
+        ),
+        jd_match=jd_match,
+    )
+
+
 def to_cv_list_summary_dto(
     cv: CvModel,
     levels: dict[UUID, CvLevelModel | None],
     jd_match: JdCvMatchDTO | None = None,
 ) -> CvListSummaryDTO:
-    detail = to_cv_detail_dto(cv, levels, jd_match=jd_match)
+    if cv.candidate is None:
+        msg = f'CV {cv.id} has no candidate loaded'
+        raise ValueError(msg)
+
     return CvListSummaryDTO(
-        id=detail.id,
-        recruitment_session_id=detail.recruitment_session_id,
-        title=detail.title,
-        summary=detail.summary,
-        note=detail.note,
-        interview_schedule=detail.interview_schedule,
-        total_months_of_experience=detail.total_months_of_experience,
-        processing_status=detail.processing_status,
-        status=detail.status,
-        created_at=detail.created_at,
-        updated_at=detail.updated_at,
-        final_score=detail.final_score,
-        candidate=detail.candidate,
-        cv_level=detail.cv_level,
+        id=str(cv.id),
+        recruitment_session_id=cv.recruitment_session_id,
+        title=cv.title,
+        summary=cv.summary,
+        note=cv.note,
+        interview_schedule=cv.interview_schedule,
+        interview_mode=cv.interview_mode,
+        interview_location=cv.interview_location,
+        total_months_of_experience=cv.total_months_of_experience,
+        processing_status=cv.processing_status.value,
+        status=cv.status.value,
+        created_at=cv.created_at,
+        updated_at=cv.updated_at,
+        final_score=float(cv.final_score) if cv.final_score is not None else None,
+        candidate=_candidate_dto(cv.candidate),
+        cv_level=_cv_level_dto(cv, levels),
         primary_file=_primary_file(cv),
         current_work=_pick_current_work(cv),
         skills_preview=_skills_preview(cv),
