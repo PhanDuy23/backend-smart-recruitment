@@ -9,7 +9,7 @@ from dishka.integrations.fastapi import FastapiProvider
 from fastapi.testclient import TestClient
 
 from core.app import create_app, register_middlewares
-from modules.auth.presentation.dependencies import require_session_viewer
+from modules.auth.presentation.dependencies import require_interview_participant
 from modules.cv.application.use_cases.update_cv_note import UpdateCvNoteHandler
 from modules.cv.domain.entities.candidate import Candidate
 from modules.cv.domain.entities.cv import Cv
@@ -81,7 +81,7 @@ def client(cv_repo: MockCvRepository) -> TestClient:
     container = make_async_container(provider, FastapiProvider())
     app = create_app(container=container, routers=[cv_profile_router])
     register_middlewares(app, include_rate_limit=False)
-    app.dependency_overrides[require_session_viewer] = lambda: SimpleNamespace(
+    app.dependency_overrides[require_interview_participant] = lambda: SimpleNamespace(
         id=uuid.uuid4(),
         role=Role.HR,
     )

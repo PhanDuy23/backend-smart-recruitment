@@ -9,7 +9,7 @@ from dishka.integrations.fastapi import FastapiProvider
 from fastapi.testclient import TestClient
 
 from core.app import create_app, register_middlewares
-from modules.auth.presentation.dependencies import require_session_viewer
+from modules.auth.presentation.dependencies import require_interview_participant
 from modules.cv.application.use_cases.download_cv_file import DownloadCvFileHandler
 from modules.cv.domain.entities.candidate import Candidate
 from modules.cv.domain.entities.cv import Cv
@@ -126,7 +126,7 @@ def client(
     container = make_async_container(provider, FastapiProvider())
     app = create_app(container=container, routers=[cv_download_router])
     register_middlewares(app, include_rate_limit=False)
-    app.dependency_overrides[require_session_viewer] = lambda: SimpleNamespace(
+    app.dependency_overrides[require_interview_participant] = lambda: SimpleNamespace(
         id=uuid.uuid4(),
         role=Role.HR,
     )
@@ -163,7 +163,7 @@ async def test_api_get_cv_file_missing_on_s3_returns_404(
     container = make_async_container(provider, FastapiProvider())
     app = create_app(container=container, routers=[cv_download_router])
     register_middlewares(app, include_rate_limit=False)
-    app.dependency_overrides[require_session_viewer] = lambda: SimpleNamespace(
+    app.dependency_overrides[require_interview_participant] = lambda: SimpleNamespace(
         id=uuid.uuid4(),
         role=Role.HR,
     )
