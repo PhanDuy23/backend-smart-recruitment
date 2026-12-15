@@ -14,12 +14,9 @@ def respond(value):
 if __name__ == '__main__':
     fixture = isolated_client
     if os.environ.get('OPS_PHASE2_E2E') == '1':
-        from core.config import settings
         from tests.process_intelligence.test_coordination import demo_client
 
         fixture = demo_client
-        if not settings.investigation.api_key.get_secret_value():
-            settings.investigation.api_key = settings.extraction.api_key
     with fixture() as client:
         respond({'ready': True})
         for line in sys.stdin:

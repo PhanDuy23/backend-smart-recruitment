@@ -136,6 +136,7 @@ def seed(db):
                        status text, interview_schedule text, deleted_at timestamptz);
       CREATE TABLE gmail_cv_imports(cv_id int,recruitment_session_id uuid,intake_status text,screening_result text);
       CREATE TABLE offers(cv_id int,recruitment_session_id uuid,status text);
+      CREATE TABLE candidate_emails(session_id uuid, status text);
       INSERT INTO candidates VALUES (1,NULL),(2,now());
     """)
     for i, status in enumerate(
@@ -223,8 +224,11 @@ def test_snapshot_and_handoff():
         result = client.get(PATH)
         assert result.status_code == 200, result.text
         data = result.json()['data']
+        assert data['allocation']['status'] == 'insufficient_data'
+        assert data['allocation']['recommendations'] == []
+        assert data['allocation']['spread_before'] is None
         assert data['new_session_candidates'] == [str(uid(2))]
-        assert client.get(PATH + '/signals').status_code == 503
+        assert client.get(PATH + '/signals').status_code == 404
         alerts = data['alerts']
         assert [a['title'] for a in alerts] == [
             'Backend Developer',
