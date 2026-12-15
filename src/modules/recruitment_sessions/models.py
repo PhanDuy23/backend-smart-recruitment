@@ -149,6 +149,8 @@ class RecruitmentSessionModel(AppBase):
         server_default=func.now(),
         onupdate=func.now(),
     )
+    # Recruiter relevance labels (0–3) per CV for thesis ranking evaluation
+    ranking_eval_labels_json: Mapped[list | None] = mapped_column(JSONB(), nullable=True)
 
 
 class JdApprovalEventModel(JobsAuxTableBase):

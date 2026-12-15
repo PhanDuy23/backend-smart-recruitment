@@ -23,7 +23,8 @@ from modules.auth.presentation.api import router as auth_router
 from modules.availability.api import router as availability_router
 from modules.availability.di import provider as availability_provider
 from modules.cv.di import cv_file_provider
-from modules.scoring.di import scoring_provider
+from modules.scoring.di import ranking_eval_provider, scoring_provider
+from modules.scoring.presentation.api.ranking_eval import router as scoring_ranking_eval_router
 from modules.cv.presentation.api import (
     candidate_profile_router,
     cv_list_router,
@@ -33,6 +34,9 @@ from modules.cv.presentation.api import (
 from modules.cv.presentation.api.cv_download import router as cv_download_router
 from modules.cv.presentation.api.get_cv_detail import router as cv_detail_router
 from modules.cv.presentation.api.extraction import router as cv_extraction_router
+from modules.cv.presentation.api.extraction_accuracy import (
+    router as cv_extraction_accuracy_router,
+)
 from modules.dashboard.api import router as dashboard_router
 from modules.process_intelligence.api import router as resource_allocation_router
 from modules.email_cv.api import router as gmail_router
@@ -65,6 +69,7 @@ app = create_default_app(
         users_provider,
         cv_file_provider,
         scoring_provider,
+        ranking_eval_provider,
         offers_provider,
     ],
     routers=[
@@ -83,6 +88,8 @@ app = create_default_app(
         users_router,
         cv_upload_router,
         cv_extraction_router,
+        cv_extraction_accuracy_router,
+        scoring_ranking_eval_router,
         gemini_usage_router,
         cv_list_router,
         cv_profile_router,

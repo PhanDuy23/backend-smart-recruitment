@@ -27,7 +27,7 @@ from modules.scoring.application.context_builder import (
     build_scoring_input,
 )
 from modules.scoring.domain.interfaces import IScoringService
-from modules.scoring.domain.models import ScoringResult
+from modules.scoring.domain.models import ScoringInput, ScoringResult
 
 logger = logging.getLogger(__name__)
 
@@ -51,12 +51,10 @@ class CvScoringOrchestrator:
     def __init__(self, scoring_service: IScoringService) -> None:
         self._scoring = scoring_service
 
-    async def run(self, cv_id: UUID, session: AsyncSession) -> ScoringResult | None:
-        """Chấm điểm CV và lưu kết quả vào cvs.score.
-
-        Trả về ScoringResult nếu thành công, None nếu thiếu dữ liệu cần thiết.
-        Không raise — caller nên bọc bằng try/except và log warning khi None.
-        """
+    async def load_scoring_input(
+        self, cv_id: UUID, session: AsyncSession
+    ) -> ScoringInput | None:
+        """Load JD + CV từ DB và build ScoringInput (không chấm, không ghi DB)."""
         from modules.cv.infrastructure.persistence.models.tables.certificate import (
             CertificateModel,
         )
@@ -320,7 +318,19 @@ class CvScoringOrchestrator:
             keyword_stuffing_ratio=red_flags.get('keyword_stuffing_ratio', 0.0),
         )
 
-        scoring_input = build_scoring_input(jd_ctx, cv_ctx)
+        return build_scoring_input(jd_ctx, cv_ctx)
+
+    async def run(self, cv_id: UUID, session: AsyncSession) -> ScoringResult | None:
+        """Chấm điểm CV và lưu kết quả vào cvs.score.
+
+        Trả về ScoringResult nếu thành công, None nếu thiếu dữ liệu cần thiết.
+        Không raise — caller nên bọc bằng try/except và log warning khi None.
+        """
+        from modules.cv.infrastructure.persistence.models.tables.cv import CvModel
+
+        scoring_input = await self.load_scoring_input(cv_id, session)
+        if scoring_input is None:
+            return None
 
         # ── 6. Score ──────────────────────────────────────────────────────────
         result = self._scoring.score(scoring_input)
@@ -340,7 +350,7 @@ class CvScoringOrchestrator:
         logger.info(
             'scoring: cv_id=%s jd_id=%s final_score=%.2f disqualified=%s',
             cv_id,
-            jd.id,
+            scoring_input.jd.jd_id,
             result.final_score,
             result.disqualified,
         )

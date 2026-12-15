@@ -27,6 +27,7 @@ class Cv(Entity):
     error_reason: str | None = None
 
     cv_structured_json: dict | None = None  # Enriched cv_structured snapshot (JSONB)
+    extraction_baseline_json: dict | None = None  # First-extract snapshot for accuracy eval
 
     # ── cv_structured v2 aggregates (Python-computed) ────────────────────────
     experience_stats: dict | None = None
@@ -67,6 +68,7 @@ class Cv(Entity):
             self._status = CvStatus.DRAFT
             self._error_reason = None
             self._cv_structured_json = None
+            self._extraction_baseline_json = None
             self._experience_stats = None
             self._proven_skills: list = []
             self._red_flags = None
@@ -149,6 +151,12 @@ class Cv(Entity):
             self._cv_structured_json = cv_structured_json
             return self
 
+        def with_extraction_baseline_json(
+            self, extraction_baseline_json: dict | None
+        ) -> Self:
+            self._extraction_baseline_json = extraction_baseline_json
+            return self
+
         def with_experience_stats(self, experience_stats: dict | None) -> Self:
             self._experience_stats = experience_stats
             return self
@@ -200,6 +208,7 @@ class Cv(Entity):
                     'status': self._status,
                     'error_reason': self._error_reason,
                     'cv_structured_json': self._cv_structured_json,
+                    'extraction_baseline_json': self._extraction_baseline_json,
                     'experience_stats': self._experience_stats,
                     'proven_skills': self._proven_skills,
                     'red_flags': self._red_flags,

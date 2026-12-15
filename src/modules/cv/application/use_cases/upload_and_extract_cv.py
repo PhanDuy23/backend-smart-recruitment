@@ -26,6 +26,9 @@ from modules.cv.application.services.cv_enrichment import (
     CvEnrichmentService,
     build_structured_json,
 )
+from modules.cv.application.services.extraction_baseline import (
+    build_extraction_baseline,
+)
 from modules.cv.application.services.extraction_report_llm import (
     apply_extraction_metrics,
 )
@@ -439,6 +442,8 @@ class UploadAndExtractCvHandler:
                 structured = build_structured_json(
                     enriched_profile, proven, stats, flags
                 )
+                baseline_dto = dto.model_copy(update={'id': str(detail.cv.id)})
+                extraction_baseline = build_extraction_baseline(baseline_dto)
                 from sqlalchemy import update as sa_update
 
                 from modules.cv.infrastructure.persistence.models.tables.cv import (
@@ -455,6 +460,14 @@ class UploadAndExtractCvHandler:
                             proven_skills=structured['proven_skills'],
                             red_flags=structured['red_flags'],
                         )
+                    )
+                    await session.execute(
+                        sa_update(CvModel)
+                        .where(
+                            CvModel.id == detail.cv.id,
+                            CvModel.extraction_baseline_json.is_(None),
+                        )
+                        .values(extraction_baseline_json=extraction_baseline)
                     )
             except Exception:
                 logger.warning(
