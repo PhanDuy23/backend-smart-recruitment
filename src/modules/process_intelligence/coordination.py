@@ -2,12 +2,24 @@
 
 import hashlib
 import json
+from collections import defaultdict
+from fractions import Fraction
 from uuid import UUID
 
+from sqlactive import DBConnection
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from modules.process_intelligence.operations import read_operations
+from modules.process_intelligence.workload_scoring import (
+    THRESHOLDS,
+    WEIGHTS,
+    bounds_for,
+    criteria,
+    points,
+    qualifies,
+    score,
+)
 
 
 def profile(row: dict) -> dict:
@@ -43,97 +55,243 @@ def shift(hr: dict, session: dict, direction: int) -> dict:
     }
 
 
-def waiting(profile: dict) -> int:
-    return sum(profile['queues'].values())
+def incomplete(row: dict) -> bool:
+    return bool(row['unknown'] or row['unmatched'])
 
 
-def options_for(snapshot: dict, sid: UUID, mail: dict | None = None) -> dict | None:
-    session = next((s for s in snapshot['sessions'] if s['id'] == sid), None)
-    if not session:
-        return None
-    source = next(
-        (h for h in snapshot['staff'] if h['id'] == session['assigned_hr_id']), None
-    )
-    after_source = shift(source, session, -1) if source else None
-    choices = []
-    for hr in snapshot['staff']:
-        if hr == source:
-            continue
+class Allocation:
+    def __init__(self, snapshot: dict) -> None:
+        self.staff = {row['id']: row for row in snapshot['staff']}
+        self.sessions = {row['id']: row for row in snapshot['sessions']}
+        self.values = {key: criteria(row) for key, row in self.staff.items()}
+        self.bounds = bounds_for(list(self.values.values()))
+        self.scores = (
+            {}
+            if any(incomplete(row) for row in self.staff.values())
+            else {key: score(value, self.bounds) for key, value in self.values.items()}
+        )
+        ordered = sorted(self.scores, key=self.scores.__getitem__)
+        # After replacing two scores, both unchanged extremes are in this set.
+        self.extreme_ids = set(ordered[:3] + ordered[-3:])
+        self.spread = (
+            self.scores[ordered[-1]] - self.scores[ordered[0]] if ordered else None
+        )
+
+    def report_profile(self, row: dict, value: Fraction | None) -> dict:
+        return {**profile(row), 'score': points(value)}
+
+    def candidate(
+        self, session: dict, source: dict | None, hr: dict, mail: dict
+    ) -> dict:
         after = shift(hr, session, 1)
-        # A transfer must reduce session imbalance without increasing the gap in pending CV.
-        balanced = source is None or (
-            abs(after_source['sessions'] - after['sessions'])
-            < abs(source['sessions'] - hr['sessions'])
-            and abs(waiting(after_source) - waiting(after))
-            <= abs(waiting(source) - waiting(hr))
-            and not any(h['unknown'] or h['unmatched'] for h in (source, hr))
-        )
-        material = [session, source, hr, mail]
-        version = hashlib.sha256(
+        source_id, receiver_id = session['assigned_hr_id'], hr['id']
+        gain = spread_after = after_score = source_after_score = None
+        meets_rules = False
+        blockers = []
+        if incomplete(session):
+            blockers.append('incomplete_session_data')
+        if mail.get('SENDING') or mail.get('UNKNOWN'):
+            blockers.append('unresolved_outbound_email')
+        if self.scores and not incomplete(after):
+            after_score = score(criteria(after), self.bounds)
+        if source is not None and after_score is not None:
+            source_after_score = score(
+                criteria(shift(source, session, -1)), self.bounds
+            )
+            after_scores = [
+                self.scores[key]
+                for key in self.extreme_ids
+                if key not in (source_id, receiver_id)
+            ] + [after_score, source_after_score]
+            spread_after = max(after_scores) - min(after_scores)
+            gain = self.spread - spread_after
+            meets_rules = (
+                gain > 0
+                and qualifies(
+                    self.values[source_id],
+                    self.values[receiver_id],
+                    self.scores[source_id],
+                    self.scores[receiver_id],
+                )
+                and criteria(after)['sla_pressure']
+                <= max(
+                    self.values[source_id]['sla_pressure'],
+                    self.values[receiver_id]['sla_pressure'],
+                )
+            )
+        queues = session['queues']
+        return {
+            'id': receiver_id,
+            'name': hr['fullname'],
+            'before': self.report_profile(hr, self.scores.get(receiver_id)),
+            'after': self.report_profile(after, after_score),
+            'source_after_score': points(source_after_score),
+            'suggested': not blockers
+            and (meets_rules or (source is None and not incomplete(hr))),
+            'confirmable': not blockers,
+            'blockers': blockers,
+            'spread_after': points(spread_after),
+            'improvement': points(gain),
+            'review': {
+                'interviews': queues['interview'],
+                'offers': queues['offer'] + queues['reply'],
+                'pending_mail': mail,
+            },
+            '_gain': gain,
+        }
+
+    def choices(self, session: dict, mail: dict) -> list[dict]:
+        source = self.staff.get(session['assigned_hr_id'])
+        return [
+            self.candidate(session, source, receiver, mail)
+            for receiver in self.staff.values()
+            if receiver is not source
+        ]
+
+    def preview(self, sid: UUID, mail: dict) -> dict | None:
+        session = self.sessions.get(sid)
+        if session is None:
+            return None
+        source = self.staff.get(session['assigned_hr_id'])
+        choices = self.choices(session, mail)
+        choices.sort(key=lambda row: (*rank_key(row), row['id']))
+        material = [WEIGHTS, THRESHOLDS, session, list(self.staff.values()), mail]
+        fingerprint = hashlib.sha256(
             json.dumps(material, sort_keys=True, default=str).encode()
-        ).hexdigest()
-        choices.append(
-            {
-                'id': hr['id'],
-                'name': hr['fullname'],
-                'before': profile(hr),
-                'after': after,
-                'suggested': balanced,
-                'version': version,
-            }
         )
-    choices.sort(
-        key=lambda h: (
-            not h['suggested'],
-            h['after']['near'] + h['after']['overdue'],
-            waiting(h['after']),
-            h['after']['sessions'],
-            h['name'],
-        )
+        for choice in choices:
+            choice.pop('_gain')
+            version = fingerprint.copy()
+            version.update(choice['id'].bytes)
+            choice['version'] = version.hexdigest()
+        after = shift(source, session, -1) if source else None
+        return {
+            'session': session,
+            'pending_mail': mail,
+            'source': self.report_profile(source, self.scores.get(source['id']))
+            if source
+            else None,
+            'after_source': self.report_profile(
+                after, score(criteria(after), self.bounds) if self.scores else None
+            )
+            if after is not None
+            else None,
+            'spread_before': points(self.spread),
+            'recommendation': (
+                'review_assignment'
+                if source is None
+                else 'review_transfer'
+                if any(c['suggested'] for c in choices)
+                else 'insufficient_data'
+                if self.spread is None
+                else 'keep_assignment'
+            ),
+            'choices': choices,
+        }
+
+    def recommendations(self, mail_by_session: dict) -> dict:
+        ranked = []
+        if self.scores:
+            for sid, session in self.sessions.items():
+                source_id = session['assigned_hr_id']
+                if source_id not in self.staff:
+                    continue
+                ranked.extend(
+                    {**choice, 'session_id': sid, 'source_hr_id': source_id}
+                    for choice in self.choices(session, mail_by_session.get(sid, {}))
+                    if choice['suggested']
+                )
+        ranked.sort(key=lambda row: (*rank_key(row), row['session_id'], row['id']))
+        for rank, item in enumerate(ranked, 1):
+            item['rank'] = rank
+            item.pop('_gain')
+        return {
+            'status': (
+                'insufficient_data'
+                if self.staff and not self.scores
+                else 'review_transfer'
+                if ranked
+                else 'keep_assignment'
+            ),
+            'weights': WEIGHTS,
+            'thresholds': THRESHOLDS,
+            'bounds': self.bounds if self.scores else {},
+            'spread_before': points(self.spread),
+            'recommendations': ranked,
+        }
+
+
+def rank_key(choice: dict) -> tuple:
+    after, review = choice['after'], choice['review']
+    return (
+        not choice['confirmable'],
+        not choice['suggested'],
+        -(choice['_gain'] or 0),
+        after['overdue'],
+        after['near'] + after['overdue'],
+        review['interviews'],
+        review['offers'],
+        sum(review['pending_mail'].values()),
+        criteria(after)['waiting_cvs'],
+        after['sessions'],
     )
-    return {
-        'session': session,
-        'pending_mail': mail,
-        'source': profile(source) if source else None,
-        'after_source': after_source,
-        'choices': choices,
-    }
 
 
-def workload_evidence(snapshot: dict, sid: UUID) -> dict:
-    plan = options_for(snapshot, sid)
-    if not plan:
-        return {'available': False}
-    return {
-        'available': True,
-        'eligible_alternatives': len(plan['choices']),
-        'suggested_alternatives': sum(c['suggested'] for c in plan['choices']),
-        'incomplete_portfolio': any(
-            h['unknown'] or h['unmatched'] for h in snapshot['staff']
-        ),
-        'best_tradeoff': (
-            {
-                'before': plan['choices'][0]['before'],
-                'after': plan['choices'][0]['after'],
-                'after_source': plan['after_source'],
-            }
-            if plan['choices']
-            else None
-        ),
-        'assigned': not plan['session']['needs_hr'],
-        'source': plan['source'],
-        'session_queues': plan['session']['queues'],
-        'unclassified': plan['session']['unknown'] + plan['session']['unmatched'],
-    }
+async def pending_mail(db: AsyncSession, sid: UUID | None = None) -> dict:
+    rows = await db.execute(
+        text("""
+        SELECT e.session_id, e.status, count(*)
+        FROM candidate_emails e JOIN recruitment_sessions s ON s.id=e.session_id
+        WHERE s.status='OPEN' AND (CAST(:sid AS uuid) IS NULL OR e.session_id=:sid)
+          AND e.status IN ('DRAFT','QUEUED','SENDING','FAILED','UNKNOWN')
+        GROUP BY e.session_id, e.status
+        """),
+        {'sid': sid},
+    )
+    result = defaultdict(dict)
+    for session_id, status, count in rows:
+        result[session_id][status] = count
+    return result
+
+
+async def operations_snapshot(conn: DBConnection) -> dict:
+    async with conn.async_sessionmaker() as db:
+        await db.execute(
+            text('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY')
+        )
+        snapshot = await read_operations(db)
+        mail = await pending_mail(db)
+    allocation = Allocation(snapshot)
+    analysis = allocation.recommendations(mail)
+    transfer_sessions = {row['session_id'] for row in analysis['recommendations']}
+    for row in snapshot['sessions']:
+        row['allocation_recommended'] = row['id'] in transfer_sessions
+    snapshot['alerts'] = [
+        row
+        for row in snapshot['sessions']
+        if row['deadline'] or row['needs_hr'] or row['allocation_recommended']
+    ]
+
+    def new_session_order(hr: dict) -> tuple:
+        return (
+            incomplete(hr),
+            hr['near'] + hr['overdue'],
+            criteria(hr)['waiting_cvs'],
+            hr['sessions'],
+        )
+
+    ranked = sorted(snapshot['staff'], key=new_session_order)
+    snapshot['new_session_candidates'] = [
+        hr['id']
+        for hr in ranked
+        if not incomplete(hr) and new_session_order(hr) == new_session_order(ranked[0])
+    ]
+    for hr in snapshot['staff']:
+        hr['score'] = points(allocation.scores.get(hr['id']))
+    return {**snapshot, 'allocation': analysis}
 
 
 async def read_handoff(db: AsyncSession, sid: UUID) -> dict | None:
     snapshot = await read_operations(db)
-    rows = await db.execute(
-        text("""
-        SELECT status, count(*) FROM candidate_emails WHERE session_id=:sid
-        AND status IN ('DRAFT','QUEUED','SENDING','FAILED','UNKNOWN') GROUP BY status
-    """),
-        {'sid': sid},
-    )
-    return options_for(snapshot, sid, dict(rows.all()))
+    mail = await pending_mail(db, sid)
+    return Allocation(snapshot).preview(sid, mail.get(sid, {}))

@@ -136,11 +136,6 @@ class ExtractionConfig(BaseModel):
     max_output_tokens: int = Field(default=8192, ge=256, le=65_536)
 
 
-class InvestigationConfig(BaseModel):
-    api_key: Secret[str] = Secret('')
-    model: str = Field(default='gemini-3.5-flash-lite', pattern=r'^[a-zA-Z0-9._-]+$')
-
-
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
         env_file=find_dotenv(),
@@ -162,7 +157,6 @@ class Settings(BaseSettings):
     query: QueryConfig = QueryConfig()
     upload: UploadConfig = UploadConfig()
     extraction: ExtractionConfig = ExtractionConfig()
-    investigation: InvestigationConfig = InvestigationConfig()
     ocr: OcrConfig = OcrConfig()
 
     @property
