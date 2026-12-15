@@ -2,7 +2,6 @@
 
 from datetime import datetime, timedelta
 
-from sqlactive import DBConnection
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -71,35 +70,6 @@ def deadline_status(due: datetime | None, now: datetime, missing: int) -> str | 
     if remaining <= timedelta(days=5):
         return 'near'
     return None
-
-
-async def operations_snapshot(conn: DBConnection) -> dict:
-    async with conn.async_sessionmaker() as db:
-        await db.execute(
-            text('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY')
-        )
-        snapshot = await read_operations(db)
-        snapshot['alerts'] = [
-            s for s in snapshot['sessions'] if s['deadline'] or s['needs_hr']
-        ]
-
-        def workload_order(hr: dict) -> tuple:
-            return (
-                bool(hr['unknown'] or hr['unmatched']),
-                hr['near'] + hr['overdue'],
-                sum(hr['queues'].values()),
-                hr['sessions'],
-            )
-
-        ranked = sorted(snapshot['staff'], key=workload_order)
-        snapshot['new_session_candidates'] = [
-            hr['id']
-            for hr in ranked
-            if not hr['unknown']
-            and not hr['unmatched']
-            and workload_order(hr) == workload_order(ranked[0])
-        ]
-        return snapshot
 
 
 async def read_operations(db: AsyncSession) -> dict:
