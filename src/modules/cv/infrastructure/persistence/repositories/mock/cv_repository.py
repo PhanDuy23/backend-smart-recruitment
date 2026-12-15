@@ -22,6 +22,8 @@ class _MockCvModel(BaseModel):
     summary: str | None = None
     note: str | None = None
     interview_schedule: str | None = None
+    interview_mode: str | None = None
+    interview_location: str | None = None
     total_months_of_experience: int | None = None
     processing_status: str = CvProcessingStatus.PENDING
     status: str = CvStatus.DRAFT
@@ -43,6 +45,8 @@ class _MockCvModel(BaseModel):
             summary=self.summary,
             note=self.note,
             interview_schedule=self.interview_schedule,
+            interview_mode=self.interview_mode,
+            interview_location=self.interview_location,
             total_months_of_experience=self.total_months_of_experience,
             processing_status=self.processing_status,  # type: ignore[arg-type]
             status=self.status,  # type: ignore[arg-type]
@@ -66,6 +70,8 @@ class _MockCvModel(BaseModel):
             summary=entity.summary,
             note=entity.note,
             interview_schedule=entity.interview_schedule,
+            interview_mode=entity.interview_mode,
+            interview_location=entity.interview_location,
             total_months_of_experience=entity.total_months_of_experience,
             processing_status=entity.processing_status.value,
             status=entity.status.value,

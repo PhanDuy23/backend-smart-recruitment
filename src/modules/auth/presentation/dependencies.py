@@ -95,6 +95,22 @@ async def require_session_viewer(
     return user
 
 
+async def require_interview_participant(
+    user: Annotated[User, Depends(get_current_user)],
+) -> User:
+    if user.role not in (
+        Role.HR_MANAGER,
+        Role.HR,
+        Role.HIRING_MANAGER,
+        Role.TECHNICAL_INTERVIEWER,
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail='Chức năng dành cho HR Manager, HR, Hiring Manager hoặc Interviewer.',
+        )
+    return user
+
+
 async def require_availability_editor(
     user: Annotated[User, Depends(get_current_user)],
 ) -> User:

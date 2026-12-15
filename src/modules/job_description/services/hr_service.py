@@ -2,9 +2,14 @@
 
 import json
 from datetime import UTC, datetime
+from typing import Any
 from uuid import UUID
 
 from sqlalchemy import case, func, or_, select
+
+from modules.ai.embed.dto.jd_embed_input import JdEmbedInputDTO
+from modules.ai.embed.jd_embedding_main import build_jd_embed_input
+from modules.ai.embed.schedule_embed import schedule_embedding_jd
 
 from modules.job_description.dtos import (
     HrRecruitmentInfoRequest,
@@ -175,7 +180,12 @@ class HrManagerJdService(BaseJdService):
     # ------------------------------------------------------------------
 
     async def update_status(
-        self, actor_id: UUID, jd_id: UUID, dto: UpdateStatusRequest
+        self,
+        actor_id: UUID,
+        jd_id: UUID,
+        dto: UpdateStatusRequest,
+        *,
+        background_tasks: Any | None = None,
     ) -> JdResponse:
         """Chuyển trạng thái JD.
 
@@ -186,47 +196,60 @@ class HrManagerJdService(BaseJdService):
         REQUESTED_CHANGES: Yêu cầu HM chỉnh sửa (từ PENDING_COMPLETION hoặc COMPLETED). Bắt buộc reason.
         """
         target = dto.status
+        embed_input: JdEmbedInputDTO | None = None
 
         async with self.conn.async_sessionmaker() as session, session.begin():
             jd = await self._get_submitted(session, jd_id, lock=True)
 
             # Idempotent — đã ở đúng trạng thái rồi thì trả về luôn
             if jd.status == target:
-                return to_response(jd)
+                if target in ('COMPLETED', 'APPROVED') and background_tasks is not None:
+                    embed_input = build_jd_embed_input(jd)
+                response = to_response(jd)
+            else:
+                # Validate transition hợp lệ
+                allowed_from = _VALID_FROM[target]
+                if jd.status not in allowed_from:
+                    raise JdDomainError(
+                        409,
+                        f'Không thể chuyển từ {jd.status} sang {target}. '
+                        f'Trạng thái hợp lệ để chuyển: {", ".join(allowed_from)}.',
+                    )
 
-            # Validate transition hợp lệ
-            allowed_from = _VALID_FROM[target]
-            if jd.status not in allowed_from:
-                raise JdDomainError(
-                    409,
-                    f'Không thể chuyển từ {jd.status} sang {target}. '
-                    f'Trạng thái hợp lệ để chuyển: {", ".join(allowed_from)}.',
+                # Validate nội dung khi COMPLETE
+                if target == 'COMPLETED':
+                    self._validate_completeness(jd)
+
+                now = datetime.now(UTC)
+                jd.status = target
+                jd.reason = dto.reason
+                jd.updated_at = now
+
+                session.add(
+                    JdApprovalEventModel(
+                        jd_id=jd_id,
+                        actor_id=actor_id,
+                        action=_STATUS_TO_ACTION[target],
+                        reason=dto.reason,
+                        created_at=now,
+                    )
                 )
+                await notify_jd(session, jd, actor_id, _STATUS_TO_ACTION[target],
+                                reason=dto.reason)
 
-            # Validate nội dung khi COMPLETE
-            if target == 'COMPLETED':
-                self._validate_completeness(jd)
+                await session.flush()
+                await session.refresh(jd)
+                if target in ('COMPLETED', 'APPROVED'):
+                    embed_input = build_jd_embed_input(jd)
+                response = to_response(jd)
 
-            now = datetime.now(UTC)
-            jd.status = target
-            jd.reason = dto.reason
-            jd.updated_at = now
-
-            session.add(
-                JdApprovalEventModel(
-                    jd_id=jd_id,
-                    actor_id=actor_id,
-                    action=_STATUS_TO_ACTION[target],
-                    reason=dto.reason,
-                    created_at=now,
-                )
+        if embed_input is not None and background_tasks is not None:
+            schedule_embedding_jd(
+                self.conn,
+                embed_input,
+                background_tasks=background_tasks,
             )
-            await notify_jd(session, jd, actor_id, _STATUS_TO_ACTION[target],
-                            reason=dto.reason)
-
-            await session.flush()
-            await session.refresh(jd)
-            return to_response(jd)
+        return response
 
     # ------------------------------------------------------------------
     # History

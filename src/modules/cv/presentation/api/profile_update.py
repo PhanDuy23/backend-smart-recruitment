@@ -5,7 +5,10 @@ from dishka import FromDishka
 from dishka.integrations.fastapi import DishkaRoute
 from fastapi import APIRouter, BackgroundTasks, Depends
 
-from modules.auth.presentation.dependencies import require_session_viewer
+from modules.auth.presentation.dependencies import (
+    require_interview_participant,
+    require_session_viewer,
+)
 from modules.cv.application.use_cases.partial_update_candidate import (
     PartialUpdateCandidateHandler,
 )
@@ -67,7 +70,7 @@ async def partial_update_candidate(
 async def update_cv_note(
     id_: UUID,
     dto: UpdateCvNoteRequestDTO,
-    actor: Annotated[User, Depends(require_session_viewer)],
+    actor: Annotated[User, Depends(require_interview_participant)],
     handler: FromDishka[UpdateCvNoteHandler],
 ) -> DataResponse[CvNoteDTO]:
     result = await handler.handle(id_, actor.id, dto)

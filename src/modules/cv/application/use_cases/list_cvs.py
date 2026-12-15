@@ -3,9 +3,13 @@ from dataclasses import dataclass
 from simple_result import Err, Ok, Result
 
 from modules.cv.application.mappers.list_cvs_criteria_mapper import to_list_cvs_criteria
-from modules.cv.application.queries.list_cvs_criteria import CvListExpand
+from modules.cv.application.queries.list_cvs_criteria import (
+    CvListExpand,
+    CvListSortField,
+)
 from modules.cv.infrastructure.persistence.mappers.cv_list_dto_mapper import (
     to_cv_detail_dto,
+    to_cv_list_basic_dto,
     to_cv_list_summary_dto,
 )
 from modules.cv.infrastructure.persistence.repositories.cv_list_repository import (
@@ -52,6 +56,17 @@ class ListCvsHandler:
         if expand == CvListExpand.FULL:
             items: list[CvDetailDTO | CvListSummaryDTO] = [
                 to_cv_detail_dto(cv, levels, jd_match=jd_match_by_id.get(cv.id))
+                for cv in models
+            ]
+        elif expand == CvListExpand.BASIC:
+            include_score = criteria.sort.field == CvListSortField.FINAL_SCORE
+            items = [
+                to_cv_list_basic_dto(
+                    cv,
+                    levels,
+                    include_final_score=include_score,
+                    jd_match=jd_match_by_id.get(cv.id),
+                )
                 for cv in models
             ]
         else:

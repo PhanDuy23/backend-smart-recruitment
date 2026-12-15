@@ -5,7 +5,7 @@ from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
 from sqlactive import DBConnection
-from sqlalchemy import exists, func, or_, select, text
+from sqlalchemy import distinct, exists, func, or_, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.exc import IntegrityError
 
@@ -77,7 +77,10 @@ class RecruitmentSessionService:
     ) -> dict[UUID, dict[str, int]]:
         if not session_ids:
             return {}
+        from modules.cv.domain.enums import CvStatus
+        from modules.cv.infrastructure.persistence.models.tables.cv import CvModel
         from modules.email_cv.models import GmailCvImport
+        from modules.offers.models import OfferModel
 
         rows = (
             await session.execute(
@@ -102,10 +105,36 @@ class RecruitmentSessionService:
             count_val = int(cnt or 0)
             result[sid]['total'] += count_val
             st_upper = (st or '').upper()
-            if st_upper == 'ACCEPTED':
-                result[sid]['hired'] += count_val
-            elif st_upper != 'INVALID':
+            if st_upper not in ('ACCEPTED', 'INVALID'):
                 result[sid]['pending'] += count_val
+
+        hired_rows = (
+            await session.execute(
+                select(
+                    CvModel.recruitment_session_id,
+                    func.count(distinct(CvModel.id)).label('hired_cnt'),
+                )
+                .outerjoin(
+                    OfferModel,
+                    (OfferModel.cv_id == CvModel.id)
+                    & (OfferModel.recruitment_session_id == CvModel.recruitment_session_id)
+                    & (OfferModel.status == 'ACCEPTED'),
+                )
+                .where(
+                    CvModel.recruitment_session_id.in_(session_ids),
+                    CvModel.deleted_at.is_(None),
+                    or_(
+                        CvModel.status == CvStatus.HIRED,
+                        OfferModel.id.isnot(None),
+                    ),
+                )
+                .group_by(CvModel.recruitment_session_id)
+            )
+        ).all()
+        for sid, hired_cnt in hired_rows:
+            if sid in result:
+                result[sid]['hired'] = int(hired_cnt or 0)
+
         return result
 
     async def _get_session(self, session, identity: UUID, lock: bool = False):
@@ -680,6 +709,16 @@ class RecruitmentSessionService:
                 for u in hr_rows
                 if str(getattr(u.role, 'value', u.role)).lower() == 'hr'
             ]
+            interviewers = [
+                {
+                    'id': str(u.id),
+                    'fullname': u.fullname or u.email,
+                    'email': u.email,
+                }
+                for u in hr_rows
+                if str(getattr(u.role, 'value', u.role)).lower()
+                in ('technical_interviewer', 'interviewer')
+            ]
             jds = [
                 {
                     'id': str(j.id),
@@ -690,7 +729,7 @@ class RecruitmentSessionService:
                 }
                 for j in jd_rows
             ]
-            return {'jds': jds, 'hrs': hrs}
+            return {'jds': jds, 'hrs': hrs, 'interviewers': interviewers}
 
     async def list_session_cvs(
         self,

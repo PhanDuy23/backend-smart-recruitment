@@ -26,8 +26,31 @@ class UpdateCvInterviewScheduleHandler:
         if entity is None:
             return Err(CvNotFoundError(cv_id))
 
+        fields_set = dto.model_fields_set
+        if dto.interview_schedule is None:
+            next_mode = dto.interview_mode if 'interview_mode' in fields_set else None
+            next_location = (
+                dto.interview_location if 'interview_location' in fields_set else None
+            )
+        else:
+            next_mode = (
+                dto.interview_mode
+                if 'interview_mode' in fields_set
+                else entity.interview_mode
+            )
+            next_location = (
+                dto.interview_location
+                if 'interview_location' in fields_set
+                else entity.interview_location
+            )
+
         updated = entity.update(
-            {'interview_schedule': dto.interview_schedule, 'updated_by': actor_id},
+            {
+                'interview_schedule': dto.interview_schedule,
+                'interview_mode': next_mode,
+                'interview_location': next_location,
+                'updated_by': actor_id,
+            },
         )
         try:
             saved = await self._cv_repo.update(updated)

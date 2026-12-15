@@ -24,8 +24,10 @@ class SortRequestDTO(RequestDTO):
 
 
 class CvFilterRequestDTO(RequestDTO):
+    ids: list[UUID] | None = None
     title: str | None = None
     status: CvStatus | None = None
+    statuses: list[CvStatus] | None = None
     processing_status: CvProcessingStatus | None = None
     cv_level_name: str | None = None
     min_total_months: int | None = None
@@ -72,11 +74,11 @@ class LanguageFilterRequestDTO(RequestDTO):
 
 
 class ListCvsFilterRequestDTO(RequestDTO):
-    """Phiên tuyển dụng — luôn bắt buộc; dùng để resolve JD khi `sort.field` = `jd_cv_similarity`."""
-    recruitment_session_id: UUID
+    """Phiên tuyển dụng (tùy chọn khi xem tổng hợp; bắt buộc khi `sort.field` = `jd_cv_similarity`)."""
+    recruitment_session_id: UUID | None = None
     page: int = Field(1, ge=1)
     page_size: int = Field(20, ge=1, le=100)
-    expand: Literal['summary', 'full'] = 'summary'
+    expand: Literal['basic', 'summary', 'full'] = 'summary'
     sort: SortRequestDTO = Field(default_factory=SortRequestDTO)
     """Cách gộp độ tương đồng cosine giữa các cặp vector JD↔CV: `mean` (mặc định) hoặc `sum`."""
     jd_cv_match_aggregate: Literal['mean', 'sum'] = 'mean'

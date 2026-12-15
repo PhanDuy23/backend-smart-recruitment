@@ -72,6 +72,8 @@ class SQLCvRepository(SQLActiveRepository[Cv, CvModel], CvRepositoryABC):
         model.summary = entity.summary
         model.note = entity.note
         model.interview_schedule = entity.interview_schedule
+        model.interview_mode = entity.interview_mode
+        model.interview_location = entity.interview_location
         model.total_months_of_experience = entity.total_months_of_experience
         model.processing_status = entity.processing_status
         model.status = entity.status

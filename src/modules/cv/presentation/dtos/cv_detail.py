@@ -52,6 +52,8 @@ class CvDetailDTO(EntityResponseDTO):
     summary: str | None
     note: str | None = None
     interview_schedule: str | None = None
+    interview_mode: str | None = None
+    interview_location: str | None = None
     total_months_of_experience: int | None
     processing_status: str
     error_reason: str | None = None

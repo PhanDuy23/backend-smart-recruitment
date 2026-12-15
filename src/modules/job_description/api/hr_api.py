@@ -5,7 +5,7 @@ from uuid import UUID
 
 from dishka import FromDishka
 from dishka.integrations.fastapi import DishkaRoute
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query
 
 from modules.auth.presentation.dependencies import require_hr_manager
 from modules.job_description.dtos import (
@@ -91,6 +91,7 @@ async def update_recruitment_info(
 async def update_status(
     jd_id: UUID,
     dto: UpdateStatusRequest,
+    background_tasks: BackgroundTasks,
     actor: Annotated[User, Depends(require_hr_manager)],
     service: FromDishka[HrManagerJdService],
 ) -> DataResponse[JdResponse]:
@@ -102,7 +103,14 @@ async def update_status(
     - **REQUESTED_CHANGES**  : Yêu cầu HM chỉnh sửa. `reason` bắt buộc.
     """
     return data_response(
-        await _run(service.update_status(actor.id, jd_id, dto))
+        await _run(
+            service.update_status(
+                actor.id,
+                jd_id,
+                dto,
+                background_tasks=background_tasks,
+            )
+        )
     )
 
 

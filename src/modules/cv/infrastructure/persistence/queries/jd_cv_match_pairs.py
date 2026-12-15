@@ -225,7 +225,7 @@ async def build_jd_match_by_cv_id(
     recruitment_session_id: UUID,
     cv_ids: list[UUID],
     aggregate: JdCvMatchAggregate,
-    sort_scores: dict[UUID, tuple[float | None, int]],
+    sort_scores: dict[UUID, tuple[float | None, int]] | None = None,
 ) -> dict[UUID, JdCvMatchDTO]:
     """sort_scores: cv_id -> (score, pair_count) from SQL sort (giữ thứ tự sort)."""
     if not cv_ids:
@@ -238,13 +238,16 @@ async def build_jd_match_by_cv_id(
     agg_label: Literal['mean', 'sum'] = aggregate.value  # type: ignore[assignment]
     for cv_id in cv_ids:
         pairs = build_pairs_for_cv(jd_by_type, cv_grouped.get(cv_id, {}))
-        sql_score, sql_pair_count = sort_scores.get(cv_id, (None, 0))
+        if sort_scores is not None and cv_id in sort_scores:
+            score_val, pair_count = sort_scores[cv_id]
+        else:
+            pair_count, score_val = aggregate_from_pairs(pairs, aggregate)
         out[cv_id] = JdCvMatchDTO(
             jd_id=str(jd_id),
             recruitment_session_id=str(recruitment_session_id),
             aggregate=agg_label,
-            pair_count=sql_pair_count,
-            score=float(sql_score) if sql_score is not None else None,
+            pair_count=pair_count,
+            score=float(score_val) if score_val is not None else None,
             pairs=pairs,
         )
     return out

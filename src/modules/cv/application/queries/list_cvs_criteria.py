@@ -8,6 +8,7 @@ from uuid import UUID
 
 
 class CvListExpand(StrEnum):
+    BASIC = 'basic'
     SUMMARY = 'summary'
     FULL = 'full'
 
@@ -41,8 +42,10 @@ class CvListSortCriteria:
 
 @dataclass(frozen=True)
 class CvFilterCriteria:
+    ids: tuple[UUID, ...] | None = None
     title: str | None = None
     status: str | None = None
+    statuses: tuple[str, ...] | None = None
     processing_status: str | None = None
     cv_level_name: str | None = None
     min_total_months: int | None = None
@@ -97,8 +100,8 @@ class LanguageFilterCriteria:
 
 @dataclass(frozen=True)
 class ListCvsCriteria:
-    """Phiên tuyển dụng (bắt buộc); khi sort theo JD–CV, repository resolve `jd_id` từ session."""
-    recruitment_session_id: UUID
+    """Phiên tuyển dụng (tùy chọn khi liệt kê; khi sort theo JD–CV, repository resolve `jd_id` từ session)."""
+    recruitment_session_id: UUID | None = None
     page: int = 1
     page_size: int = 20
     expand: CvListExpand = CvListExpand.SUMMARY

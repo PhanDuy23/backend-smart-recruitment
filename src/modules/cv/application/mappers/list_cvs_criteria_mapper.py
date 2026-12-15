@@ -27,8 +27,10 @@ def to_list_cvs_criteria(dto: ListCvsFilterRequestDTO) -> ListCvsCriteria:  # no
     if dto.cv is not None:
         c = dto.cv
         cv = CvFilterCriteria(
+            ids=tuple(c.ids) if c.ids else None,
             title=c.title,
             status=c.status.value if c.status else None,
+            statuses=tuple(s.value for s in c.statuses) if c.statuses else None,
             processing_status=c.processing_status.value if c.processing_status else None,
             cv_level_name=c.cv_level_name,
             min_total_months=c.min_total_months,

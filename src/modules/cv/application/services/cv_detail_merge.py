@@ -100,6 +100,8 @@ def merge_cv_detail(
         'summary',
         'note',
         'interview_schedule',
+        'interview_mode',
+        'interview_location',
         'total_months_of_experience',
     )
     for key in scalar_keys:
