@@ -1,12 +1,11 @@
-import io
 import uuid
-import zipfile
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from uuid import UUID
 
 from simple_result import Err, Ok, Result
 
+from modules.cv.application.cv_attachment_validation import validate_cv_attachment_bytes
 from modules.cv.domain.constants import (
     ALLOWED_CV_EXTENSIONS,
     MANUAL_CV_S3_PREFIX,
@@ -25,43 +24,6 @@ from modules.email_cv.storage import S3CvStorage
 _EXT_MAP: dict[str, CvFileType] = {
     ext: CvFileType[ext.lstrip('.').upper()] for ext in ALLOWED_CV_EXTENSIONS
 }
-
-
-def _validate_cv_bytes(content: bytes, suffix: str) -> None:
-    if not content:
-        raise GmailOAuthError('CV is empty or exceeds the file size limit.', 422)
-    if suffix == '.pdf' and not content.startswith(b'%PDF-'):
-        raise GmailOAuthError('Attachment is not a PDF file.', 422)
-    if suffix == '.docx':
-        try:
-            with zipfile.ZipFile(io.BytesIO(content)) as document:
-                if not {'[Content_Types].xml', 'word/document.xml'} <= set(
-                    document.namelist()
-                ):
-                    raise ValueError
-        except (zipfile.BadZipFile, ValueError) as error:
-            raise GmailOAuthError('Attachment is not a DOCX file.', 422) from error
-    if suffix in {'.png', '.jpg', '.jpeg', '.webp'}:
-        from PIL import Image
-
-        try:
-            with Image.open(io.BytesIO(content)) as image:
-                expected = {
-                    '.png': 'PNG',
-                    '.jpg': 'JPEG',
-                    '.jpeg': 'JPEG',
-                    '.webp': 'WEBP',
-                }[suffix]
-                if image.format != expected:
-                    raise ValueError('Image content does not match extension')
-                image.verify()
-        except (
-            OSError,
-            ValueError,
-            SyntaxError,
-            Image.DecompressionBombError,
-        ) as error:
-            raise GmailOAuthError('Attachment is not a valid CV image.', 422) from error
 
 
 def _mime_type(suffix: str) -> str:
@@ -135,7 +97,7 @@ class UploadCvFileHandler:
             return Err(GmailOAuthError('Attachment filename is too long.', 422))
 
         try:
-            _validate_cv_bytes(command.file_content, suffix)
+            validate_cv_attachment_bytes(command.file_content, suffix)
         except GmailOAuthError as error:
             return Err(error)
 

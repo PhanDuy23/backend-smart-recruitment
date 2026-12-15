@@ -28,6 +28,7 @@ from modules.cv.application.services.cv_enrichment import (
 )
 from modules.cv.application.services.extraction_baseline import (
     build_extraction_baseline,
+    extraction_baseline_json_is_unset,
 )
 from modules.cv.application.services.extraction_report_llm import (
     apply_extraction_metrics,
@@ -444,6 +445,15 @@ class UploadAndExtractCvHandler:
                 )
                 baseline_dto = dto.model_copy(update={'id': str(detail.cv.id)})
                 extraction_baseline = build_extraction_baseline(baseline_dto)
+                logger.info(
+                    'extraction_baseline_json ready to persist',
+                    cv_id=str(detail.cv.id),
+                    extraction_baseline_json=extraction_baseline,
+                    work_experience_count=len(
+                        extraction_baseline.get('work_experiences') or []
+                    ),
+                    skill_count=len(extraction_baseline.get('skills') or []),
+                )
                 from sqlalchemy import update as sa_update
 
                 from modules.cv.infrastructure.persistence.models.tables.cv import (
@@ -451,7 +461,7 @@ class UploadAndExtractCvHandler:
                 )
 
                 async with self._db_conn.async_sessionmaker() as session, session.begin():
-                    await session.execute(
+                    structured_result = await session.execute(
                         sa_update(CvModel)
                         .where(CvModel.id == detail.cv.id)
                         .values(
@@ -461,19 +471,36 @@ class UploadAndExtractCvHandler:
                             red_flags=structured['red_flags'],
                         )
                     )
-                    await session.execute(
+                    baseline_result = await session.execute(
                         sa_update(CvModel)
                         .where(
                             CvModel.id == detail.cv.id,
-                            CvModel.extraction_baseline_json.is_(None),
+                            extraction_baseline_json_is_unset(
+                                CvModel.extraction_baseline_json
+                            ),
                         )
                         .values(extraction_baseline_json=extraction_baseline)
                     )
-            except Exception:
+                    logger.info(
+                        'cv snapshot UPDATE rowcount',
+                        cv_id=str(detail.cv.id),
+                        cv_structured_json_rows=structured_result.rowcount,
+                        extraction_baseline_json_rows=baseline_result.rowcount,
+                    )
+                    if baseline_result.rowcount == 0:
+                        logger.warning(
+                            'extraction_baseline_json not written '
+                            '(row already has baseline snapshot)',
+                            cv_id=str(detail.cv.id),
+                        )
+            except Exception as error:
                 logger.warning(
                     'cv_structured_json snapshot could not be saved; '
                     'CV detail is still complete.',
                     cv_id=str(detail.cv.id),
+                    error_type=type(error).__name__,
+                    error=str(error),
+                    exc_info=(type(error), error, error.__traceback__),
                 )
             step = 'depth_evaluation'
             try:

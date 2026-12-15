@@ -5,9 +5,20 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from typing import Any
 
+from sqlalchemy import cast, literal, or_
+from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.sql import ColumnElement
+
 from modules.cv.presentation.dtos.cv_detail import CvDetailDTO
 
 BASELINE_VERSION = 1
+
+_JSONB_JSON_NULL = cast(literal('null'), JSONB)
+
+
+def extraction_baseline_json_is_unset(column) -> ColumnElement[bool]:
+    """True when no baseline snapshot (SQL NULL or JSONB json null from ORM saves)."""
+    return or_(column.is_(None), column == _JSONB_JSON_NULL)
 
 
 def _iso_date(value: Any) -> str | None:

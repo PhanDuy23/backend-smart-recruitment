@@ -144,6 +144,8 @@ def test_corrupt_file_rejected_before_persist(pipeline):
         files={'file': ('broken.pdf', b'not a PDF')},
     )
     assert response.status_code == 422
+    body = response.json()
+    assert 'Phát hiện nội dung' in body['detail']
     assert cvs.all_raw() == []
     assert files.all_raw() == []
 
