@@ -45,6 +45,7 @@ Per project:
 - `technical_focus`: pick from the shared JD↔CV vocabulary `API Design | Database Optimization | High Concurrency | Microservices | Distributed Systems | Message Queue | Event Driven Architecture | Real Time Processing | Data Pipeline | ETL Pipeline | Data Engineering | Data Analysis | Data Visualization | ML Modeling | Computer Vision | Natural Language Processing | Cloud Infrastructure | DevOps | CI/CD | Infrastructure as Code | Security | Frontend | Frontend Performance | Mobile | AR/VR | Game Development | Embedded Systems | Blockchain | Websocket | System Design | Testing | Background Jobs`. Never `[]`.
   Dashboard/BI → `Data Visualization` (not `Frontend`). EDA/statistics → `Data Analysis`. Cleaning/ETL → `ETL Pipeline`. ML training → `ML Modeling`. Image/video processing/OpenCV → `Computer Vision`. NLP/LLM/chatbot → `Natural Language Processing`. Kafka/RabbitMQ → `Message Queue`. K8s/cloud → `Cloud Infrastructure`. Jenkins/GitHub Actions/GitLab CI → `CI/CD`. Terraform/Ansible → `Infrastructure as Code`. Unity/Unreal/game engine → `Game Development`. Firmware/microcontroller/RTOS → `Embedded Systems`. Smart contract/Web3/DeFi → `Blockchain`. WebSocket/Socket.IO/live chat → `Websocket`. Unity AR/VR/XR → `AR/VR`.
 - `skills_used`: raw names ONLY when explicitly named in that project's description/tech stack/responsibilities ("truy vấn SQL" → `SQL`). Forbidden to infer from generic wording ("optimized performance", "worked with data", "collaborated with team"). When in doubt, omit — false additions corrupt scoring.
+- Copy the name even if it already appears in the Skills section. Include: REST/RESTful API/REST endpoints → `RESTful API`; HTML/HTML5; CSS/CSS3/SCSS/CSS Modules; Git (as version control, not just "GitHub URL"); Tailwind / Ant Design / MUI / Bootstrap / Shadcn; Redux / Redux Toolkit / Pinia / Zustand. Do not skip a named library.
 
 ### educations
 - `degree`: `none | college | bachelor | master | phd` (lowercase).
@@ -58,7 +59,7 @@ Includes ALL paid work: full-time, part-time, contract, freelance, AND internshi
 - `employment_type`: `FULL_TIME | PART_TIME | CONTRACT | INTERNSHIP | FREELANCE` (SCREAMING_CASE). Map: Thực tập/Intern→INTERNSHIP · Bán thời gian→PART_TIME · Hợp đồng→CONTRACT · Tự do→FREELANCE · unstated→FULL_TIME.
 - `is_current=true` → `end_date` MUST be `null`. `is_current=false` → `end_date` MUST be set. Current signals: "đến nay", "present", no end date.
 - `domains` + `technical_focus`: same enums as projects. Classify from the company's business and actual work content; outsource/agency companies (FPT, NashTech) → judge by work content, not company. Internal tools/unclear → `["Other"]`. Never `[]`.
-- `skills_used`: same strict rule as projects.
+- `skills_used`: same strict rule as projects (including REST/HTML/CSS/Git/UI libraries named in the bullets).
 
 ### certificates
 - Online course completions (Coursera, Udemy) count.

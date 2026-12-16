@@ -1,0 +1,156 @@
+**Câu trả lời ngắn gọn:** Chấm điểm **đã có cải thiện bước đầu về cấu trúc giải thích và tách bạch lỗi**, nhưng **chưa ổn** để đưa vào vận hành hay xếp hạng tin cậy vì vẫn còn nhiều lỗi logic, sai lệch thứ tự ứng viên so với độ khớp thực tế và lỗi gián đoạn trích xuất (`failed`).
+
+---
+
+### 1. Những điểm đã tốt hơn lần trước
+
+* **Có chi tiết lý do & breakdown phạt từng nhóm:** Thay vì chỉ trả điểm thô khó truy vết, báo cáo đã tách các thành phần như `Thiếu must-have`, `Nhồi từ khóa`, `Thiếu kinh nghiệm`, `Job hopping` cùng điểm từng tiêu chí (`Kỹ năng`, `Chiều sâu KN`, `Domain/focus`, `Học vấn`, `NN/Chứng chỉ`).
+
+
+* **Có đánh giá chiều sâu kinh nghiệm (`exp`):** Đã hiển thị `avg top-k` và trạng thái đánh giá thay vì bỏ trống hoàn toàn như trước.
+
+
+* **Ứng viên khớp cao nhất vẫn đứng #1:** **Phạm Minh Khoa** (bộ CV khớp 100%) xếp hạng #1 với `final_score = 59.50` (`weighted_sum = 60.86`, phạt nhẹ `-1.4`).
+
+
+
+---
+
+### 2. Các vấn đề lớn khiến kết quả chưa ổn
+
+* **Xếp hạng đảo lộn mạnh so với mức độ khớp thực tế (100% → 10%):**
+* **Nguyễn Thảo Vy** (mẫu khớp 90%, có 1.5 năm KN React 18, TypeScript, Vite, Tailwind, Ant Design, Redux Toolkit) rơi xuống **#4 (`17.06`)** do bị trừ `-30.0` điểm thiếu `nextjs`, `restfulapi`, `websocket`.
+
+
+* **Trần Đức Anh** (mẫu khớp 80%, 1 năm 2 tháng KN ReactJS + TS + Redux Toolkit + MUI) rơi xuống **#7 (`5.47`)** vì bị trừ `-30.0` must-have và `-5.0` "Nhồi từ khóa", thấp hơn cả **Hoàng Gia Bảo** (#6, `9.64`, Java Backend) và **Bùi Ngọc Lan** (#5, `12.67`, thực tập/Fresher).
+
+
+
+
+* **Có CV lỗi trích xuất (`failed`) nhưng vẫn tính điểm xếp hạng:**
+* **Bùi Ngọc Lan** (#5, `12.67`) và **Đặng Thu Hương** (#10, `0.00`) có `processing_status: failed` (`Extraction was interrupted`), nhưng vẫn nằm trong bảng xếp hạng với điểm số cụ thể thay vì được gắn cờ lỗi/cần chạy lại.
+
+
+
+
+* **Mẫu số `must-have` và mức phạt thiếu kỹ năng không nhất quán:**
+* Cùng một JD nhưng tổng số must-have lúc là `/11` (Khoa, Nam, Hương), lúc là `/9` (Vy, Bảo, Đức Anh, Tâm, Mai Anh).
+
+
+* Mức phạt thiếu must-have nhảy thiếu quy luật: thiếu `restfulapi` trừ `-1.36` (Khoa), thiếu 6 mục trừ `-8.18` (Huy), thiếu 3 mục lại trừ `-30.0` (Vy, Đức Anh), còn thiếu cả 11 mục như Hương chỉ bị trừ `-15.0`.
+
+
+
+
+* **Gán nhầm phạt "Nhồi từ khóa" và "Job hopping":**
+* Các CV như Ngô Thanh Tâm (UI/UX Designer) hay Đặng Thu Hương (Digital Marketing) không có dấu hiệu nhồi từ khóa kỹ thuật Frontend nhưng vẫn bị trừ `-5.0` đến `-12.0`.
+
+
+* Vũ Thị Mai Anh (3 tháng thực tập + 4 tháng Fresher = 7 tháng) bị trừ `-7.0` vì `Job hopping` — chưa phản ánh đúng thực tế Junior/Fresher.
+
+
+
+
+* **Điểm `Học vấn` và `NN/Chứng chỉ` gần như cố định bất chấp chênh lệch CV:**
+* Gần như mọi CV đều có `lang=100.0, cert=75.0 → 90.0` và mức nền học vấn `85.00`, kể cả khi CV ghi tiếng Anh giao tiếp cơ bản, TOEIC 480 hay trái ngành.
+
+
+
+
+
+---
+
+### 3. Bảng đối chiếu nhanh thứ tự hiện tại vs kỳ vọng
+
+| Thứ tự hiện tại | Ứng viên | Điểm hiện tại | Trạng thái | Nhận xét nhanh |
+| --- | --- | --- | --- | --- |
+| **#1** | PHẠM MINH KHOA | `59.50` | completed | Đúng top 1, nhưng điểm 59.50 hơi thấp so với mức độ khớp đầy đủ.
+
+ |
+| **#2** | LÊ HOÀNG NAM | `27.08` | completed | Đẩy lên quá cao so với Thảo Vy và Đức Anh do bị trừ nhẹ hơn.
+
+ |
+| **#3** | ĐỖ QUANG HUY | `23.12` | completed | Chuyên Vue/Nuxt (chưa có React) nhưng xếp trên cả Thảo Vy và Đức Anh.
+
+ |
+| **#4** | NGUYỄN THẢO VY | `17.06` | completed | Bị phạt `-30.0` quá nặng dù stack React + TS + Redux rất sát JD.
+
+ |
+| **#5** | BÙI NGỌC LAN | `12.67` | **failed** | Lỗi trích xuất nhưng vẫn có điểm và vượt qua nhiều CV hoàn chỉnh hơn.
+
+ |
+| **#6** | HOÀNG GIA BẢO | `9.64` | completed | Backend Java nhưng điểm `Chiều sâu KN` (`57.00`) cao hơn cả ứng viên FE.
+
+ |
+| **#7** | TRẦN ĐỨC ANH | `5.47` | completed | Bị phạt chồng `-30.0` và `-5.0` khiến điểm tụt bất thường.
+
+ |
+| **#8** | NGÔ THANH TÂM | `0.40` | completed | UI/UX Designer; bị trừ `-12.0` nhồi từ khóa không sát thực tế.
+
+ |
+| **#9** | VŨ THỊ MAI ANH | `0.00` | completed | Bị gán `Job hopping` (-7.0) và đưa về 0.00 dù có kinh nghiệm React/Tailwind.
+
+ |
+| **#10** | ĐẶNG THU HƯƠNG | `0.00` | **failed** | Đúng nhóm điểm thấp nhất nhưng trạng thái `failed` cần xử lý retry/cờ lỗi.
+
+ |
+
+---
+
+### 4. Hướng ưu tiên sửa tiếp
+
+1. **Chặn/gắn cờ CV `failed`:** Không chấm điểm ranking chính thức khi `processing_status != completed`; tự động đưa vào hàng đợi retry hoặc báo lỗi trích xuất.
+
+
+2. **Chuẩn hóa danh sách must-have & công thức phạt:** Giữ thống nhất một tập tiêu chí bắt buộc cho cùng một JD; giới hạn trần phạt theo từng nhóm (ví dụ cap phạt thiếu must-have theo tỷ lệ thiếu) để tránh "rớt vực" `-30.0` chỉ vì thiếu 1–2 thư viện phụ.
+
+
+3. **Rà lại rule `keyword stuffing`, `job hopping`, `edu` và `lang_cert`:** Chỉ kích hoạt phạt nhồi từ khóa khi có bằng chứng rõ ràng, phân biệt Fresher/thực tập với nhảy việc liên tục, và bám sát dữ liệu thực tế trên từng CV cho học vấn/ngoại ngữ.
+
+Những con điểm lệch nhiều trong báo cáo chủ yếu xuất phát từ **5 nguyên nhân kỹ thuật và logic chấm điểm** sau đây:
+
+### 1. Công thức phạt thiếu `must-have` bị "nhảy nấc" và vượt trội hoàn toàn so với `weighted_sum`
+
+* Cùng thiếu 3 mục `must-have` (`nextjs`, `restfulapi`, `websocket`), **Nguyễn Thảo Vy** bị phạt tới **`-30.0`**, trong khi **Lê Hoàng Nam** thiếu 4 mục (`nextjs`, `restfulapi`, `websocket`, `or:Styling Libraries`) chỉ bị phạt **`-5.5`**.
+
+
+* Ngược lại, **Đặng Thu Hương** thiếu cả 11 mục `must-have` nhưng lại chỉ bị phạt **`-15.0`** (ít hơn cả Thảo Vy và Đức Anh).
+
+
+* Khi mức phạt chạm ngưỡng `-30.0` đến `-42.0` trong khi `weighted_sum` chỉ khoảng `30`–`47`, điểm cuối (`final_score`) bị kéo sập mạnh hoặc ép về `0.00`, làm mất tính phân tầng mượt mà giữa các ứng viên.
+
+
+
+### 2. Tổng số `must-have` của cùng một JD bị tính không đồng nhất giữa các lần chạy
+
+* Một số CV được đánh giá trên mẫu số **`/11`** (Phạm Minh Khoa, Lê Hoàng Nam, Đặng Thu Hương), nhưng nhiều CV khác lại tính trên mẫu số **`/9`** (Nguyễn Thảo Vy, Hoàng Gia Bảo, Trần Đức Anh, Ngô Thanh Tâm, Vũ Thị Mai Anh).
+
+
+* Sự thiếu nhất quán này làm sai lệch tỷ lệ phần trăm đáp ứng kỹ năng và kéo theo sự chênh lệch cách tính phạt/điểm giữa các CV cùng bộ dữ liệu.
+
+
+
+### 3. Quy tắc "Nhồi từ khóa" và "Job hopping" kích hoạt sai ngữ cảnh
+
+* **Nhồi từ khóa (`-5.0` đến `-12.0`):** Xuất hiện ở cả CV UI/UX Designer (Ngô Thanh Tâm `-12.0`), Digital Marketing (Đặng Thu Hương `-12.0`), hay Frontend React/TS (Trần Đức Anh `-5.0`) dù nội dung CV không có dấu hiệu spam từ khóa.
+
+
+* **Job hopping (`-7.0`):** Vũ Thị Mai Anh chỉ có 3 tháng thực tập và 4 tháng làm việc chính thức (tổng 7 tháng), nhưng bị gắn cờ nhảy việc và kéo điểm về `0.00`.
+
+
+
+### 4. Điểm `Chiều sâu KN` (`exp`) đo theo thời lượng/mức độ tổng quát thay vì mức độ liên quan tới JD Frontend
+
+* **Hoàng Gia Bảo** (làm Java Spring Boot Backend) đạt `Chiều sâu KN = 57.00` — cao hơn cả **Phạm Minh Khoa** (`48.83`), **Nguyễn Thảo Vy** (`36.00`) và **Trần Đức Anh** (`33.40`).
+
+
+* Khi tiêu chí này chiếm trọng số lớn (`0.35`) mà không lọc/trọng số theo đúng domain Frontend/React, các CV lệch stack hoặc trái ngành dễ có `weighted_sum` cao bất thường trước khi bị trừ phạt.
+
+
+
+### 5. CV lỗi trích xuất (`failed`) vẫn đi qua bước chấm điểm và điểm `Học vấn` / `NN/Chứng chỉ` bị gán mặc định cao
+
+* **Bùi Ngọc Lan** (`12.67`) và **Đặng Thu Hương** (`0.00`) có `processing_status = failed` (`Extraction was interrupted`), tức dữ liệu trích xuất chưa hoàn chỉnh nhưng vẫn ra điểm số và xếp hạng.
+
+
+* Phần lớn CV đều nhận `lang=100.0, cert=75.0 → 90.0` và mức nền học vấn `85.00` bất kể trình độ tiếng Anh hay chuyên ngành thực tế trên CV, tạo ra một "lớp đệm điểm" gần như giống nhau cho mọi hồ sơ.

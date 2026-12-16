@@ -38,7 +38,7 @@ Read the raw job description text in the user message and return ONE JSON object
   - must: "yêu cầu / bắt buộc / required / must / cần có / mandatory" or unclear → `must_have_skills`.
   - nice to have: "ưu tiên / là lợi thế / nice to have / preferred / plus / bonus" → `nice_to_have_skills`.
 - Each entry: `{"name": string, "canonical": string|null, "min_proficiency": enum|null}` (nice-to-have has no proficiency).
-- `canonical`: lowercase, no diacritics, no special chars. PostgreSQL→`postgresql` · C#→`csharp` · .NET Core/ASP.NET→`dotnet` · ReactJS/React.js→`react` · Node.js→`nodejs` · Vue.js→`vuejs` · AWS→`aws` · Google Cloud/GCP→`gcp` · Go/Golang→`golang` · CI/CD→`cicd`. Unknown → lowercase name without spaces. The backend re-checks canonicals against the shared synonym table used by the CV pipeline.
+- `canonical`: lowercase, no diacritics, no special chars. Must match the **CV synonym vocabulary** (backend re-checks): PostgreSQL→`postgresql` · C#→`csharp` · .NET Core/ASP.NET→`dotnet` · ReactJS/React.js→`react` · Node.js→`nodejs` · Vue.js/Vue→`vue` · AWS→`aws` · Google Cloud/GCP→`gcp` · Go/Golang→`golang` · CI/CD→`cicd` · REST/RESTful API→`rest_api` (NEVER `restfulapi`) · HTML/HTML5→`html` (NEVER `html5`) · CSS/CSS3→`css` (NEVER `css3`) · Git→`git` · Tailwind→`tailwind` · Ant Design→`ant_design` · MUI/Material UI→`material_ui` · Redux/Redux Toolkit→`redux` · Pinia→`pinia`. Unknown → lowercase name without spaces.
 - **AND requirements** (REST, SQL, Git, teamwork tools everyone must have) → `must_have_skills` only.
 - **OR / alternative stacks** ("C#/.NET hoặc Java/Spring hoặc Python/FastAPI" — candidate needs ONE stack): do **NOT** put every stack into `must_have_skills`. Use `skill_or_groups`:
   - `group_name`: short label (e.g. `Backend Stack`)
@@ -46,6 +46,8 @@ Read the raw job description text in the user message and return ONE JSON object
   - `options`: each option is an array of related `canonical` tokens for that branch (e.g. `["csharp","dotnet"]`, `["java","spring"]`, `["python","fastapi"]`).
   - Put only **cross-cutting** skills (API, database, Git, English…) in `must_have_skills`.
 - Small pairwise OR ("FastAPI hoặc Django"): still prefer `skill_or_groups` with two single-item options; only if the JD has no other OR groups, you may use one entry in `must_have_skills` and the other in `nice_to_have_skills`.
+- Frontend/UI alternatives ("Tailwind hoặc MUI hoặc Ant Design", "Redux hoặc Zustand") → `skill_or_groups` (`Styling Libraries` / `State Management`), not AND `must_have_skills`.
+- Ecosystem extras around the **primary** stack (Next.js / Nuxt when the role is React/Vue, WebSocket, generic REST/HTTP) go to `nice_to_have_skills` unless the JD explicitly says they are bắt buộc / required / must-have. Do not AND them with the core language + main framework.
 - `min_proficiency` enum: `basic | working | strong | null`.
   hiểu biết/basic knowledge/familiar→basic · kinh nghiệm/experience/working knowledge→working · thành thạo/proficient/expert/strong→strong · unstated→null.
 

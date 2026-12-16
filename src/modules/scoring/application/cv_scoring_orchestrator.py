@@ -21,6 +21,7 @@ from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from modules.cv.domain.enums import CvProcessingStatus
 from modules.scoring.application.context_builder import (
     build_cv_context,
     build_jd_context,
@@ -30,6 +31,12 @@ from modules.scoring.domain.interfaces import IScoringService
 from modules.scoring.domain.models import ScoringInput, ScoringResult
 
 logger = logging.getLogger(__name__)
+
+
+def is_cv_ready_for_scoring(processing_status: object) -> bool:
+    """Chỉ chấm ranking khi extract đã hoàn tất."""
+    value = getattr(processing_status, 'value', processing_status)
+    return str(value).lower() == CvProcessingStatus.COMPLETED.value
 
 
 def _serialize_result(result: ScoringResult) -> dict:
@@ -185,6 +192,9 @@ class CvScoringOrchestrator:
             {
                 'position': w.position,
                 'company_name': w.company_name,
+                'employment_type': (
+                    w.employment_type.value if w.employment_type else None
+                ),
                 'duration_months': w.duration_months,
                 'skills_canonical': w.skills_canonical or [],
                 'domains': w.domains or [],
@@ -329,6 +339,25 @@ class CvScoringOrchestrator:
         Không raise — caller nên bọc bằng try/except và log warning khi None.
         """
         from modules.cv.infrastructure.persistence.models.tables.cv import CvModel
+
+        cv_row: CvModel | None = await session.get(CvModel, cv_id)
+        if cv_row is None:
+            logger.warning('scoring: cv_id=%s not found', cv_id)
+            return None
+
+        if not is_cv_ready_for_scoring(cv_row.processing_status):
+            await session.execute(
+                update(CvModel)
+                .where(CvModel.id == cv_id)
+                .values(final_score=None, score=None)
+            )
+            await session.flush()
+            logger.info(
+                'scoring: skip cv_id=%s status=%s; cleared leftover score',
+                cv_id,
+                cv_row.processing_status,
+            )
+            return None
 
         scoring_input = await self.load_scoring_input(cv_id, session)
         if scoring_input is None:

@@ -26,6 +26,9 @@
   "storybook": "frontend",
   "javascript": "frontend",
   "typescript": "frontend",
+  "redux": "frontend",
+  "pinia": "frontend",
+  "zustand": "frontend",
 
   "dotnet": "backend",
   "csharp": "backend",

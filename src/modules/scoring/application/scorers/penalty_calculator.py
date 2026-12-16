@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 from modules.scoring.application.skill_requirements import (
-    count_missing_units,
+    jd_target_canonicals,
     missing_requirement_labels,
     resolve_skill_requirements,
+    weighted_missing_units,
 )
 from modules.scoring.domain.constants import (
     EXP_RANGE_PENALTY_THRESHOLD_MONTHS,
+    JOB_HOPPING_MIN_FORMAL_MONTHS,
     KEYWORD_STUFFING_HEAVY_THRESHOLD,
     KEYWORD_STUFFING_THRESHOLD,
     PENALTY_EMPLOYMENT_GAP,
@@ -32,6 +34,8 @@ _LANG_LEVEL_ORDER = [
     'beginner', 'elementary', 'intermediate', 'advanced', 'fluent', 'native',
 ]
 _EMPLOYMENT_GAP_THRESHOLD_MONTHS = 6
+_INTERNSHIP_TYPES = frozenset({'INTERNSHIP', 'PART_TIME'})
+_INTERN_POSITION_HINTS = ('intern', 'thực tập', 'thuc tap')
 
 
 def _degree_rank(degree: str | None) -> int:
@@ -57,6 +61,50 @@ def _best_cv_degree_rank(educations: list[dict]) -> int:
     return best
 
 
+def _is_internship_work(item: dict) -> bool:
+    emp = str(item.get('employment_type') or '').upper()
+    if emp in _INTERNSHIP_TYPES:
+        return True
+    position = str(item.get('position') or '').lower()
+    return any(hint in position for hint in _INTERN_POSITION_HINTS)
+
+
+def _job_hopping_applies(cv: CvScoringContext) -> bool:
+    if not cv.job_hopping_detected:
+        return False
+    if cv.total_months_of_experience < JOB_HOPPING_MIN_FORMAL_MONTHS:
+        return False
+    short_formal = 0
+    for item in cv.work_experiences:
+        if _is_internship_work(item):
+            continue
+        months = item.get('duration_months')
+        if months is not None and 0 < months < 12:
+            short_formal += 1
+    if cv.work_experiences and short_formal < 2:
+        return False
+    return True
+
+
+def _jd_keyword_stuffing_ratio(cv: CvScoringContext, jd: JdScoringContext) -> float:
+    jd_skills = {
+        c.lower()
+        for c in jd_target_canonicals(
+            jd.must_have_skills, jd.skill_or_groups, jd.nice_to_have_skills,
+        )
+        if c
+    }
+    if not jd_skills:
+        return 0.0
+    proven = {c.lower() for c in cv.proven_skills}
+    declared = {c.lower() for c in cv.declared_only_skills}
+    claimed = (proven | declared) & jd_skills
+    if not claimed:
+        return 0.0
+    declared_jd = declared & jd_skills
+    return len(declared_jd) / len(claimed)
+
+
 class PenaltyCalculator(IPenaltyCalculator):
 
     def calculate(
@@ -71,10 +119,10 @@ class PenaltyCalculator(IPenaltyCalculator):
         missing_skills = missing_requirement_labels(
             resolved, cv.proven_skills, cv.declared_only_skills,
         )
-        missing_units = count_missing_units(
-            resolved, cv.proven_skills, cv.declared_only_skills,
+        missing_weight = weighted_missing_units(
+            resolved, cv.proven_skills, cv.declared_only_skills, jd.role,
         )
-        missing_ratio = missing_units / resolved.total_units
+        missing_ratio = missing_weight / resolved.total_units
 
         detail.missing_must_have_skills = missing_skills
         detail.missing_must_have_penalty = round(
@@ -130,14 +178,14 @@ class PenaltyCalculator(IPenaltyCalculator):
             30.0,
         )
 
-        if cv.job_hopping_detected:
+        if _job_hopping_applies(cv):
             detail.job_hopping_penalty = PENALTY_JOB_HOPPING
 
         if cv.employment_gaps_months > _EMPLOYMENT_GAP_THRESHOLD_MONTHS:
             detail.employment_gap_penalty = PENALTY_EMPLOYMENT_GAP
 
-        ratio = cv.keyword_stuffing_ratio
         if cv.depth_evaluation_complete:
+            ratio = _jd_keyword_stuffing_ratio(cv, jd)
             if ratio > KEYWORD_STUFFING_HEAVY_THRESHOLD:
                 detail.keyword_stuffing_penalty = PENALTY_KEYWORD_STUFFING_HEAVY
             elif ratio > KEYWORD_STUFFING_THRESHOLD:

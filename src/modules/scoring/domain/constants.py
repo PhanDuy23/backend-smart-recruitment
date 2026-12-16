@@ -104,6 +104,12 @@ EXP_DEPTH_ALL_WEIGHT: Final[float] = 0.40
 DEPTH_EVAL_FALLBACK_SCORE: Final[float] = 2.0       # trên thang 1–5
 DEPTH_EVAL_FALLBACK_OWNERSHIP: Final[str] = 'Executor'  # mức thấp nhất
 
+# Hệ số overlap skill item vs JD (Java/UI không được điểm sâu ngang Frontend)
+EXP_STACK_RELEVANCE_FLOOR: Final[float] = 0.25
+EXP_STACK_RELEVANCE_SPAN: Final[float] = 0.75
+EXP_STACK_RELEVANCE_NO_ITEM_SKILLS_ALIGNED: Final[float] = 0.70
+EXP_STACK_RELEVANCE_NO_ITEM_SKILLS: Final[float] = 0.25
+
 # Ngưỡng thiếu experience_range để bắt đầu tính penalty (tháng)
 EXP_RANGE_PENALTY_THRESHOLD_MONTHS: Final[int] = 6
 
@@ -120,7 +126,10 @@ FOCUS_MATCH_WEIGHT: Final[float] = 0.40    # tỷ lệ technical_focus JD đư�
 # ===========================================================================
 
 # Must-have skills — tỷ lệ thiếu * trần (tránh phạt cứng chồng S_tech)
-PENALTY_MAX_MISSING_SKILLS: Final[float] = 15.0
+PENALTY_MAX_MISSING_SKILLS: Final[float] = 10.0
+
+# Job hopping: không gắn cờ khi thâm niên formal còn quá ngắn
+JOB_HOPPING_MIN_FORMAL_MONTHS: Final[int] = 12
 
 # Experience range (tính sau khi vượt EXP_RANGE_PENALTY_THRESHOLD_MONTHS)
 PENALTY_PER_MONTH_BELOW_MIN_EXP: Final[float] = 1.0
@@ -133,7 +142,7 @@ PENALTY_HARD_CONSTRAINT_VIOLATION: Final[float] = 15.0
 PENALTY_JOB_HOPPING: Final[float] = 7.0
 PENALTY_EMPLOYMENT_GAP: Final[float] = 5.0
 
-# Keyword stuffing — ratio = declared_only / total_skills_listed
+# Keyword stuffing — ratio = JD-claimed declared_only / JD-claimed listed
 KEYWORD_STUFFING_THRESHOLD: Final[float] = 0.50        # bắt đầu phạt
 PENALTY_KEYWORD_STUFFING_MILD: Final[float] = 5.0
 KEYWORD_STUFFING_HEAVY_THRESHOLD: Final[float] = 0.75  # phạt nặng hơn
