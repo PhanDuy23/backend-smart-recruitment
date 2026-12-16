@@ -10,7 +10,11 @@ Thứ tự thực hiện:
 
 from __future__ import annotations
 
-from modules.scoring.domain.constants import PENALTY_MAX_TOTAL
+from modules.scoring.domain.constants import (
+    PENALTY_LOW_TECH_MIN_FACTOR,
+    PENALTY_LOW_TECH_SKILL_THRESHOLD,
+    PENALTY_MAX_TOTAL,
+)
 from modules.scoring.domain.interfaces import (
     IDomainScorer,
     IEducationScorer,
@@ -255,6 +259,14 @@ class ScoringService(IScoringService):
 
         # Penalty
         penalty = self._penalty_calc.calculate(cv, jd)
+        if s_tech < PENALTY_LOW_TECH_SKILL_THRESHOLD:
+            factor = max(PENALTY_LOW_TECH_MIN_FACTOR, s_tech / PENALTY_LOW_TECH_SKILL_THRESHOLD)
+            penalty.missing_must_have_penalty = round(
+                penalty.missing_must_have_penalty * factor, 2,
+            )
+            penalty.keyword_stuffing_penalty = round(
+                penalty.keyword_stuffing_penalty * factor, 2,
+            )
         capped_penalty = min(penalty.total, PENALTY_MAX_TOTAL)
 
         # Aggregate

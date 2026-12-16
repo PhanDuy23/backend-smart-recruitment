@@ -10,13 +10,14 @@ from __future__ import annotations
 
 from datetime import date
 
+from modules.scoring.application.lang_match import (
+    best_cv_lang_rank_for_requirement,
+    jd_language_matches_cv_name,
+    lang_rank as _lang_rank,
+)
 from modules.scoring.domain.constants import DEFAULT_SCORE_NO_LANG_CERT
 from modules.scoring.domain.interfaces import ILangCertScorer
 from modules.scoring.domain.models import CvScoringContext, JdScoringContext
-
-_LANG_LEVEL_ORDER = [
-    'beginner', 'elementary', 'intermediate', 'advanced', 'fluent', 'native',
-]
 
 _LANG_WEIGHT = 0.60
 _CERT_WEIGHT = 0.40
@@ -32,15 +33,6 @@ _LANG_BONUS_PREFERRED = 3.0
 _LANG_PREFERRED_BASE = 50.0
 _LANG_PREFERRED_MET = 35.0
 _LANG_PREFERRED_PARTIAL = 15.0
-
-
-def _lang_rank(level: str | None) -> int:
-    if not level:
-        return -1
-    try:
-        return _LANG_LEVEL_ORDER.index(level.lower())
-    except ValueError:
-        return -1
 
 
 def _is_cert_expired(cert: dict) -> bool:
@@ -100,19 +92,15 @@ class LangCertScorer(ILangCertScorer):
             if req_type == 'none':
                 continue
 
-            lang_name = (lang_req.get('language') or '').lower()
+            lang_name = lang_req.get('language') or ''
             jd_rank = _lang_rank(lang_req.get('min_level'))
-
-            # Tìm mức tốt nhất của ngôn ngữ này trong CV
-            cv_rank = -1
+            cv_rank = best_cv_lang_rank_for_requirement(lang_name, cv.languages)
             cv_level_found = None
             for cv_lang in cv.languages:
-                name = (cv_lang.get('language_name') or cv_lang.get('language') or '').lower()
-                if lang_name in name or name in lang_name:
-                    r = _lang_rank(cv_lang.get('proficiency'))
-                    if r > cv_rank:
-                        cv_rank = r
-                        cv_level_found = cv_lang.get('proficiency')
+                name = cv_lang.get('language_name') or cv_lang.get('language') or ''
+                if jd_language_matches_cv_name(lang_name, name):
+                    cv_level_found = cv_lang.get('proficiency')
+                    break
 
             met = cv_rank >= jd_rank if jd_rank >= 0 else cv_rank >= 0
 

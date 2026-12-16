@@ -1,0 +1,50 @@
+GT 50 matched 50 unmatched 0
+
+Spearman(final_score, gt_pct): 0.5952
+Spearman(final_score, relevance): 0.5637
+Kendall(final_score, gt_pct): 0.5153
+NDCG@5/10/20: 0.7808 0.8856 0.8808
+MRR (first rel>=2): 1.0
+Scored-only N= 43 Spearman: 0.834
+
+--- Top-10 expert (pct) vs system rank ---
+GT# 1 pct=100 | sys # 1 score=57.41 | Nguyễn Minh Khôi
+GT# 2 pct= 96 | sys # 8 score=32.33 | Trần Thảo Linh
+GT# 3 pct= 94 | sys # 6 score=37.39 | Lê Quang Huy
+GT# 4 pct= 92 | sys # 5 score=38.89 | Phạm Hoàng Nam
+GT# 5 pct= 90 | sys # 7 score=32.38 | Vũ Khánh Huyền
+GT# 6 pct= 88 | sys #12 score=20.26 | Đặng Quốc Bảo
+GT# 7 pct= 86 | sys # 4 score=40.21 | Hoàng Minh Tú
+GT# 8 pct= 85 | sys #10 score=30.19 | Bùi Đức Thịnh
+GT# 9 pct= 82 | sys # 3 score=40.91 | Ngô Gia Kiệt
+GT#10 pct= 80 | sys #45 score=None | Đỗ Phương Anh
+
+--- Top-10 system ---
+sys # 1 score=57.41 | GT# 1 pct=100 | Nguyễn Minh Khôi
+sys # 2 score=44.67 | GT#11 pct= 78 | Trịnh Hải Đăng
+sys # 3 score=40.91 | GT# 9 pct= 82 | Ngô Gia Kiệt
+sys # 4 score=40.21 | GT# 7 pct= 86 | Hoàng Minh Tú
+sys # 5 score=38.89 | GT# 4 pct= 92 | Phạm Hoàng Nam
+sys # 6 score=37.39 | GT# 3 pct= 94 | Lê Quang Huy
+sys # 7 score=32.38 | GT# 5 pct= 90 | Vũ Khánh Huyền
+sys # 8 score=32.33 | GT# 2 pct= 96 | Trần Thảo Linh
+sys # 9 score=31.71 | GT#17 pct= 69 | Tạ Minh Quân
+sys #10 score=30.19 | GT# 8 pct= 85 | Bùi Đức Thịnh
+
+--- Expert top-15 (stt) but system rank > 12 ---
+GT #10 Đỗ Phương Anh: sys rank 45 score None
+GT #12 Lương Minh Châu: sys rank 46 score None
+GT #14 Đinh Văn Long: sys rank 17 score 1.89
+GT #15 Nguyễn Ngọc Diệp: sys rank 14 score 11.38
+
+--- System top-12 but expert stt > 15 ---
+sys #9 GT #17 pct=69 Tạ Minh Quân
+
+Failed extract (GT): 7
+  GT#10 pct=80 Đỗ Phương Anh
+  GT#12 pct=76 Lương Minh Châu
+  GT#16 pct=70 Võ Thành Trung
+  GT#28 pct=49 Đặng Hải Nam
+  GT#32 pct=43 Đỗ Tuấn Kiệt
+  GT#33 pct=42 Ngô Thị Mai Hương
+  GT#35 pct=40 Phạm Minh Tuấn

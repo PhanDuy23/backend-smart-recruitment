@@ -126,7 +126,7 @@ FOCUS_MATCH_WEIGHT: Final[float] = 0.40    # tỷ lệ technical_focus JD đư�
 # ===========================================================================
 
 # Must-have skills — tỷ lệ thiếu * trần (tránh phạt cứng chồng S_tech)
-PENALTY_MAX_MISSING_SKILLS: Final[float] = 10.0
+PENALTY_MAX_MISSING_SKILLS: Final[float] = 7.0
 
 # Job hopping: không gắn cờ khi thâm niên formal còn quá ngắn
 JOB_HOPPING_MIN_FORMAL_MONTHS: Final[int] = 12
@@ -136,20 +136,27 @@ PENALTY_PER_MONTH_BELOW_MIN_EXP: Final[float] = 1.0
 PENALTY_MAX_EXP_RANGE: Final[float] = 15.0
 
 # Hard constraint violations (is_strict education, required language/cert)
-PENALTY_HARD_CONSTRAINT_VIOLATION: Final[float] = 15.0
+PENALTY_HARD_CONSTRAINT_VIOLATION: Final[float] = 10.0
+PENALTY_HARD_CONSTRAINT_MAX: Final[float] = 20.0
 
 # Red flags
-PENALTY_JOB_HOPPING: Final[float] = 7.0
-PENALTY_EMPLOYMENT_GAP: Final[float] = 5.0
+PENALTY_JOB_HOPPING: Final[float] = 5.0
+PENALTY_EMPLOYMENT_GAP: Final[float] = 4.0
 
 # Keyword stuffing — ratio = JD-claimed declared_only / JD-claimed listed
 KEYWORD_STUFFING_THRESHOLD: Final[float] = 0.50        # bắt đầu phạt
-PENALTY_KEYWORD_STUFFING_MILD: Final[float] = 5.0
+PENALTY_KEYWORD_STUFFING_MILD: Final[float] = 3.0
 KEYWORD_STUFFING_HEAVY_THRESHOLD: Final[float] = 0.75  # phạt nặng hơn
-PENALTY_KEYWORD_STUFFING_HEAVY: Final[float] = 12.0
+PENALTY_KEYWORD_STUFFING_HEAVY: Final[float] = 8.0
+# Bỏ qua stuffing khi đã thiếu must-have nặng (tránh chồng phạt với S_tech thấp)
+KEYWORD_STUFFING_SKIP_MISSING_RATIO: Final[float] = 0.70
+
+# Giảm phạt skill/stuffing khi S_tech đã phản ánh fit kém
+PENALTY_LOW_TECH_SKILL_THRESHOLD: Final[float] = 30.0
+PENALTY_LOW_TECH_MIN_FACTOR: Final[float] = 0.45
 
 # Trần tổng penalty
-PENALTY_MAX_TOTAL: Final[float] = 45.0
+PENALTY_MAX_TOTAL: Final[float] = 32.0
 
 # ===========================================================================
 # [DEFAULTS] Điểm mặc định khi JD không yêu cầu tiêu chí

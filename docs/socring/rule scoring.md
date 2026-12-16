@@ -118,18 +118,18 @@ Mục tiêu là phân biệt ứng viên **thực sự dùng kỹ năng trong c�
 Khác với các thành phần $S_i$ (được nhân với trọng số $w_i$), $P_{\text{penalty}}$ là **điểm trừ trực tiếp** sau khi tính tổng có trọng số nhằm xử lý các rủi ro thực tế hoặc điều kiện bắt buộc không đạt.
 
 * **Các nguồn tạo penalty (tính bằng code Python):**
-  1. **Thiếu `must_have_skills`:** `weighted_missing / total_units * 10` (trần nhóm `10`). Unit hoàn toàn missing (không proven, không declared). Trên JD Frontend, skill ngoài core (language + framework chính) có trọng số `0.5`. Nhóm `skill_or_groups` (OR) tính 1 unit; nhánh không chọn không đưa vào missing.
+  1. **Thiếu `must_have_skills`:** `weighted_missing / total_units * 7` (trần nhóm `7`). Unit hoàn toàn missing (không proven, không declared). Trên JD Frontend, skill ngoài core (language + framework chính) có trọng số `0.5`. Nhóm `skill_or_groups` (OR) tính 1 unit; nhánh không chọn không đưa vào missing. Khi $S_{\text{tech}} < 30$, phạt nhóm skill/stuffing nhân thêm hệ số (tối thiểu `0.45`).
   2. **Lệch `experience_range`:** Chỉ `min_experience_months`. Phần thiếu **sau** ngưỡng `EXP_RANGE_PENALTY_THRESHOLD_MONTHS = 6` → trừ `1` điểm/tháng, trần `15`. `max_experience_months` **chưa** xử lý trong code.
-  3. **Vi phạm hard constraint (penalty):** Mỗi vi phạm trừ `15`, trần nhóm `30`. Trong code hiện tại:
-     * `languages` với `requirement_type = required` và CV không đạt `min_level`.
+  3. **Vi phạm hard constraint (penalty):** Mỗi vi phạm trừ `10`, trần nhóm `20`. Trong code hiện tại:
+     * `languages` với `requirement_type = required` và CV không đạt `min_level` (proficiency; TOEIC ≥ 600 coi như đạt `intermediate` khi đọc chứng chỉ).
      * `education.is_strict` cũng có nhánh trong `PenaltyCalculator`, nhưng case này **đã bị loại** ở hard filter (2b) trước — nhánh edu trong penalty không chạy thực tế.
      * **`certifications.required` không** vào penalty — chỉ $S_{\text{lang\_cert}}$.
   4. **Rủi ro hồ sơ (`red_flags`):**
-     * `job_hopping_detected = true` **và** thâm niên ≥ `12` tháng **và** ≥ 2 job formal `<12` tháng (loại intern/part-time): trừ `7` điểm. Intern + Fresher ngắn không bị hopping.
-     * `employment_gaps_months` $> 6` (tổng gap tính từ timeline trong `CvEnrichmentService`): trừ `5` điểm.
-     * Nhồi từ khóa **theo JD**: `declared_only ∩ jd_skills / claimed ∩ jd_skills`. CV không claim skill JD (UI/UX, Marketing) → `0`. Chỉ khi `depth_evaluation_complete`. Ngưỡng `> 0.50` → `−5`; `> 0.75` → `−12`.
+     * `job_hopping_detected = true` **và** thâm niên ≥ `12` tháng **và** ≥ 2 job formal `<12` tháng (loại intern/part-time): trừ `5` điểm. Intern + Fresher ngắn không bị hopping.
+     * `employment_gaps_months` $> 6` (tổng gap tính từ timeline trong `CvEnrichmentService`): trừ `4` điểm.
+     * Nhồi từ khóa **theo JD**: `declared_only ∩ jd_skills / claimed ∩ jd_skills`. CV không claim skill JD (UI/UX, Marketing) → `0`. Chỉ khi `depth_evaluation_complete` và tỷ lệ thiếu must-have `< 0.70`. Ngưỡng `> 0.50` → `−3`; `> 0.75` → `−8`.
 * **Ràng buộc & Phạm vi:**
-  * $P_{\text{penalty}} \ge 0$, trần tối đa `45` điểm (`PENALTY_MAX_TOTAL` trong `constants.py`).
+  * $P_{\text{penalty}} \ge 0$, trần tối đa `32` điểm (`PENALTY_MAX_TOTAL` trong `constants.py`).
   * Trước khi trừ: $P_{\text{penalty}}$ áp dụng $\min(\text{penalty.total},\; \texttt{PENALTY\_MAX\_TOTAL})$ trong `ScoringService`.
   * Sau cùng: $\text{clamp}(\text{weighted\_sum} - P_{\text{penalty}},\; 0,\; 100)$.
 

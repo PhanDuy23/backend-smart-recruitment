@@ -333,8 +333,49 @@ def test_penalty_missing_must_have():
     jd = _jd(must_have_skills=[{'canonical': 'golang', 'min_proficiency': None}])
     cv = _cv()
     detail = calc.calculate(cv, jd)
-    assert detail.missing_must_have_penalty == 10.0
+    assert detail.missing_must_have_penalty == 7.0
     assert 'golang' in detail.missing_must_have_skills
+
+
+def test_penalty_language_tieng_anh_alias_meets_intermediate():
+    calc = PenaltyCalculator()
+    jd = _jd(
+        languages=[{
+            'language': 'english',
+            'requirement_type': 'required',
+            'min_level': 'intermediate',
+        }],
+    )
+    cv = _cv(
+        languages=[{
+            'language_name': 'Tiếng Anh',
+            'proficiency': 'intermediate',
+            'certificate': 'TOEIC 785',
+        }],
+    )
+    detail = calc.calculate(cv, jd)
+    assert detail.hard_constraint_penalty == 0.0
+
+
+def test_penalty_language_toeic_meets_intermediate_without_hard_violation():
+    calc = PenaltyCalculator()
+    jd = _jd(
+        languages=[{
+            'language': 'english',
+            'requirement_type': 'required',
+            'min_level': 'intermediate',
+        }],
+    )
+    cv = _cv(
+        languages=[{
+            'language_name': 'English',
+            'proficiency': 'elementary',
+            'certificate': 'TOEIC 620',
+        }],
+    )
+    detail = calc.calculate(cv, jd)
+    assert detail.hard_constraint_penalty == 0.0
+    assert detail.hard_constraint_violations == []
 
 
 def test_penalty_exp_range_shortage():
@@ -350,7 +391,7 @@ def test_penalty_job_hopping():
     jd = _jd()
     cv = _cv(job_hopping_detected=True, total_months_of_experience=24)
     detail = calc.calculate(cv, jd)
-    assert detail.job_hopping_penalty == 7.0
+    assert detail.job_hopping_penalty == 5.0
 
 
 def test_penalty_total_capped():
@@ -391,8 +432,9 @@ def test_penalty_total_capped():
     # Chỉ kiểm tra từng nguồn không âm
     assert detail.missing_must_have_penalty >= 0
     assert detail.exp_range_penalty >= 0
-    assert detail.job_hopping_penalty == 7.0
-    assert detail.keyword_stuffing_penalty == 12.0  # heavy threshold
+    assert detail.job_hopping_penalty == 5.0
+    # Thiếu must-have nặng → không phạt stuffing chồng thêm
+    assert detail.keyword_stuffing_penalty == 0.0
 
 
 # ===========================================================================

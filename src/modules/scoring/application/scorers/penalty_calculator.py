@@ -2,6 +2,10 @@
 
 from __future__ import annotations
 
+from modules.scoring.application.lang_match import (
+    best_cv_lang_rank_for_requirement,
+    lang_rank as _lang_rank,
+)
 from modules.scoring.application.skill_requirements import (
     jd_target_canonicals,
     missing_requirement_labels,
@@ -14,6 +18,7 @@ from modules.scoring.domain.constants import (
     KEYWORD_STUFFING_HEAVY_THRESHOLD,
     KEYWORD_STUFFING_THRESHOLD,
     PENALTY_EMPLOYMENT_GAP,
+    PENALTY_HARD_CONSTRAINT_MAX,
     PENALTY_HARD_CONSTRAINT_VIOLATION,
     PENALTY_JOB_HOPPING,
     PENALTY_KEYWORD_STUFFING_HEAVY,
@@ -21,6 +26,7 @@ from modules.scoring.domain.constants import (
     PENALTY_MAX_EXP_RANGE,
     PENALTY_MAX_MISSING_SKILLS,
     PENALTY_PER_MONTH_BELOW_MIN_EXP,
+    KEYWORD_STUFFING_SKIP_MISSING_RATIO,
 )
 from modules.scoring.domain.interfaces import IPenaltyCalculator
 from modules.scoring.domain.models import (
@@ -30,9 +36,6 @@ from modules.scoring.domain.models import (
 )
 
 _DEGREE_ORDER = ['none', 'college', 'bachelor', 'master', 'phd']
-_LANG_LEVEL_ORDER = [
-    'beginner', 'elementary', 'intermediate', 'advanced', 'fluent', 'native',
-]
 _EMPLOYMENT_GAP_THRESHOLD_MONTHS = 6
 _INTERNSHIP_TYPES = frozenset({'INTERNSHIP', 'PART_TIME'})
 _INTERN_POSITION_HINTS = ('intern', 'thực tập', 'thuc tap')
@@ -43,13 +46,6 @@ def _degree_rank(degree: str | None) -> int:
         return _DEGREE_ORDER.index((degree or 'none').lower())
     except ValueError:
         return 0
-
-
-def _lang_rank(level: str | None) -> int:
-    try:
-        return _LANG_LEVEL_ORDER.index((level or '').lower())
-    except ValueError:
-        return -1
 
 
 def _best_cv_degree_rank(educations: list[dict]) -> int:
@@ -154,28 +150,19 @@ class PenaltyCalculator(IPenaltyCalculator):
         for lang_req in jd.languages:
             if lang_req.get('requirement_type') != 'required':
                 continue
-            lang_name = (lang_req.get('language') or '').lower()
+            lang_name = lang_req.get('language') or ''
             jd_lv_rank = _lang_rank(lang_req.get('min_level'))
-
-            cv_lv_rank = -1
-            for cv_lang in cv.languages:
-                name = (
-                    cv_lang.get('language_name') or cv_lang.get('language') or ''
-                ).lower()
-                if lang_name in name or name in lang_name:
-                    r = _lang_rank(cv_lang.get('proficiency'))
-                    if r > cv_lv_rank:
-                        cv_lv_rank = r
+            cv_lv_rank = best_cv_lang_rank_for_requirement(lang_name, cv.languages)
 
             if cv_lv_rank < jd_lv_rank:
                 violations.append(
-                    f'language: {lang_name} (cần {lang_req.get("min_level")})'
+                    f'language: {lang_name.lower()} (cần {lang_req.get("min_level")})'
                 )
 
         detail.hard_constraint_violations = violations
         detail.hard_constraint_penalty = min(
             len(violations) * PENALTY_HARD_CONSTRAINT_VIOLATION,
-            30.0,
+            PENALTY_HARD_CONSTRAINT_MAX,
         )
 
         if _job_hopping_applies(cv):
@@ -184,7 +171,10 @@ class PenaltyCalculator(IPenaltyCalculator):
         if cv.employment_gaps_months > _EMPLOYMENT_GAP_THRESHOLD_MONTHS:
             detail.employment_gap_penalty = PENALTY_EMPLOYMENT_GAP
 
-        if cv.depth_evaluation_complete:
+        if (
+            cv.depth_evaluation_complete
+            and missing_ratio < KEYWORD_STUFFING_SKIP_MISSING_RATIO
+        ):
             ratio = _jd_keyword_stuffing_ratio(cv, jd)
             if ratio > KEYWORD_STUFFING_HEAVY_THRESHOLD:
                 detail.keyword_stuffing_penalty = PENALTY_KEYWORD_STUFFING_HEAVY
