@@ -118,7 +118,6 @@ class SQLCvListRepository:
                 defer(CvModel.experience_stats),
                 defer(CvModel.proven_skills),
                 defer(CvModel.red_flags),
-                defer(CvModel.summary),
             ]
             load_stmt = load_stmt.options(
                 *deferred_cols,

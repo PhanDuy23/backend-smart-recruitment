@@ -233,6 +233,7 @@ async def test_list_cvs_basic_expand_returns_final_score_with_or_without_score_s
         )
         default_item = basic_default.unwrap_value().items[0]
         assert default_item.candidate.full_name == 'Tran Thi Basic'
+        assert default_item.summary == 'Short summary'
         assert default_item.final_score == 88.5
         assert default_item.jd_match is None
 
@@ -318,6 +319,44 @@ async def test_list_cvs_basic_expand_returns_final_score_with_or_without_score_s
         assert len(hydrated_items) == 1
         assert hydrated_items[0].id == str(cv.id)
         assert hydrated_items[0].score == {'final_score': 88.5, 'weighted_sum': 88.5}
+    finally:
+        await conn.close()
+
+
+@pytest.mark.asyncio
+async def test_list_cvs_filter_returns_error_reason_for_all_expands() -> None:
+    conn = DBConnection('sqlite+aiosqlite:///:memory:')
+    await conn.init_db(BaseModel)
+    try:
+        candidate = CandidateModel(
+            full_name='Failed CV',
+            email='failed@example.com',
+        )
+        await candidate.save()
+        session_id = uuid4()
+        reason = 'Gemini extraction timed out'
+        cv = CvModel(
+            candidate_id=candidate.id,
+            recruitment_session_id=session_id,
+            title='Backend',
+            processing_status=CvProcessingStatus.FAILED,
+            status=CvStatus.ACTIVE,
+            error_reason=reason,
+        )
+        await cv.save()
+
+        handler = ListCvsHandler(cv_list_repo=SQLCvListRepository(conn))
+        for expand in ('basic', 'summary', 'full'):
+            result = await handler.handle(
+                ListCvsCommand(
+                    filter=ListCvsFilterRequestDTO(
+                        recruitment_session_id=session_id,
+                        expand=expand,  # type: ignore[arg-type]
+                    ),
+                )
+            )
+            item = result.unwrap_value().items[0]
+            assert item.error_reason == reason
     finally:
         await conn.close()
 

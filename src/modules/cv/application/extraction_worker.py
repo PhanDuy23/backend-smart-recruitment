@@ -13,6 +13,9 @@ from sqlalchemy import select, text
 from core.config import settings
 from core.logger import get_app_logger
 from modules.cv.application.extraction_jobs import CvExtractionJobs
+from modules.cv.application.services.cv_processing_errors import (
+    build_cv_processing_failure_report,
+)
 from modules.cv.application.use_cases.upload_and_extract_cv import (
     UploadAndExtractCvHandler,
 )
@@ -77,14 +80,15 @@ class CvExtractionWorker:
                 ).scalar_one()
                 yield acquired
 
-    async def fail(self, file_id, message):
+    async def fail(self, file_id, message, *, failure: dict | None = None):
         async with self.conn.async_sessionmaker() as db, db.begin():
             file = await db.get(CvFileModel, file_id)
             if file is None:
                 return
             report = dict(file.extraction_report or {})
             previous_status = file.processing_status
-            report.update(stage='failed', error={'message': message})
+            error_payload = failure if failure is not None else {'message': message}
+            report.update(stage='failed', error=error_payload)
             file.extraction_report = report
             file.processing_status = Status.FAILED
             cv = await db.get(CvModel, file.cv_id)
@@ -167,18 +171,17 @@ class CvExtractionWorker:
         for identity in interrupted:
             await self.fail(
                 identity,
-                'Extraction was interrupted. Review the status and request a retry.',
+                'Trích xuất CV bị gián đoạn. Hãy xem trạng thái và thử trích xuất lại.',
             )
         for identity in orphaned_background:
             await self.fail(
                 identity,
-                'Background extraction stopped responding. '
-                'Review the status and request a retry.',
+                'Xử lý nền không phản hồi. Hãy thử trích xuất lại.',
             )
         for identity in stale_manual_uploads:
             await self.fail(
                 identity,
-                'Uploaded CV was never processed. Please upload it again.',
+                'CV upload không được xử lý. Hãy upload lại.',
             )
 
     async def tick(self):
@@ -268,10 +271,10 @@ class CvExtractionWorker:
                     cv_file_id=str(identity),
                     error_type=type(error).__name__,
                 )
-                await self.fail(
-                    identity,
-                    'Could not process this file. Check permissions/storage/configuration before retrying.',
+                failure = build_cv_processing_failure_report(
+                    step='extraction_job', error=error
                 )
+                await self.fail(identity, failure['message'], failure=failure)
 
     @asynccontextmanager
     async def local_source(self, file, imported):

@@ -36,6 +36,7 @@ class CvListSummaryDTO(EntityResponseDTO):
     interview_location: str | None = None
     total_months_of_experience: int | None
     processing_status: str
+    error_reason: str | None = None
     status: str
     level: str | None = None
 

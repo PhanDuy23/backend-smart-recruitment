@@ -9,11 +9,18 @@ from sqlactive import DBConnection
 from sqlalchemy import Float, Integer, cast, func, select
 
 from core.config import settings
+from modules.ai.usage.aggregate import (
+    by_operation_from_calls,
+    finalize_operation_rollups,
+    merge_operation_rollups,
+    rollup_calls_by_operation,
+)
 from modules.ai.usage.cost import estimate_cost_usd
 from modules.ai.usage.dtos import (
     CvFileGeminiUsageDTO,
     CvGeminiUsageSummaryDTO,
     GeminiCallUsageDTO,
+    GeminiUsageByOperationDTO,
     GeminiUsageTotalsDTO,
 )
 from modules.ai.usage.report import gemini_usage_from_extraction_report
@@ -80,6 +87,11 @@ class GeminiUsageService:
                     ).where(has_llm)
                 )
             ).one()
+            report_rows = (
+                await db.execute(
+                    select(CvFileModel.extraction_report).where(has_llm)
+                )
+            ).scalars().all()
             files = (
                 await db.execute(
                     select(CvFileModel)
@@ -94,6 +106,9 @@ class GeminiUsageService:
         cand = _nullable_int(row[2])
         total_files = int(row[0] or 0)
         items = [item for file in files if (item := self._usage_from_file(file))]
+        summary_by_operation = _aggregate_reports_by_operation(
+            report_rows, config=self._config
+        )
         return CvGeminiUsageSummaryDTO(
             model=self._config.model,
             cv_files_with_usage=total_files,
@@ -106,6 +121,7 @@ class GeminiUsageService:
                 candidates_tokens=cand,
                 config=self._config,
             ),
+            by_operation=summary_by_operation,
             items=items,
             pagination=PaginationMeta(
                 total=total_files,
@@ -122,6 +138,11 @@ class GeminiUsageService:
         if block is None:
             return None
         totals = block.get('totals')
+        calls_raw = block.get('calls') or []
+        by_op = _by_operation_dto_from_calls(
+            calls_raw if isinstance(calls_raw, list) else [],
+            config=self._config,
+        )
         status = file.processing_status
         return CvFileGeminiUsageDTO(
             cv_file_id=file.id,
@@ -137,8 +158,55 @@ class GeminiUsageService:
             totals=GeminiUsageTotalsDTO.model_validate(totals)
             if isinstance(totals, dict)
             else None,
+            by_operation=by_op,
             timing=block.get('timing'),
         )
+
+
+def _by_operation_dto_from_calls(
+    calls: list[dict[str, Any]],
+    *,
+    config,
+) -> GeminiUsageByOperationDTO:
+    view = by_operation_from_calls(calls, config=config)
+    return GeminiUsageByOperationDTO(
+        cv_profile=_totals_dto(view.get('cv_profile')),
+        cv_depth=_totals_dto(view.get('cv_depth')),
+    )
+
+
+def _totals_dto(raw: dict[str, Any] | None) -> GeminiUsageTotalsDTO | None:
+    if not isinstance(raw, dict):
+        return None
+    return GeminiUsageTotalsDTO.model_validate(raw)
+
+
+def _aggregate_reports_by_operation(
+    reports: list[dict[str, Any] | None],
+    *,
+    config,
+) -> GeminiUsageByOperationDTO | None:
+    rollups: list[dict[str, dict[str, Any]]] = []
+    for report in reports:
+        if not report:
+            continue
+        llm = report.get('llm')
+        if not isinstance(llm, dict):
+            continue
+        calls = llm.get('calls')
+        if not isinstance(calls, list) or not calls:
+            continue
+        rollups.append(rollup_calls_by_operation(calls, config=config))
+    if not rollups:
+        return None
+    merged = finalize_operation_rollups(
+        merge_operation_rollups(*rollups),
+        config=config,
+    )
+    return GeminiUsageByOperationDTO(
+        cv_profile=_totals_dto(merged.get('cv_profile')),
+        cv_depth=_totals_dto(merged.get('cv_depth')),
+    )
 
 
 def _nullable_int(value: Any) -> int | None:

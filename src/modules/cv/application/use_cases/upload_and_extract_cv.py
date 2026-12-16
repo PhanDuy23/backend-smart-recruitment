@@ -30,6 +30,10 @@ from modules.cv.application.services.extraction_baseline import (
     build_extraction_baseline,
     extraction_baseline_json_is_unset,
 )
+from modules.cv.application.services.cv_processing_errors import (
+    build_cv_processing_failure_report,
+    user_facing_cv_processing_error,
+)
 from modules.cv.application.services.extraction_report_llm import (
     apply_extraction_metrics,
 )
@@ -308,21 +312,17 @@ class UploadAndExtractCvHandler:
                 cv_file_id=str(result.cv_file.id),
             )
             report = dict(result.cv_file.extraction_report or {})
-            report.update(
-                stage='failed',
-                error={
-                    'step': 'create_parse_source',
-                    'type': type(error).__name__,
-                    'message': 'Could not prepare uploaded CV for extraction.',
-                },
+            failure = build_cv_processing_failure_report(
+                step='create_parse_source', error=error
             )
+            report.update(stage='failed', error=failure)
             result.cv_file.extraction_report = report
             try:
                 await self._set_status(
                     result,
                     CvProcessingStatus.FAILED,
                     error_reason=_error_reason_from_report(report)
-                    or 'Could not prepare uploaded CV for extraction.',
+                    or failure['message'],
                 )
             except Exception as status_error:
                 return Err(
@@ -572,14 +572,8 @@ class UploadAndExtractCvHandler:
                 diagnostics=getattr(error, 'diagnostics', None),
             )
             try:
-                report.update(
-                    stage='failed',
-                    error={
-                        'step': step,
-                        'type': type(error).__name__,
-                        'message': 'CV processing failed. Check configuration/input and retry.',
-                    },
-                )
+                failure = build_cv_processing_failure_report(step=step, error=error)
+                report.update(stage='failed', error=failure)
                 partial_timing: dict[str, Any] = {
                     'pipeline_started_at': pipeline_started_at,
                     'pipeline_finished_at': datetime.now(UTC).isoformat(),
@@ -598,7 +592,8 @@ class UploadAndExtractCvHandler:
                 await self._set_status(
                     result,
                     CvProcessingStatus.FAILED,
-                    error_reason=_error_reason_from_report(report) or str(error),
+                    error_reason=_error_reason_from_report(report)
+                    or user_facing_cv_processing_error(step=step, error=error),
                 )
             except Exception as status_error:
                 logger.exception(
