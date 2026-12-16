@@ -291,7 +291,7 @@ def to_cv_list_basic_dto(
     cv: CvModel,
     levels: dict[UUID, CvLevelModel | None],
     *,
-    include_final_score: bool = False,
+    include_final_score: bool = True,
     jd_match: JdCvMatchDTO | None = None,
 ) -> CvListSummaryDTO:
     """Lightweight mapper for `expand='basic'` — avoids reading deferred JSONBs and child lists."""
@@ -311,6 +311,7 @@ def to_cv_list_basic_dto(
         total_months_of_experience=cv.total_months_of_experience,
         processing_status=cv.processing_status.value,
         status=cv.status.value,
+        level=cv.level,
         created_at=cv.created_at,
         updated_at=cv.updated_at,
         final_score=(
@@ -357,6 +358,7 @@ def to_cv_list_summary_dto(
         total_months_of_experience=cv.total_months_of_experience,
         processing_status=cv.processing_status.value,
         status=cv.status.value,
+        level=cv.level,
         created_at=cv.created_at,
         updated_at=cv.updated_at,
         final_score=float(cv.final_score) if cv.final_score is not None else None,

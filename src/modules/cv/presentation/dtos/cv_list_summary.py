@@ -37,6 +37,7 @@ class CvListSummaryDTO(EntityResponseDTO):
     total_months_of_experience: int | None
     processing_status: str
     status: str
+    level: str | None = None
 
     # Điểm tổng từ scoring pipeline (None nếu chưa chấm)
     final_score: float | None = None

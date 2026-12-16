@@ -65,6 +65,9 @@ class CvModel(BaseModel):
         DateTime(timezone=True), nullable=True, default=None
     )
     cv_structured_json: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
+    extraction_baseline_json: Mapped[dict | None] = mapped_column(
+        JSONB, nullable=True
+    )
 
     # ── cv_structured v2 aggregates ──────────────────────────────────────────
     experience_stats: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
@@ -151,6 +154,7 @@ class CvModel(BaseModel):
             created_at=self.created_at.timestamp(),
             updated_at=self.updated_at.timestamp(),
             cv_structured_json=self.cv_structured_json,
+            extraction_baseline_json=self.extraction_baseline_json,
             experience_stats=self.experience_stats,
             proven_skills=self.proven_skills or [],
             red_flags=self.red_flags,
@@ -184,4 +188,5 @@ class CvModel(BaseModel):
                 else None
             ),
             cv_structured_json=entity.cv_structured_json,
+            extraction_baseline_json=entity.extraction_baseline_json,
         )

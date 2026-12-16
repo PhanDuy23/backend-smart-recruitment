@@ -7,6 +7,10 @@ from modules.cv.application.extraction_worker import CvExtractionWorker
 from modules.cv.application.services.cv_detail_loader import RepositoryCvDetailLoader
 from modules.cv.application.use_cases.download_cv_file import DownloadCvFileHandler
 from modules.cv.application.use_cases.get_cv_detail import GetCvDetailHandler
+from modules.cv.application.use_cases.get_extraction_accuracy import (
+    GetExtractionAccuracyHandler,
+    ListExtractionAccuracyHandler,
+)
 from modules.cv.application.use_cases.list_cvs import ListCvsHandler
 from modules.cv.application.use_cases.partial_update_candidate import (
     PartialUpdateCandidateHandler,
@@ -99,6 +103,8 @@ cv_file_provider.provide(UpdateCvInterviewScheduleHandler)
 cv_file_provider.provide(UpdateCvStatusHandler)
 cv_file_provider.provide(DownloadCvFileHandler)
 cv_file_provider.provide(GetCvDetailHandler)
+cv_file_provider.provide(GetExtractionAccuracyHandler)
+cv_file_provider.provide(ListExtractionAccuracyHandler)
 
 # ── Aggregate roots ────────────────────────────────────────────────────────────
 cv_file_provider.provide(SQLCandidateRepository, provides=CandidateRepositoryABC)

@@ -1,0 +1,1 @@
+"""Offline evaluation helpers for JD–CV scoring and ranking (no LLM)."""

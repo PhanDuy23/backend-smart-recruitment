@@ -7,6 +7,11 @@ CvScoringOrchestrator nhận IScoringService qua DI.
 from dishka import Provider, Scope
 
 from modules.scoring.application.cv_scoring_orchestrator import CvScoringOrchestrator
+from modules.scoring.application.use_cases.ranking_eval import (
+    GetSessionRankingEvalHandler,
+    PutSessionRankingEvalHandler,
+    RunFixtureRankingEvalHandler,
+)
 from modules.scoring.application.scorers.domain_scorer import DomainScorer
 from modules.scoring.application.scorers.education_scorer import EducationScorer
 from modules.scoring.application.scorers.exp_depth_scorer import ExpDepthScorer
@@ -42,3 +47,8 @@ scoring_provider.provide(ScoringService, provides=IScoringService)
 
 # Orchestrator (dùng bởi UploadAndExtractCvHandler)
 scoring_provider.provide(CvScoringOrchestrator)
+
+ranking_eval_provider = Provider(scope=Scope.REQUEST)
+ranking_eval_provider.provide(GetSessionRankingEvalHandler)
+ranking_eval_provider.provide(PutSessionRankingEvalHandler)
+ranking_eval_provider.provide(RunFixtureRankingEvalHandler)

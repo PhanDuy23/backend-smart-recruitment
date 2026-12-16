@@ -1,9 +1,7 @@
 import asyncio
 import base64
 import binascii
-import io
 import json
-import zipfile
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from pathlib import PurePosixPath
@@ -13,6 +11,7 @@ from sqlalchemy import insert, text
 
 from core.config import settings
 from core.logger import get_app_logger
+from modules.cv.application.cv_attachment_validation import validate_cv_attachment_bytes
 from modules.cv.domain.constants import (
     ALLOWED_EMAIL_CV_EXTENSIONS as ALLOWED_CV_EXTENSIONS,
 )
@@ -207,17 +206,11 @@ class GmailCvSyncService:
                 raise GmailOAuthError('Invalid attachment encoding.') from None
             if not content or len(content) > max_size:
                 raise GmailOAuthError('CV is empty or exceeds the file size limit.')
-            if suffix == '.pdf' and not content.startswith(b'%PDF-'):
-                raise GmailOAuthError('Attachment is not a PDF file.')
-            if suffix == '.docx':
+            if suffix in {'.pdf', '.docx'}:
                 try:
-                    with zipfile.ZipFile(io.BytesIO(content)) as document:
-                        if not {'[Content_Types].xml', 'word/document.xml'} <= set(
-                            document.namelist()
-                        ):
-                            raise ValueError
-                except (zipfile.BadZipFile, ValueError):
-                    raise GmailOAuthError('Attachment is not a DOCX file.') from None
+                    validate_cv_attachment_bytes(content, suffix)
+                except GmailOAuthError as error:
+                    raise GmailOAuthError(error.detail, 422) from None
             if len(name) > 500:
                 raise GmailOAuthError('Attachment filename is too long.')
             mime = (

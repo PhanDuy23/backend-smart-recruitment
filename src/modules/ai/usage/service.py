@@ -17,32 +17,24 @@ from modules.ai.usage.dtos import (
     GeminiUsageTotalsDTO,
 )
 from modules.ai.usage.report import gemini_usage_from_extraction_report
-from modules.cv.application.extraction_jobs import CvExtractionJobs
 from modules.cv.infrastructure.persistence.models.tables.cv_file import CvFileModel
 from shared.presentation.responses import PaginationMeta
 from modules.recruitment_sessions.service import JdError
-from modules.users.domain.entities import User
-from modules.users.domain.enums import Role
 
 
 class GeminiUsageService:
     def __init__(
         self,
         conn: DBConnection,
-        extraction_jobs: CvExtractionJobs,
     ) -> None:
         self._conn = conn
-        self._jobs = extraction_jobs
         self._config = settings.extraction
 
-    async def cv_file_usage(
-        self, actor: User, cv_file_id: UUID
-    ) -> CvFileGeminiUsageDTO:
+    async def cv_file_usage(self, cv_file_id: UUID) -> CvFileGeminiUsageDTO:
         async with self._conn.async_sessionmaker() as db:
-            file, _, _ = await self._jobs.context(db, actor, cv_file_id)
-            block = gemini_usage_from_extraction_report(
-                file.extraction_report, config=self._config
-            )
+            file = await db.get(CvFileModel, cv_file_id)
+            if file is None:
+                raise JdError(404, 'CV file not found.')
             usage = self._usage_from_file(file)
             if usage is None:
                 raise JdError(
@@ -53,14 +45,10 @@ class GeminiUsageService:
 
     async def cv_summary(
         self,
-        actor: User,
         *,
         page: int = 1,
         page_size: int = 20,
     ) -> CvGeminiUsageSummaryDTO:
-        if actor.role not in (Role.HR_MANAGER, Role.ADMIN):
-            raise JdError(403, 'Chỉ HR Manager hoặc Admin được xem tổng hợp usage CV.')
-
         token_expr = cast(
             CvFileModel.extraction_report['llm']['totals']['total_tokens'].as_string(),
             Integer,

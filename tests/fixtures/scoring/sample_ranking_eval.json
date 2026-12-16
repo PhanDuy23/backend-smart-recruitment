@@ -1,0 +1,63 @@
+{
+  "cases": [
+    {
+      "jd": {
+        "jd_id": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+        "level": "MIDDLE",
+        "must_have_skills": [
+          {"canonical": "python", "min_proficiency": "working"},
+          {"canonical": "fastapi", "min_proficiency": "basic"}
+        ],
+        "nice_to_have_skills": [{"canonical": "postgresql"}],
+        "min_experience_months": 24,
+        "domains": ["fintech"],
+        "technical_focus": ["api design"],
+        "required_degree": "bachelor"
+      },
+      "cvs": [
+        {
+          "relevance": 3,
+          "cv": {
+            "cv_id": "11111111-1111-1111-1111-111111111111",
+            "proven_skills": [
+              {"canonical": "python", "total_months_used": 36},
+              {"canonical": "fastapi", "total_months_used": 24}
+            ],
+            "total_months_of_experience": 36,
+            "educations": [{"degree": "bachelor", "is_tech_major": true}],
+            "all_domains": ["fintech"],
+            "all_technical_focus": ["api design"],
+            "work_experiences": [{
+              "position": "Backend Dev",
+              "company_name": "Bank",
+              "depth_evaluation": {
+                "technical_complexity_score": 4,
+                "impact_score": 4,
+                "ownership_level": "Feature Owner"
+              }
+            }]
+          }
+        },
+        {
+          "relevance": 1,
+          "cv": {
+            "cv_id": "22222222-2222-2222-2222-222222222222",
+            "proven_skills": [{"canonical": "python", "total_months_used": 12}],
+            "declared_skills": [{"canonical": "fastapi"}],
+            "total_months_of_experience": 18,
+            "educations": [{"degree": "bachelor"}]
+          }
+        },
+        {
+          "relevance": 0,
+          "cv": {
+            "cv_id": "33333333-3333-3333-3333-333333333333",
+            "proven_skills": [],
+            "total_months_of_experience": 6,
+            "educations": [{"degree": "college"}]
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -43,15 +43,30 @@ def test_gemini_usage_from_extraction_report_adds_cost() -> None:
     assert block['timing']['parse_ms'] == 50.0
 
 
-def test_estimate_cost_none_when_rates_unset() -> None:
+def test_estimate_cost_none_when_rates_zero() -> None:
     assert (
         estimate_cost_usd(
             prompt_tokens=100,
             candidates_tokens=50,
-            config=ExtractionConfig(),
+            config=ExtractionConfig(
+                input_token_usd_per_million=0,
+                output_token_usd_per_million=0,
+            ),
         )
         is None
     )
+
+
+def test_extraction_config_default_token_rates() -> None:
+    config = ExtractionConfig()
+    assert config.input_token_usd_per_million == 0.30
+    assert config.output_token_usd_per_million == 2.50
+    cost = estimate_cost_usd(
+        prompt_tokens=1_000_000,
+        candidates_tokens=0,
+        config=config,
+    )
+    assert cost == 0.30
 
 
 def test_usage_from_file_maps_calls_and_metadata() -> None:
@@ -88,7 +103,7 @@ def test_usage_from_file_maps_calls_and_metadata() -> None:
             'timing': {'parse_ms': 5.0},
         },
     )
-    service = GeminiUsageService(conn=None, extraction_jobs=None)
+    service = GeminiUsageService(conn=None)
     dto = service._usage_from_file(file)
     assert dto is not None
     assert dto.cv_file_id == file_id
