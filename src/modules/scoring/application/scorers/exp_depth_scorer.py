@@ -25,6 +25,16 @@ from modules.scoring.domain.models import (
     JdScoringContext,
 )
 
+_DEV_ROLE_KEYWORDS = (
+    'developer', 'engineer', 'backend', 'frontend', 'fullstack',
+    'lập trình', 'dev ', ' dev',
+)
+_QA_SUPPORT_KEYWORDS = (
+    'qa', 'quality assurance', 'tester', 'testing engineer',
+    'support', 'it support', 'helpdesk', 'manual test',
+)
+_JUNIOR_LEVELS = frozenset({'INTERN', 'FRESHER', 'JUNIOR'})
+
 _OWNERSHIP_FACTOR: dict[str, float] = {
     'Executor':         0.60,
     'Contributor':      0.75,
@@ -44,7 +54,25 @@ def _ownership_factor(level: str) -> float:
     return _OWNERSHIP_FACTOR.get(level, 0.60)
 
 
-def _parse_item(item: dict, item_type: str) -> ExpItemScoreDetail:
+def _role_relevance(position: str, jd_role: str) -> float:
+    pos = (position or '').lower()
+    role = (jd_role or '').lower()
+    if not role or not any(k in role for k in _DEV_ROLE_KEYWORDS):
+        return 1.0
+    if any(k in pos for k in _QA_SUPPORT_KEYWORDS):
+        return 0.45
+    if any(k in pos for k in _DEV_ROLE_KEYWORDS) or 'intern' in pos:
+        return 1.0
+    return 0.75
+
+
+def _parse_item(
+    item: dict,
+    item_type: str,
+    *,
+    jd_role: str = '',
+    jd_level: str | None = None,
+) -> ExpItemScoreDetail:
     """Parse một work_experience hoặc project thành ExpItemScoreDetail."""
     depth_eval = item.get('depth_evaluation')
     used_fallback = depth_eval is None
@@ -65,9 +93,18 @@ def _parse_item(item: dict, item_type: str) -> ExpItemScoreDetail:
     raw_score = (complexity + impact) / 2.0          # thang 1–5
     base_score = (raw_score / 5.0) * 100.0            # thang 0–100
     type_weight = _ITEM_TYPE_WEIGHT.get(item_type, 1.0)
-    normalized_score = base_score * _ownership_factor(ownership) * type_weight
+    position = item.get('position', '') if item_type == 'work_experience' else item.get('role', '')
+    relevance = _role_relevance(position, jd_role) if item_type == 'work_experience' else 1.0
+    normalized_score = base_score * _ownership_factor(ownership) * type_weight * relevance
 
-    # Lấy title theo item_type
+    if (
+        jd_level
+        and jd_level.upper() in _JUNIOR_LEVELS
+        and complexity >= 3.0
+        and not used_fallback
+    ):
+        normalized_score = min(100.0, normalized_score * 1.08)
+
     if item_type == 'work_experience':
         title = f"{item.get('position', 'N/A')} @ {item.get('company_name', 'N/A')}"
     else:
@@ -95,10 +132,14 @@ class ExpDepthScorer(IExpDepthScorer):
         all_details: list[ExpItemScoreDetail] = []
 
         for we in cv.work_experiences:
-            all_details.append(_parse_item(we, 'work_experience'))
+            all_details.append(_parse_item(
+                we, 'work_experience', jd_role=jd.role, jd_level=jd.level,
+            ))
 
         for proj in cv.projects:
-            all_details.append(_parse_item(proj, 'project'))
+            all_details.append(_parse_item(
+                proj, 'project', jd_role=jd.role, jd_level=jd.level,
+            ))
 
         if not all_details:
             return 0.0, []

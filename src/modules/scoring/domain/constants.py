@@ -119,9 +119,8 @@ FOCUS_MATCH_WEIGHT: Final[float] = 0.40    # tỷ lệ technical_focus JD đư�
 # [PENALTY] P_penalty — điểm phạt trực tiếp
 # ===========================================================================
 
-# Must-have skills
-PENALTY_PER_MISSING_MUST_HAVE: Final[float] = 10.0
-PENALTY_MAX_MISSING_SKILLS: Final[float] = 30.0
+# Must-have skills — tỷ lệ thiếu * trần (tránh phạt cứng chồng S_tech)
+PENALTY_MAX_MISSING_SKILLS: Final[float] = 15.0
 
 # Experience range (tính sau khi vượt EXP_RANGE_PENALTY_THRESHOLD_MONTHS)
 PENALTY_PER_MONTH_BELOW_MIN_EXP: Final[float] = 1.0

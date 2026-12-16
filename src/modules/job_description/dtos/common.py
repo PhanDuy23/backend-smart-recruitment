@@ -62,6 +62,14 @@ class MustHaveSkillDTO(BaseModel):
     min_proficiency: Proficiency | None = None
 
 
+class SkillOrGroupDTO(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    group_name: str = Field(min_length=1, max_length=100)
+    min_match: int = Field(default=1, ge=1, le=10)
+    options: list[list[str]] = Field(min_length=1, max_length=20)
+
+
 class NiceToHaveSkillDTO(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True)
 
@@ -74,6 +82,7 @@ class SkillsConfigDTO(BaseModel):
 
     must_have_skills: list[MustHaveSkillDTO] = Field(default_factory=list, max_length=100)
     nice_to_have_skills: list[NiceToHaveSkillDTO] = Field(default_factory=list, max_length=100)
+    skill_or_groups: list[SkillOrGroupDTO] = Field(default_factory=list, max_length=20)
 
 
 class EducationRequirementDTO(BaseModel):

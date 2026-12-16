@@ -143,6 +143,46 @@ def _build_penalty_reason(penalty: PenaltyDetail) -> str:
     return '. '.join(parts) + '.'
 
 
+def _effective_weights(jd: JdScoringContext) -> ScoringWeights:
+    """Chuyển trọng số tiêu chí không áp dụng sang tech + experience."""
+    w = jd.weights
+    edu_inactive = jd.required_degree == 'none' and not jd.preferred_majors
+    has_lang_req = any(
+        lr.get('requirement_type') not in (None, 'none') for lr in jd.languages
+    )
+    has_cert_req = bool(jd.cert_required or jd.cert_preferred)
+    lang_inactive = not has_lang_req and not has_cert_req
+
+    freed = 0.0
+    tech = w.tech_skills
+    exp = w.experience_depth
+    dom = w.domain_semantic
+    edu = w.education
+    lang = w.language_cert
+
+    if edu_inactive:
+        freed += edu
+        edu = 0.0
+    if lang_inactive:
+        freed += lang
+        lang = 0.0
+    if freed > 0:
+        tech += freed * 0.55
+        exp += freed * 0.45
+
+    total = tech + exp + dom + edu + lang
+    if total <= 0:
+        return ScoringWeights()
+    scale = 1.0 / total
+    return ScoringWeights(
+        tech_skills=tech * scale,
+        experience_depth=exp * scale,
+        domain_semantic=dom * scale,
+        education=edu * scale,
+        language_cert=lang * scale,
+    )
+
+
 def _build_reasons(
     tech_detail: list[SkillScoreDetail],
     nice_matched: list[str],
@@ -217,7 +257,7 @@ class ScoringService(IScoringService):
         capped_penalty = min(penalty.total, PENALTY_MAX_TOTAL)
 
         # Aggregate
-        w: ScoringWeights = jd.weights
+        w: ScoringWeights = _effective_weights(jd)
         weighted_sum = (
             w.tech_skills      * s_tech
             + w.experience_depth * s_exp

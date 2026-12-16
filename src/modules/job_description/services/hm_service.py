@@ -32,6 +32,7 @@ from modules.job_description.dtos import (
     LanguageRequirementDTO,
     MustHaveSkillDTO,
     NiceToHaveSkillDTO,
+    SkillOrGroupDTO,
     SkillsConfigResponseDTO,
     UpdateJdRequest,
     WorkplaceDTO,
@@ -166,6 +167,9 @@ class HiringManagerJdService(BaseJdService):
                 nice_to_have_skills=[
                     s.model_dump() for s in dto.skills_config.nice_to_have_skills
                 ],
+                skill_or_groups=[
+                    g.model_dump() for g in dto.skills_config.skill_or_groups
+                ],
                 # Ngữ cảnh
                 domains=dto.domains,
                 technical_focus=dto.technical_focus,
@@ -234,6 +238,7 @@ class HiringManagerJdService(BaseJdService):
                 sc = dto.skills_config
                 jd.must_have_skills = [s.model_dump() for s in sc.must_have_skills]
                 jd.nice_to_have_skills = [s.model_dump() for s in sc.nice_to_have_skills]
+                jd.skill_or_groups = [g.model_dump() for g in sc.skill_or_groups]
                 jd.skills = (
                     [s.name for s in sc.must_have_skills]
                     + [s.name for s in sc.nice_to_have_skills]
@@ -439,6 +444,14 @@ class HiringManagerJdService(BaseJdService):
                         canonical=self._canonical(s.name, s.canonical),
                     )
                     for s in skills.nice_to_have_skills
+                ],
+                skill_or_groups=[
+                    SkillOrGroupDTO(
+                        group_name=g.group_name,
+                        min_match=g.min_match,
+                        options=g.options,
+                    )
+                    for g in skills.skill_or_groups
                 ],
             ),
             domains=data.domains,

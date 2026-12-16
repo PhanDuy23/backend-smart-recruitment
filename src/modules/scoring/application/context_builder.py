@@ -67,6 +67,8 @@ def build_jd_context(
     languages: list[dict],
     cert_required: list[str],
     cert_preferred: list[str],
+    skill_or_groups: list[dict] | None = None,
+    role: str = '',
     scoring_weights: dict[str, float] | None = None,
     description: str = '',
 ) -> JdScoringContext:
@@ -77,6 +79,8 @@ def build_jd_context(
         level=level.upper() if level else None,
         must_have_skills=must_have_skills,
         nice_to_have_skills=nice_to_have_skills,
+        skill_or_groups=list(skill_or_groups or []),
+        role=role or '',
         min_experience_months=min_experience_months,
         max_experience_months=max_experience_months,
         domains=domains,
@@ -108,6 +112,7 @@ def build_cv_context(
     job_hopping_detected: bool = False,
     employment_gaps_months: int = 0,
     keyword_stuffing_ratio: float = 0.0,
+    depth_evaluation_complete: bool | None = None,
     experience_summary_text: str = '',
 ) -> CvScoringContext:
     """Build CvScoringContext từ CVProfile đã enriched.
@@ -128,6 +133,17 @@ def build_cv_context(
         if s.get('canonical') and s['canonical'] not in proven_set
     }
 
+    if depth_evaluation_complete is None:
+        exp_items = work_experiences + projects
+        if not exp_items:
+            depth_complete = True
+        else:
+            depth_complete = all(
+                item.get('depth_evaluation') for item in exp_items
+            )
+    else:
+        depth_complete = depth_evaluation_complete
+
     return CvScoringContext(
         cv_id=cv_id,
         proven_skills=proven_map,
@@ -143,6 +159,7 @@ def build_cv_context(
         job_hopping_detected=job_hopping_detected,
         employment_gaps_months=employment_gaps_months,
         keyword_stuffing_ratio=keyword_stuffing_ratio,
+        depth_evaluation_complete=depth_complete,
         experience_summary_text=experience_summary_text,
     )
 

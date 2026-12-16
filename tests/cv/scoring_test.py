@@ -333,7 +333,7 @@ def test_penalty_missing_must_have():
     jd = _jd(must_have_skills=[{'canonical': 'golang', 'min_proficiency': None}])
     cv = _cv()
     detail = calc.calculate(cv, jd)
-    assert detail.missing_must_have_penalty == 10.0
+    assert detail.missing_must_have_penalty == 15.0
     assert 'golang' in detail.missing_must_have_skills
 
 
