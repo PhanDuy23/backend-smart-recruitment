@@ -120,8 +120,6 @@ class SQLCvListRepository:
                 defer(CvModel.red_flags),
                 defer(CvModel.summary),
             ]
-            if criteria.sort.field != CvListSortField.FINAL_SCORE:
-                deferred_cols.append(defer(CvModel.final_score))
             load_stmt = load_stmt.options(
                 *deferred_cols,
                 selectinload(CvModel.candidate),

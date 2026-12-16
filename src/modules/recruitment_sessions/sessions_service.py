@@ -494,6 +494,7 @@ class RecruitmentSessionService:
                     work_mode=jd.work_mode,
                     work_location=jd.work_location,
                     employment_type=jd.employment_type,
+                    scoring_weights=jd.scoring_weights,
                     status=jd.status,
                 ),
                 hiring_manager=SessionUserSummary(
