@@ -34,9 +34,18 @@ logger = logging.getLogger(__name__)
 
 
 def is_cv_ready_for_scoring(processing_status: object) -> bool:
-    """Chỉ chấm ranking khi extract đã hoàn tất."""
-    value = getattr(processing_status, 'value', processing_status)
-    return str(value).lower() == CvProcessingStatus.COMPLETED.value
+    """Chấm ranking khi extract đã persist; chưa/chưa cần embedding completed."""
+    value = str(getattr(processing_status, 'value', processing_status)).lower()
+    if value in (
+        CvProcessingStatus.FAILED.value,
+        CvProcessingStatus.PENDING.value,
+        CvProcessingStatus.REVIEW_REQUIRED.value,
+    ):
+        return False
+    return value in (
+        CvProcessingStatus.PROCESSING.value,
+        CvProcessingStatus.COMPLETED.value,
+    )
 
 
 def _serialize_result(result: ScoringResult) -> dict:

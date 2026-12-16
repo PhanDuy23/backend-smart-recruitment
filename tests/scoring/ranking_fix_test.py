@@ -84,9 +84,11 @@ def _depth(complexity=3, impact=3, ownership='Contributor'):
 
 def test_failed_cv_is_not_ready_for_scoring():
     assert is_cv_ready_for_scoring(CvProcessingStatus.COMPLETED) is True
+    assert is_cv_ready_for_scoring(CvProcessingStatus.PROCESSING) is True
     assert is_cv_ready_for_scoring(CvProcessingStatus.FAILED) is False
+    assert is_cv_ready_for_scoring(CvProcessingStatus.PENDING) is False
     assert is_cv_ready_for_scoring('failed') is False
-    assert is_cv_ready_for_scoring('processing') is False
+    assert is_cv_ready_for_scoring('review_required') is False
 
 
 def test_same_jd_same_must_have_units_for_all_cvs():

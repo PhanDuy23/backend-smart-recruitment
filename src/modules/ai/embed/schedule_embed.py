@@ -15,9 +15,7 @@ from modules.ai.embed.jd_embedding_main import embedding_jd
 from modules.cv.application.services.cv_processing_state import (
     format_error_reason,
     persist_cv_error_reason,
-    persist_cv_processing_state,
 )
-from modules.cv.domain.enums import CvProcessingStatus, CvStatus
 
 logger = logging.getLogger(__name__)
 
@@ -40,19 +38,7 @@ async def _run_embedding_cv(conn: DBConnection, inp: CvEmbedInputDTO) -> None:
                 extra={'cv_id': str(inp.cv_id)},
             )
         return
-    try:
-        await persist_cv_processing_state(
-            conn,
-            inp.cv_id,
-            processing_status=CvProcessingStatus.COMPLETED,
-            error_reason=None,
-            business_status=CvStatus.ACTIVE,
-        )
-    except Exception:
-        logger.exception(
-            'Could not mark CV completed after embedding',
-            extra={'cv_id': str(inp.cv_id)},
-        )
+    logger.info('CV embedding finished', extra={'cv_id': str(inp.cv_id)})
 
 
 async def _run_embedding_jd(conn: DBConnection, inp: JdEmbedInputDTO) -> None:
