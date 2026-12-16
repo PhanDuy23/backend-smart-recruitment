@@ -72,6 +72,7 @@ class JobDescriptionModel(AppBase):
     max_experience_months: Mapped[int | None] = mapped_column(Integer)
     must_have_skills: Mapped[list] = mapped_column(JSONB, server_default='[]')
     nice_to_have_skills: Mapped[list] = mapped_column(JSONB, server_default='[]')
+    skill_or_groups: Mapped[list] = mapped_column(JSONB, server_default='[]')
     domains: Mapped[list] = mapped_column(JSONB, server_default='[]')
     technical_focus: Mapped[list] = mapped_column(JSONB, server_default='[]')
     education: Mapped[dict] = mapped_column(JSONB, server_default='{}')

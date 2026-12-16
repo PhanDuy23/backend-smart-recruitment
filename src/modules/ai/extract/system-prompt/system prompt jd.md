@@ -39,7 +39,13 @@ Read the raw job description text in the user message and return ONE JSON object
   - nice to have: "ưu tiên / là lợi thế / nice to have / preferred / plus / bonus" → `nice_to_have_skills`.
 - Each entry: `{"name": string, "canonical": string|null, "min_proficiency": enum|null}` (nice-to-have has no proficiency).
 - `canonical`: lowercase, no diacritics, no special chars. PostgreSQL→`postgresql` · C#→`csharp` · .NET Core/ASP.NET→`dotnet` · ReactJS/React.js→`react` · Node.js→`nodejs` · Vue.js→`vuejs` · AWS→`aws` · Google Cloud/GCP→`gcp` · Go/Golang→`golang` · CI/CD→`cicd`. Unknown → lowercase name without spaces. The backend re-checks canonicals against the shared synonym table used by the CV pipeline.
-- OR-style listings ("FastAPI hoặc Django", "Kafka hoặc RabbitMQ" — knowing ONE of the options suffices): put ONE representative skill (prefer the primary / first mentioned) into `must_have_skills`, the remaining options into `nice_to_have_skills`. Never split the whole group into must-haves — a candidate who knows only 1 of 2 options must not be treated as missing a requirement.
+- **AND requirements** (REST, SQL, Git, teamwork tools everyone must have) → `must_have_skills` only.
+- **OR / alternative stacks** ("C#/.NET hoặc Java/Spring hoặc Python/FastAPI" — candidate needs ONE stack): do **NOT** put every stack into `must_have_skills`. Use `skill_or_groups`:
+  - `group_name`: short label (e.g. `Backend Stack`)
+  - `min_match`: `1`
+  - `options`: each option is an array of related `canonical` tokens for that branch (e.g. `["csharp","dotnet"]`, `["java","spring"]`, `["python","fastapi"]`).
+  - Put only **cross-cutting** skills (API, database, Git, English…) in `must_have_skills`.
+- Small pairwise OR ("FastAPI hoặc Django"): still prefer `skill_or_groups` with two single-item options; only if the JD has no other OR groups, you may use one entry in `must_have_skills` and the other in `nice_to_have_skills`.
 - `min_proficiency` enum: `basic | working | strong | null`.
   hiểu biết/basic knowledge/familiar→basic · kinh nghiệm/experience/working knowledge→working · thành thạo/proficient/expert/strong→strong · unstated→null.
 

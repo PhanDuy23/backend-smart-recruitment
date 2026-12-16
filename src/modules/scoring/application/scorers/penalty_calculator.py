@@ -1,16 +1,12 @@
-"""PenaltyCalculator — tính P_penalty: điểm trừ trực tiếp (không nhân trọng số).
-
-Các nguồn penalty:
-  1. Thiếu must-have skills (không có cả proven lẫn declared_only)
-  2. Thiếu min_experience_months (vượt threshold mới bắt đầu tính)
-  3. Vi phạm hard constraint (is_strict education, required language)
-  4. Red flags (job hopping, employment gap, keyword stuffing)
-
-Tổng penalty được cap tại PENALTY_MAX_TOTAL ở scoring_service khi áp vào FinalScore.
-"""
+"""PenaltyCalculator — tính P_penalty: điểm trừ trực tiếp (không nhân trọng số)."""
 
 from __future__ import annotations
 
+from modules.scoring.application.skill_requirements import (
+    count_missing_units,
+    missing_requirement_labels,
+    resolve_skill_requirements,
+)
 from modules.scoring.domain.constants import (
     EXP_RANGE_PENALTY_THRESHOLD_MONTHS,
     KEYWORD_STUFFING_HEAVY_THRESHOLD,
@@ -22,7 +18,6 @@ from modules.scoring.domain.constants import (
     PENALTY_KEYWORD_STUFFING_MILD,
     PENALTY_MAX_EXP_RANGE,
     PENALTY_MAX_MISSING_SKILLS,
-    PENALTY_PER_MISSING_MUST_HAVE,
     PENALTY_PER_MONTH_BELOW_MIN_EXP,
 )
 from modules.scoring.domain.interfaces import IPenaltyCalculator
@@ -72,24 +67,20 @@ class PenaltyCalculator(IPenaltyCalculator):
 
         detail = PenaltyDetail()
 
-        # 1. Missing must-have skills
-        missing_skills: list[str] = []
-        for skill in jd.must_have_skills:
-            canonical = skill.get('canonical') or ''
-            if (
-                canonical
-                and canonical not in cv.proven_skills
-                and canonical not in cv.declared_only_skills
-            ):
-                missing_skills.append(canonical)
+        resolved = resolve_skill_requirements(jd.must_have_skills, jd.skill_or_groups)
+        missing_skills = missing_requirement_labels(
+            resolved, cv.proven_skills, cv.declared_only_skills,
+        )
+        missing_units = count_missing_units(
+            resolved, cv.proven_skills, cv.declared_only_skills,
+        )
+        missing_ratio = missing_units / resolved.total_units
 
         detail.missing_must_have_skills = missing_skills
-        detail.missing_must_have_penalty = min(
-            len(missing_skills) * PENALTY_PER_MISSING_MUST_HAVE,
-            PENALTY_MAX_MISSING_SKILLS,
+        detail.missing_must_have_penalty = round(
+            missing_ratio * PENALTY_MAX_MISSING_SKILLS, 2,
         )
 
-        # 2. Experience range shortage
         min_exp = jd.min_experience_months or 0
         if min_exp > 0:
             shortage = max(
@@ -104,7 +95,6 @@ class PenaltyCalculator(IPenaltyCalculator):
                 PENALTY_MAX_EXP_RANGE,
             )
 
-        # 3. Hard constraint violations
         violations: list[str] = []
 
         if jd.education_is_strict and jd.required_degree != 'none':
@@ -140,7 +130,6 @@ class PenaltyCalculator(IPenaltyCalculator):
             30.0,
         )
 
-        # 4. Red flags
         if cv.job_hopping_detected:
             detail.job_hopping_penalty = PENALTY_JOB_HOPPING
 
@@ -148,9 +137,10 @@ class PenaltyCalculator(IPenaltyCalculator):
             detail.employment_gap_penalty = PENALTY_EMPLOYMENT_GAP
 
         ratio = cv.keyword_stuffing_ratio
-        if ratio > KEYWORD_STUFFING_HEAVY_THRESHOLD:
-            detail.keyword_stuffing_penalty = PENALTY_KEYWORD_STUFFING_HEAVY
-        elif ratio > KEYWORD_STUFFING_THRESHOLD:
-            detail.keyword_stuffing_penalty = PENALTY_KEYWORD_STUFFING_MILD
+        if cv.depth_evaluation_complete:
+            if ratio > KEYWORD_STUFFING_HEAVY_THRESHOLD:
+                detail.keyword_stuffing_penalty = PENALTY_KEYWORD_STUFFING_HEAVY
+            elif ratio > KEYWORD_STUFFING_THRESHOLD:
+                detail.keyword_stuffing_penalty = PENALTY_KEYWORD_STUFFING_MILD
 
         return detail

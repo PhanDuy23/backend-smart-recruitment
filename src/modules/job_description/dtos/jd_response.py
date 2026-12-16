@@ -16,6 +16,7 @@ from .common import (
     NiceToHaveSkillDTO,
     ParseStatus,
     ScoringWeightsDTO,
+    SkillOrGroupDTO,
     WorkplaceDTO,
 )
 
@@ -27,6 +28,7 @@ class SkillsConfigResponseDTO(BaseModel):
 
     must_have_skills: list[MustHaveSkillDTO] = Field(default_factory=list)
     nice_to_have_skills: list[NiceToHaveSkillDTO] = Field(default_factory=list)
+    skill_or_groups: list[SkillOrGroupDTO] = Field(default_factory=list)
 
 
 class JdResponse(BaseModel):

@@ -267,6 +267,8 @@ class CvScoringOrchestrator:
         jd_ctx = build_jd_context(
             jd_id=jd.id,
             level=jd.level or None,
+            role=jd.role or '',
+            skill_or_groups=list(jd.skill_or_groups or []),
             must_have_skills=[
                 {
                     'canonical': s.get('canonical') or (s.get('name') or '').lower(),

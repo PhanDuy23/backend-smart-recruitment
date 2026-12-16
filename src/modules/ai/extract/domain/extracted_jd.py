@@ -83,6 +83,16 @@ class ExtractedMustHaveSkill(BaseModel):
     min_proficiency: SkillProficiency | None = None
 
 
+class ExtractedSkillOrGroup(BaseModel):
+    """Nhóm kỹ năng thay thế (OR): đạt khi khớp min_match nhánh."""
+
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    group_name: str = Field(min_length=1, max_length=100)
+    min_match: int = Field(default=1, ge=1, le=10)
+    options: list[list[str]] = Field(min_length=1, max_length=20)
+
+
 class ExtractedNiceToHaveSkill(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True)
 
@@ -96,6 +106,9 @@ class ExtractedSkills(BaseModel):
     )
     nice_to_have_skills: list[ExtractedNiceToHaveSkill] = Field(
         default_factory=list, max_length=100
+    )
+    skill_or_groups: list[ExtractedSkillOrGroup] = Field(
+        default_factory=list, max_length=20
     )
 
 

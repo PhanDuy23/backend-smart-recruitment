@@ -107,6 +107,24 @@ def _response_json_schema() -> dict[str, Any]:
                             'required': ['name'],
                         },
                     },
+                    'skill_or_groups': {
+                        'type': 'array',
+                        'items': {
+                            'type': 'object',
+                            'properties': {
+                                'group_name': {'type': 'string'},
+                                'min_match': {'type': 'integer', 'minimum': 1},
+                                'options': {
+                                    'type': 'array',
+                                    'items': {
+                                        'type': 'array',
+                                        'items': {'type': 'string'},
+                                    },
+                                },
+                            },
+                            'required': ['group_name', 'options'],
+                        },
+                    },
                 },
             },
             'domains': {'type': 'array', 'items': {'type': 'string'}},

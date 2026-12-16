@@ -64,6 +64,8 @@ class JdScoringContext:
     cert_required: list[str]
     cert_preferred: list[str]
 
+    skill_or_groups: list[dict] = field(default_factory=list)
+    role: str = ''
     weights: ScoringWeights = field(default_factory=ScoringWeights)
     description: str = ''
 
@@ -93,6 +95,7 @@ class CvScoringContext:
     job_hopping_detected: bool = False
     employment_gaps_months: int = 0
     keyword_stuffing_ratio: float = 0.0
+    depth_evaluation_complete: bool = True
     experience_summary_text: str = ''
 
 

@@ -207,6 +207,7 @@ class UploadAndExtractCvHandler:
 
         from modules.ai.extract.application.services.depth_evaluation import (
             DepthEntry,
+            DepthEvaluationResult,
             DepthEvaluationService,
         )
         from modules.cv.infrastructure.persistence.models.tables.project import (
@@ -271,19 +272,49 @@ class UploadAndExtractCvHandler:
             return None
 
         service = DepthEvaluationService()
-        results, generated = await asyncio.to_thread(service.evaluate, entries)
+        targets = [*works, *projects]
+
+        def _run_batch(batch: list[DepthEntry]):
+            return service.evaluate(batch)
+
+        def _fallback_result() -> DepthEvaluationResult:
+            return DepthEvaluationResult(
+                technical_complexity_score=2,
+                impact_score=2,
+                ownership_level='Executor',
+                evidence_quote='',
+            )
+
+        results, generated = await asyncio.to_thread(_run_batch, entries)
         llm_call = generated.to_llm_call('cv_depth') if generated else None
 
-        targets = [*works, *projects]
         if len(results) != len(targets):
             logger.warning(
-                'Depth evaluation count mismatch; skipping row update.',
+                'Depth evaluation count mismatch; retrying once.',
                 expected=len(targets),
                 got=len(results),
             )
-            return llm_call
+            results, generated_retry = await asyncio.to_thread(_run_batch, entries)
+            if generated_retry:
+                llm_call = generated_retry.to_llm_call('cv_depth')
+
+        final_results: list[DepthEvaluationResult] = []
+        for idx in range(len(targets)):
+            if idx < len(results):
+                final_results.append(results[idx])
+                continue
+            logger.warning(
+                'Depth evaluation missing index; evaluating single entry.',
+                index=idx,
+            )
+            try:
+                single, _ = await asyncio.to_thread(_run_batch, [entries[idx]])
+                final_results.append(single[0] if single else _fallback_result())
+            except Exception:
+                final_results.append(_fallback_result())
+
         async with self._db_conn.async_sessionmaker() as db, db.begin():
-            for row, result in zip(targets, results):
+            for row, result in zip(targets, final_results, strict=True):
                 row.depth_evaluation = result.model_dump()
             db.add_all(targets)
         return llm_call

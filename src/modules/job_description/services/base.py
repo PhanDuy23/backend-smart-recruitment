@@ -14,6 +14,7 @@ from modules.job_description.dtos import (
     LanguageRequirementDTO,
     MustHaveSkillDTO,
     NiceToHaveSkillDTO,
+    SkillOrGroupDTO,
     ScoringWeightsDTO,
     SkillsConfigResponseDTO,
     WorkplaceDTO,
@@ -111,6 +112,9 @@ def to_response(jd: JobDescriptionModel) -> JdResponse:
         skills_config=SkillsConfigResponseDTO(
             must_have_skills=must_have,
             nice_to_have_skills=nice_to_have,
+            skill_or_groups=[
+                SkillOrGroupDTO(**g) for g in (jd.skill_or_groups or [])
+            ],
         ),
         domains=jd.domains or [],
         technical_focus=jd.technical_focus or [],
