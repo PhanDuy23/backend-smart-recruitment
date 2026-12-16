@@ -3,6 +3,8 @@
 from fractions import Fraction
 from uuid import UUID
 
+import pytest
+
 from modules.process_intelligence.coordination import Allocation
 from modules.process_intelligence.operations import STAGES
 from modules.process_intelligence.workload_scoring import (
@@ -100,13 +102,13 @@ def test_exhaustive_search_uses_whole_group_and_stable_ranking():
         {}
     )
     assert first == other
-    assert len(first['recommendations']) == 4
+    assert len(first['recommendations']) == 3
     top = first['recommendations'][0]
     assert top['session_id'] == items[1]['id']
     assert top['id'] == rows[2]['id']
     # The untouched fourth HR stays at zero and still anchors the portfolio spread.
     assert top['spread_after'] == top['source_after_score']
-    assert [row['rank'] for row in first['recommendations']] == [1, 2, 3, 4]
+    assert [row['rank'] for row in first['recommendations']] == [1, 2, 3]
 
 
 def test_missing_workload_and_empty_portfolio():
@@ -132,3 +134,15 @@ def test_keep_when_transfer_would_concentrate_sla_pressure():
     assert choice['improvement'] > 0
     assert not choice['suggested']
     assert engine.recommendations({})['status'] == 'keep_assignment'
+
+
+@pytest.mark.parametrize('count', [0, 1, 2, 3, 5])
+def test_top_three_after_global_ranking(count):
+    rows = [staff(1, 6, 65, 2, 10), staff(2, 1, 8, 0, 2)]
+    # Later sessions move more waiting CVs and achieve a greater improvement.
+    items = [session(10 + i, 1, 3 + i, 1) for i in range(count)]
+    engine = Allocation({'staff': rows, 'sessions': items})
+    assert all(engine.preview(item['id'], {})['choices'][0]['suggested'] for item in items)
+    result = engine.recommendations({})['recommendations']
+    assert [r['session_id'] for r in result] == [s['id'] for s in reversed(items)][:3]
+    assert [r['rank'] for r in result] == list(range(1, min(count, 3) + 1))

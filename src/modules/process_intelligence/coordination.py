@@ -217,7 +217,7 @@ class Allocation:
             'thresholds': THRESHOLDS,
             'bounds': self.bounds if self.scores else {},
             'spread_before': points(self.spread),
-            'recommendations': ranked,
+            'recommendations': ranked[:3],
         }
 
 
