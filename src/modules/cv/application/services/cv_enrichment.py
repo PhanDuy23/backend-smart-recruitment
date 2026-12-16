@@ -20,6 +20,7 @@ from modules.cv.domain.value_objects import (
     ProvenSkill,
     RedFlags,
 )
+from shared.skill_canonical import resolve_skill_canonical
 
 _SRC_ROOT = Path(__file__).resolve().parents[4]  # .../backend-smart-recruitment/src
 _DATA_DIR = _SRC_ROOT / 'shared' / 'data'
@@ -121,7 +122,7 @@ class CvEnrichmentService:
         certificates = self._enrich_certificates(profile)
         proven = self._classify_proven_skills(work, projects)
         stats = self._calc_experience_stats(work, projects)
-        flags = self._detect_red_flags(work, skills, proven, ref)
+        flags = self._detect_red_flags(work, skills, proven, ref, stats)
 
         enriched = dataclasses.replace(
             profile,
@@ -201,9 +202,11 @@ class CvEnrichmentService:
         out = []
         for cv_skill in profile.skills:
             skill = cv_skill.skill
-            key = (skill.name or '').strip().lower()
-            llm_hint = (skill.llm_canonical or '').strip().lower() or None
-            canonical = self._synonyms.get(key) or llm_hint or key.replace(' ', '_')
+            canonical = resolve_skill_canonical(
+                skill.name or '', self._synonyms,
+            ) or resolve_skill_canonical(
+                skill.llm_canonical or '', self._synonyms,
+            )
             category = self._categories.get(canonical, 'other')
             new_skill = dataclasses.replace(
                 skill,
@@ -256,10 +259,10 @@ class CvEnrichmentService:
         out: list[str] = []
         seen: set[str] = set()
         for name in used or []:
-            key = (name or '').strip().lower()
+            key = (name or '').strip()
             if not key:
                 continue
-            canonical = self._synonyms.get(key, key.replace(' ', '_'))
+            canonical = resolve_skill_canonical(key, self._synonyms)
             if canonical not in seen:
                 out.append(canonical)
                 seen.add(canonical)
@@ -353,16 +356,37 @@ class CvEnrichmentService:
             technical_focus=tuple(focus),
         )
 
-    def _detect_red_flags(self, work, skills, proven, ref) -> RedFlags:
+    def _is_internship_work(self, work_item) -> bool:
+        emp = (getattr(work_item, 'employment_type', '') or '')
+        emp_value = getattr(emp, 'value', emp)
+        if str(emp_value).upper() in _INTERNSHIP_TYPES:
+            return True
+        position = (getattr(work_item, 'position', '') or '').lower()
+        return any(
+            hint in position
+            for hint in ('intern', 'thực tập', 'thuc tap')
+        )
+
+    def _detect_red_flags(self, work, skills, proven, ref, stats=None) -> RedFlags:
         three_years_ago = ref - timedelta(days=365 * 3)
 
         short_jobs = [
             w
             for w in work
-            if (_as_utc(w.start_date) and _as_utc(w.start_date) >= three_years_ago)
+            if not self._is_internship_work(w)
+            and (_as_utc(w.start_date) and _as_utc(w.start_date) >= three_years_ago)
             and (w.duration_months is not None and w.duration_months < 12)
         ]
-        job_hopping = len(short_jobs) >= 2
+        formal_months = (
+            stats.total_formal_exp_months
+            if stats is not None
+            else sum(
+                (w.duration_months or 0)
+                for w in work
+                if not self._is_internship_work(w)
+            )
+        )
+        job_hopping = len(short_jobs) >= 2 and formal_months >= 12
 
         sorted_jobs = sorted(
             [w for w in work if w.start_date and not w.is_current],

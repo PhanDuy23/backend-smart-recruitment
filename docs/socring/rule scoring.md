@@ -63,6 +63,7 @@ Mục tiêu là phân biệt ứng viên **thực sự dùng kỹ năng trong c�
     $$S_{\text{exp\_depth}} = 0.6 \cdot \bar{S}_{\text{top3}} + 0.4 \cdot \bar{S}_{\text{all}}$$
     Trong đó $\bar{S}_{\text{top3}}$ là trung bình điểm rubric của top-3 experience/project cao nhất. Hằng số tại `constants.py` → `EXP_DEPTH_TOP_N`, `EXP_DEPTH_TOP_WEIGHT`, `EXP_DEPTH_ALL_WEIGHT`.
   * Quy đổi điểm trung bình rubric về thang `0–100` (ví dụ trung bình `3.5 / 5.0` → `70.0`).
+  * **Độ liên quan stack (`stack_relevance`):** không giao skill JD → `0.25`. Có giao: `0.25 + 0.75 * max(recall, min(1, matched/3))` — skill ngoài JD không làm loãng. Item không có skill: `0.70` nếu role khớp JD, không thì `0.25`. Boost Junior/Fresher (`×1.08` khi complexity ≥ 3) áp **sau** relevance.
   * **Ràng buộc thâm niên (`experience_range`):** Xử lý **hoàn toàn ở $P_{\text{penalty}}$** (xem mục F.2), không áp thêm hệ số giảm ở đây để tránh double-counting.
 * **Phạm vi:** $S_{\text{exp\_depth}} \in [0, 100]$.
 
@@ -90,8 +91,9 @@ Mục tiêu là phân biệt ứng viên **thực sự dùng kỹ năng trong c�
   * **So với `required_degree`** (điểm nền trước bonus): cao hơn `85`; đúng bậc `78`; kém 1 bậc `50`; kém ≥2 `35`.
     * Thấp hơn bậc yêu cầu: `below_1` $\rightarrow$ `50.0`, `below_2+` $\rightarrow$ `35.0` (khi `is_strict = false`). Nếu `is_strict = true` và thiếu bậc $\rightarrow$ **hard filter** (mục 2b), không tính component scores.
   * **Chuyên ngành & GPA (cộng/trừ tinh chỉnh nhỏ):**
-    * Khớp `preferred_majors`: `+8` (trần major). `is_tech_major` khi không có preferred: `+5`.
+    * Khớp `preferred_majors`: `+8` (trần major). `is_tech_major` khi không khớp preferred: `+8`. Không phải ngành kỹ thuật: `−6`.
     * GPA: `gpa / gpa_scale`; bonus `min(max((gpa_norm - 0.6) * 25, 0), 8)` — không để GPA lấn kinh nghiệm.
+  * **Trọng số yếu:** `required_degree` là `none` hoặc `college` và `is_strict = false` → chuyển trọng số `education` sang tech/exp (0.55/0.45), không để lớp điểm ~85 giống nhau cho mọi CV.
 * **Ràng buộc & Phạm vi:** $S_{\text{edu}} \in [0, 100]$.
 
 ---
@@ -103,9 +105,9 @@ Mục tiêu là phân biệt ứng viên **thực sự dùng kỹ năng trong c�
   $$S_{\text{lang\_cert}} = \text{clamp}(0.60 \cdot \text{lang\_score} + 0.40 \cdot \text{cert\_score},\; 0,\; 100)$$
   JD không yêu cầu ngôn ngữ **và** không yêu cầu chứng chỉ $\rightarrow$ `DEFAULT_SCORE_NO_LANG_CERT = 75.0`.
 
-* **Ngoại ngữ:** Thang `beginner` … `native`. `lang_score` khởi đầu `100`; với mỗi yêu cầu (bỏ qua `none`): so rank `proficiency` CV tốt nhất cho ngôn ngữ đó với `min_level`.
-  * `required` không đạt: `−20` trên `lang_score`; đồng thời có thể vào F.3 (`−15`/vi phạm) — **không** knockout.
-  * `preferred_*` đạt: `+3` mỗi mục.
+* **Ngoại ngữ:** Thang `beginner` … `native`.
+  * Có `required`: `lang_score` khởi đầu `100`; không đạt `−20` (đồng thời F.3 `−15`/vi phạm — **không** knockout). `preferred_*` đạt thêm `+3`.
+  * Chỉ `preferred_*` (không `required`): khởi đầu `50`; đạt min_level `+35`; có ngôn ngữ nhưng dưới mức `+15`; không khai báo thì giữ `50`. Không còn mặc định `lang=100` cho mọi CV.
   * TOEIC/IELTS trên CV (nếu extract map vào `proficiency`) dùng cùng thang; không có quy đổi riêng trong scorer.
 
 * **Chứng chỉ:** Chỉ trong `cert_score`. Required khớp (substring tên) còn hạn `+40`, hết hạn `+15`; preferred `+15`; `industry_recognized` còn hạn ngoài JD `+5`. Không có cert req $\rightarrow$ `cert_score = 75`. **Thiếu cert required không** vào F.3.
@@ -116,17 +118,16 @@ Mục tiêu là phân biệt ứng viên **thực sự dùng kỹ năng trong c�
 Khác với các thành phần $S_i$ (được nhân với trọng số $w_i$), $P_{\text{penalty}}$ là **điểm trừ trực tiếp** sau khi tính tổng có trọng số nhằm xử lý các rủi ro thực tế hoặc điều kiện bắt buộc không đạt.
 
 * **Các nguồn tạo penalty (tính bằng code Python):**
-  1. **Thiếu `must_have_skills`:** Thiếu 1 kỹ năng bắt buộc trừ `10` điểm, trần phạt nhóm này `30` điểm. *Lưu ý:* Không phạt nếu kỹ năng chỉ nằm ở dạng liệt kê "hoặc" không rõ ràng trong JD.
+  1. **Thiếu `must_have_skills`:** `weighted_missing / total_units * 10` (trần nhóm `10`). Unit hoàn toàn missing (không proven, không declared). Trên JD Frontend, skill ngoài core (language + framework chính) có trọng số `0.5`. Nhóm `skill_or_groups` (OR) tính 1 unit; nhánh không chọn không đưa vào missing.
   2. **Lệch `experience_range`:** Chỉ `min_experience_months`. Phần thiếu **sau** ngưỡng `EXP_RANGE_PENALTY_THRESHOLD_MONTHS = 6` → trừ `1` điểm/tháng, trần `15`. `max_experience_months` **chưa** xử lý trong code.
   3. **Vi phạm hard constraint (penalty):** Mỗi vi phạm trừ `15`, trần nhóm `30`. Trong code hiện tại:
      * `languages` với `requirement_type = required` và CV không đạt `min_level`.
      * `education.is_strict` cũng có nhánh trong `PenaltyCalculator`, nhưng case này **đã bị loại** ở hard filter (2b) trước — nhánh edu trong penalty không chạy thực tế.
      * **`certifications.required` không** vào penalty — chỉ $S_{\text{lang\_cert}}$.
   4. **Rủi ro hồ sơ (`red_flags`):**
-     * `job_hopping_detected = true` (nhiều công việc liên tiếp dưới 6–12 tháng): trừ `7` điểm, kết hợp gắn cờ để HR cân nhắc.
-     * `employment_gaps_months` $> 6$ (tổng gap tính từ timeline trong `CvEnrichmentService`): trừ `5` điểm.
-     * `keyword_stuffing_ratio` từ `red_flags` (enrichment): tỷ lệ skill listed **không** nằm trong tập proven / tổng skill listed (xấp xỉ declared-only / listed).
-       Ngưỡng phạt: `> 0.50` → trừ `5` điểm; `> 0.75` → trừ `12` điểm. Hằng số tại `constants.py` → `KEYWORD_STUFFING_THRESHOLD`, `PENALTY_KEYWORD_STUFFING_MILD/HEAVY`.
+     * `job_hopping_detected = true` **và** thâm niên ≥ `12` tháng **và** ≥ 2 job formal `<12` tháng (loại intern/part-time): trừ `7` điểm. Intern + Fresher ngắn không bị hopping.
+     * `employment_gaps_months` $> 6` (tổng gap tính từ timeline trong `CvEnrichmentService`): trừ `5` điểm.
+     * Nhồi từ khóa **theo JD**: `declared_only ∩ jd_skills / claimed ∩ jd_skills`. CV không claim skill JD (UI/UX, Marketing) → `0`. Chỉ khi `depth_evaluation_complete`. Ngưỡng `> 0.50` → `−5`; `> 0.75` → `−12`.
 * **Ràng buộc & Phạm vi:**
   * $P_{\text{penalty}} \ge 0$, trần tối đa `45` điểm (`PENALTY_MAX_TOTAL` trong `constants.py`).
   * Trước khi trừ: $P_{\text{penalty}}$ áp dụng $\min(\text{penalty.total},\; \texttt{PENALTY\_MAX\_TOTAL})$ trong `ScoringService`.
@@ -192,7 +193,7 @@ src/modules/scoring/
 
 **Luồng runtime:**
 
-1. `UploadAndExtractCvHandler` — sau `COMPLETED`, gọi `CvScoringOrchestrator.run(cv_id)` (transaction riêng; lỗi scoring **không** rollback trạng thái CV).
+1. `UploadAndExtractCvHandler` — sau `COMPLETED`, gọi `CvScoringOrchestrator.run(cv_id)` (transaction riêng; lỗi scoring **không** rollback trạng thái CV). Nếu `processing_status != completed`, orchestrator **không chấm** và xóa `final_score`/`score` cũ.
 2. Orchestrator load `CvModel` + work/project/edu/cert/lang/skill rows, `JobDescriptionModel` qua `recruitment_session`, build `ScoringInput`.
 3. `ScoringService.score()` — hard filter → sub-scorers → penalty → aggregate.
 4. Persist `cvs.final_score` (NUMERIC, sort) + `cvs.score` (JSONB breakdown, `ScoringResult` serialized).

@@ -19,7 +19,6 @@ from modules.ai.extract.domain.exceptions import (
     ExtractionUnavailableError,
 )
 from modules.ai.extract.domain.extracted_jd import ExtractedJdData
-from modules.cv.application.services.cv_enrichment import load_skill_synonyms
 from modules.job_description.dtos import (
     AutoFillJdRequest,
     AutoFillJdResponse,
@@ -44,6 +43,7 @@ from modules.ai.embed.dto.jd_embed_input import JdEmbedInputDTO
 from modules.ai.embed.jd_embedding_main import build_jd_embed_input
 from modules.ai.embed.schedule_embed import schedule_embedding_jd
 from modules.notifications.events import notify_jd
+from shared.skill_canonical import resolve_skill_canonical
 
 logger = logging.getLogger(__name__)
 
@@ -403,8 +403,10 @@ class HiringManagerJdService(BaseJdService):
 
         Đảm bảo JD và CV cùng vocabulary khi matching kỹ năng.
         """
-        key = name.strip().lower()
-        return load_skill_synonyms().get(key, llm_canonical or key.replace(' ', '_'))
+        from_name = resolve_skill_canonical(name)
+        if from_name:
+            return from_name
+        return resolve_skill_canonical(llm_canonical or '') or (llm_canonical or name.strip().lower().replace(' ', '_'))
 
     def _to_auto_fill_response(
         self,
@@ -449,7 +451,14 @@ class HiringManagerJdService(BaseJdService):
                     SkillOrGroupDTO(
                         group_name=g.group_name,
                         min_match=g.min_match,
-                        options=g.options,
+                        options=[
+                            [
+                                resolve_skill_canonical(token) or token
+                                for token in branch
+                                if token
+                            ]
+                            for branch in (g.options or [])
+                        ],
                     )
                     for g in skills.skill_or_groups
                 ],

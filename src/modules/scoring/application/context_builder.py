@@ -17,6 +17,7 @@ from modules.scoring.domain.constants import (
     DEFAULT_SCORING_WEIGHTS,
     SCORING_WEIGHTS_PRESETS,
 )
+from shared.skill_canonical import resolve_skill_canonical
 from modules.scoring.domain.models import (
     CvScoringContext,
     JdScoringContext,
@@ -25,6 +26,28 @@ from modules.scoring.domain.models import (
 )
 
 _WEIGHTS_SUM_TOLERANCE = 0.01
+
+
+def _remap_skill(skill: dict) -> dict:
+    mapped = dict(skill)
+    mapped['canonical'] = resolve_skill_canonical(skill.get('canonical') or '')
+    return mapped
+
+
+def _remap_or_groups(groups: list[dict] | None) -> list[dict]:
+    remapped: list[dict] = []
+    for group in groups or []:
+        options = []
+        for branch in group.get('options') or []:
+            if not isinstance(branch, list):
+                continue
+            tokens = [resolve_skill_canonical(str(x)) for x in branch if str(x).strip()]
+            tokens = [t for t in tokens if t]
+            if tokens:
+                options.append(tokens)
+        if options:
+            remapped.append({**group, 'options': options})
+    return remapped
 
 
 def _resolve_weights(
@@ -77,9 +100,9 @@ def build_jd_context(
     return JdScoringContext(
         jd_id=jd_id,
         level=level.upper() if level else None,
-        must_have_skills=must_have_skills,
-        nice_to_have_skills=nice_to_have_skills,
-        skill_or_groups=list(skill_or_groups or []),
+        must_have_skills=[_remap_skill(s) for s in must_have_skills],
+        nice_to_have_skills=[_remap_skill(s) for s in nice_to_have_skills],
+        skill_or_groups=_remap_or_groups(skill_or_groups),
         role=role or '',
         min_experience_months=min_experience_months,
         max_experience_months=max_experience_months,
@@ -120,18 +143,34 @@ def build_cv_context(
     proven_skills  : list[{canonical, total_months_used}] từ CVProfile.proven_skills
     declared_skills: list[{canonical}] từ CVProfile.skills (tất cả listed skills)
     """
-    proven_map: dict[str, int] = {
-        s['canonical']: s.get('total_months_used', 0)
-        for s in proven_skills
-        if s.get('canonical')
-    }
+    proven_map: dict[str, int] = {}
+    for item in proven_skills:
+        canonical = resolve_skill_canonical(item.get('canonical') or '')
+        if not canonical:
+            continue
+        months = int(item.get('total_months_used', 0) or 0)
+        proven_map[canonical] = max(proven_map.get(canonical, 0), months)
+    for item in work_experiences:
+        canonicals = item.get('skills_canonical') or []
+        months = int(item.get('duration_months') or 0)
+        for raw in canonicals:
+            canonical = resolve_skill_canonical(str(raw))
+            if canonical:
+                proven_map[canonical] = max(proven_map.get(canonical, 0), months)
+    for item in projects:
+        canonicals = item.get('skills_canonical') or []
+        months = int(item.get('duration_months') or 0)
+        for raw in canonicals:
+            canonical = resolve_skill_canonical(str(raw))
+            if canonical:
+                proven_map[canonical] = max(proven_map.get(canonical, 0), months)
     proven_set = set(proven_map.keys())
 
-    declared_only: set[str] = {
-        s['canonical']
-        for s in declared_skills
-        if s.get('canonical') and s['canonical'] not in proven_set
-    }
+    declared_only: set[str] = set()
+    for item in declared_skills:
+        canonical = resolve_skill_canonical(item.get('canonical') or '')
+        if canonical and canonical not in proven_set:
+            declared_only.add(canonical)
 
     if depth_evaluation_complete is None:
         exp_items = work_experiences + projects

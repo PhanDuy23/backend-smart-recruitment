@@ -22,7 +22,8 @@ _DEGREE_BASE: dict[str, float] = {
 }
 
 _MAX_MAJOR_BONUS = 8.0
-_TECH_MAJOR_BONUS = 5.0
+_TECH_MAJOR_BONUS = 8.0
+_NON_TECH_MAJOR_PENALTY = 6.0
 _MAX_GPA_BONUS = 8.0
 _GPA_BONUS_BASE = 0.6   # normalize GPA phải > 0.6 mới được bonus
 
@@ -106,8 +107,14 @@ class EducationScorer(IEducationScorer):
             if any(m in field_lower or field_lower in m for m in jd.preferred_majors):
                 major_bonus = _MAX_MAJOR_BONUS
                 major_matched = True
+            elif best.get('is_tech_major'):
+                major_bonus = _TECH_MAJOR_BONUS
+            else:
+                major_bonus = -_NON_TECH_MAJOR_PENALTY
         elif best.get('is_tech_major'):
             major_bonus = _TECH_MAJOR_BONUS
+        else:
+            major_bonus = -_NON_TECH_MAJOR_PENALTY
 
         # ── GPA bonus ─────────────────────────────────────────────────────────
         gpa_norm = _normalized_gpa(best.get('gpa'), best.get('gpa_scale'))
@@ -126,6 +133,8 @@ class EducationScorer(IEducationScorer):
             summary_parts.append(f"major ✓ (+{major_bonus})")
         elif best.get('is_tech_major'):
             summary_parts.append(f"tech major (+{major_bonus})")
+        elif major_bonus < 0:
+            summary_parts.append(f"non-tech major ({major_bonus})")
         if gpa_norm is not None:
             summary_parts.append(f"GPA {gpa_norm:.2f} → +{gpa_bonus}")
 

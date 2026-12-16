@@ -305,7 +305,7 @@ interface SessionCvItem {
 
 ## 4. Lưu ý
 
-- **Khi nào chấm:** `final_score` được tính **một lần** sau khi extraction hoàn tất (`processing_status = COMPLETED`), trong `UploadAndExtractCvHandler`. Trong lúc xử lý, giá trị là `null`. **Chưa có** API re-score khi HM sửa JD hoặc khi depth evaluation backfill.
+- **Khi nào chấm:** `final_score` được tính **một lần** sau khi extraction hoàn tất (`processing_status = COMPLETED`), trong `UploadAndExtractCvHandler`. CV `failed`/`processing` **không** vào ranking chính thức (`final_score` bị xóa nếu còn điểm cũ). Trong lúc xử lý, giá trị là `null`. Có script `scripts/export_session_scoring_report.py --rescore` để tính lại theo JD hiện tại; **chưa có** API re-score khi HM sửa JD.
 - **JD / session:** Thiếu `recruitment_session`, JD hoặc lỗi scoring → `final_score` vẫn `null`; pipeline extract **không** fail (chỉ log warning).
 - **`jd_cv_similarity` ≠ `final_score`:** Sort field `jd_cv_similarity` dùng embedding; `final_score` là rule-based theo `rule scoring.md`.
 - **`has_unevaluated_items`:** Một số work/project chưa có `depth_evaluation` → `experience_depth` dùng fallback; hiển thị warning (xem mẫu UI §3.3).

@@ -72,6 +72,19 @@ def test_csharp_stack_does_not_penalize_missing_java():
     assert 'java' not in penalty.missing_must_have_skills
 
 
+def test_infer_frontend_styling_or_group():
+    must = [
+        {'canonical': 'react', 'min_proficiency': None},
+        {'canonical': 'tailwind', 'min_proficiency': None},
+        {'canonical': 'ant_design', 'min_proficiency': None},
+        {'canonical': 'material_ui', 'min_proficiency': None},
+    ]
+    resolved = resolve_skill_requirements(must, None)
+    assert len(resolved.or_groups) == 1
+    assert resolved.or_groups[0]['group_name'] == 'Styling Libraries'
+    assert resolved.core_must_have[0]['canonical'] == 'react'
+
+
 def test_keyword_stuffing_skipped_when_depth_incomplete():
     calc = PenaltyCalculator()
     jd = build_jd_context(

@@ -7,16 +7,22 @@ Công thức tổng hợp:
   S_exp = TOP_WEIGHT * avg(top-N items) + ALL_WEIGHT * avg(all items)
 
 Dùng DEPTH_EVAL_FALLBACK_SCORE khi depth_evaluation = None.
+Nhân thêm stack_relevance theo overlap skill item vs JD.
 """
 
 from __future__ import annotations
 
+from modules.scoring.application.skill_requirements import jd_target_canonicals
 from modules.scoring.domain.constants import (
     DEPTH_EVAL_FALLBACK_OWNERSHIP,
     DEPTH_EVAL_FALLBACK_SCORE,
     EXP_DEPTH_ALL_WEIGHT,
     EXP_DEPTH_TOP_N,
     EXP_DEPTH_TOP_WEIGHT,
+    EXP_STACK_RELEVANCE_FLOOR,
+    EXP_STACK_RELEVANCE_NO_ITEM_SKILLS,
+    EXP_STACK_RELEVANCE_NO_ITEM_SKILLS_ALIGNED,
+    EXP_STACK_RELEVANCE_SPAN,
 )
 from modules.scoring.domain.interfaces import IExpDepthScorer
 from modules.scoring.domain.models import (
@@ -66,12 +72,35 @@ def _role_relevance(position: str, jd_role: str) -> float:
     return 0.75
 
 
+def _stack_relevance(
+    item: dict,
+    jd_skills: set[str],
+    role_factor: float,
+) -> float:
+    if not jd_skills:
+        return 1.0
+    raw = item.get('skills_canonical') or []
+    item_skills = {str(s).strip().lower() for s in raw if s}
+    if not item_skills:
+        if role_factor >= 0.99:
+            return EXP_STACK_RELEVANCE_NO_ITEM_SKILLS_ALIGNED
+        return EXP_STACK_RELEVANCE_NO_ITEM_SKILLS
+    matched = len(item_skills & jd_skills)
+    if matched == 0:
+        return EXP_STACK_RELEVANCE_FLOOR
+    # Không phạt skill ngoài JD trên item đúng stack. 3 skill JD khớp ≈ đủ.
+    recall = matched / len(jd_skills)
+    strength = max(recall, min(1.0, matched / 3.0))
+    return EXP_STACK_RELEVANCE_FLOOR + EXP_STACK_RELEVANCE_SPAN * strength
+
+
 def _parse_item(
     item: dict,
     item_type: str,
     *,
     jd_role: str = '',
     jd_level: str | None = None,
+    jd_skills: set[str] | None = None,
 ) -> ExpItemScoreDetail:
     """Parse một work_experience hoặc project thành ExpItemScoreDetail."""
     depth_eval = item.get('depth_evaluation')
@@ -94,8 +123,15 @@ def _parse_item(
     base_score = (raw_score / 5.0) * 100.0            # thang 0–100
     type_weight = _ITEM_TYPE_WEIGHT.get(item_type, 1.0)
     position = item.get('position', '') if item_type == 'work_experience' else item.get('role', '')
-    relevance = _role_relevance(position, jd_role) if item_type == 'work_experience' else 1.0
-    normalized_score = base_score * _ownership_factor(ownership) * type_weight * relevance
+    role_factor = _role_relevance(position, jd_role) if item_type == 'work_experience' else 1.0
+    stack_factor = _stack_relevance(item, jd_skills or set(), role_factor)
+    normalized_score = (
+        base_score
+        * _ownership_factor(ownership)
+        * type_weight
+        * role_factor
+        * stack_factor
+    )
 
     if (
         jd_level
@@ -129,16 +165,32 @@ class ExpDepthScorer(IExpDepthScorer):
         jd: JdScoringContext,
     ) -> tuple[float, list[ExpItemScoreDetail]]:
 
+        jd_skills = {
+            c.lower()
+            for c in jd_target_canonicals(
+                jd.must_have_skills, jd.skill_or_groups, jd.nice_to_have_skills,
+            )
+            if c
+        }
+
         all_details: list[ExpItemScoreDetail] = []
 
         for we in cv.work_experiences:
             all_details.append(_parse_item(
-                we, 'work_experience', jd_role=jd.role, jd_level=jd.level,
+                we,
+                'work_experience',
+                jd_role=jd.role,
+                jd_level=jd.level,
+                jd_skills=jd_skills,
             ))
 
         for proj in cv.projects:
             all_details.append(_parse_item(
-                proj, 'project', jd_role=jd.role, jd_level=jd.level,
+                proj,
+                'project',
+                jd_role=jd.role,
+                jd_level=jd.level,
+                jd_skills=jd_skills,
             ))
 
         if not all_details:

@@ -247,7 +247,7 @@ def test_edu_exact_degree_match():
     jd = _jd(required_degree='bachelor')
     cv = _cv(educations=[{'degree': 'bachelor', 'is_tech_major': False, 'gpa': None, 'gpa_scale': None, 'field_of_study': ''}])
     score, detail = scorer.score(cv, jd)
-    assert score == 78.0
+    assert score == 72.0  # 78 - 6 non-tech
     assert detail['degree_meets_requirement'] is True
 
 
@@ -256,7 +256,7 @@ def test_edu_above_requirement_gets_higher():
     jd = _jd(required_degree='bachelor')
     cv = _cv(educations=[{'degree': 'master', 'is_tech_major': False, 'gpa': None, 'gpa_scale': None, 'field_of_study': ''}])
     score, _ = scorer.score(cv, jd)
-    assert score == 85.0
+    assert score == 79.0  # 85 - 6 non-tech
 
 
 def test_edu_tech_major_adds_bonus():
@@ -264,7 +264,7 @@ def test_edu_tech_major_adds_bonus():
     jd = _jd(required_degree='bachelor')
     cv = _cv(educations=[{'degree': 'bachelor', 'is_tech_major': True, 'gpa': None, 'gpa_scale': None, 'field_of_study': ''}])
     score, detail = scorer.score(cv, jd)
-    assert score == 83.0  # 78 + 5
+    assert score == 86.0  # 78 + 8
     assert not detail['major_matched']  # no preferred_majors in JD
 
 
@@ -333,7 +333,7 @@ def test_penalty_missing_must_have():
     jd = _jd(must_have_skills=[{'canonical': 'golang', 'min_proficiency': None}])
     cv = _cv()
     detail = calc.calculate(cv, jd)
-    assert detail.missing_must_have_penalty == 15.0
+    assert detail.missing_must_have_penalty == 10.0
     assert 'golang' in detail.missing_must_have_skills
 
 
@@ -348,7 +348,7 @@ def test_penalty_exp_range_shortage():
 def test_penalty_job_hopping():
     calc = PenaltyCalculator()
     jd = _jd()
-    cv = _cv(job_hopping_detected=True)
+    cv = _cv(job_hopping_detected=True, total_months_of_experience=24)
     detail = calc.calculate(cv, jd)
     assert detail.job_hopping_penalty == 7.0
 
@@ -364,9 +364,27 @@ def test_penalty_total_capped():
         languages=[{'language': 'English', 'requirement_type': 'required', 'min_level': 'native'}],
     )
     cv = _cv(
-        total_months_of_experience=0,
+        total_months_of_experience=24,
         job_hopping_detected=True,
-        keyword_stuffing_ratio=0.9,
+        declared_skills=[{'canonical': s} for s in ['a', 'b', 'c']],
+        work_experiences=[
+            {
+                'position': 'Dev', 'company_name': 'A', 'duration_months': 6,
+                'depth_evaluation': {
+                    'technical_complexity_score': 3,
+                    'impact_score': 3,
+                    'ownership_level': 'Executor',
+                },
+            },
+            {
+                'position': 'Dev', 'company_name': 'B', 'duration_months': 5,
+                'depth_evaluation': {
+                    'technical_complexity_score': 3,
+                    'impact_score': 3,
+                    'ownership_level': 'Executor',
+                },
+            },
+        ],
     )
     detail = calc.calculate(cv, jd)
     # property .total trả uncapped sum; cap áp ở scoring_service

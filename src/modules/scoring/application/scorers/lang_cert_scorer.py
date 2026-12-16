@@ -29,6 +29,9 @@ _CERT_BONUS_INDUSTRY = 5.0    # cert uy tín ngoài yêu cầu, còn hạn
 
 _LANG_PENALTY_REQUIRED = 20.0
 _LANG_BONUS_PREFERRED = 3.0
+_LANG_PREFERRED_BASE = 50.0
+_LANG_PREFERRED_MET = 35.0
+_LANG_PREFERRED_PARTIAL = 15.0
 
 
 def _lang_rank(level: str | None) -> int:
@@ -84,7 +87,12 @@ class LangCertScorer(ILangCertScorer):
             }
 
         # ── Language scoring ──────────────────────────────────────────────────
-        lang_score = 100.0
+        has_required_lang = any(
+            (lr.get('requirement_type') or 'none') == 'required' for lr in jd.languages
+        )
+        lang_score = 100.0 if has_required_lang else (
+            _LANG_PREFERRED_BASE if has_lang_req else 100.0
+        )
         lang_details: list[dict] = []
 
         for lang_req in jd.languages:
@@ -106,12 +114,18 @@ class LangCertScorer(ILangCertScorer):
                         cv_rank = r
                         cv_level_found = cv_lang.get('proficiency')
 
-            met = cv_rank >= jd_rank if jd_rank >= 0 else True
+            met = cv_rank >= jd_rank if jd_rank >= 0 else cv_rank >= 0
 
             if req_type == 'required' and not met:
                 lang_score -= _LANG_PENALTY_REQUIRED
-            elif req_type.startswith('preferred') and met:
-                lang_score += _LANG_BONUS_PREFERRED
+            elif req_type.startswith('preferred'):
+                if has_required_lang:
+                    if met:
+                        lang_score += _LANG_BONUS_PREFERRED
+                elif met:
+                    lang_score += _LANG_PREFERRED_MET
+                elif cv_rank >= 0:
+                    lang_score += _LANG_PREFERRED_PARTIAL
 
             lang_details.append({
                 'language': lang_name,

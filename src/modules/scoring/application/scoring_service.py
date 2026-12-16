@@ -146,7 +146,8 @@ def _build_penalty_reason(penalty: PenaltyDetail) -> str:
 def _effective_weights(jd: JdScoringContext) -> ScoringWeights:
     """Chuyển trọng số tiêu chí không áp dụng sang tech + experience."""
     w = jd.weights
-    edu_inactive = jd.required_degree == 'none' and not jd.preferred_majors
+    weak_degree = jd.required_degree in ('none', 'college') and not jd.education_is_strict
+    edu_inactive = weak_degree
     has_lang_req = any(
         lr.get('requirement_type') not in (None, 'none') for lr in jd.languages
     )
