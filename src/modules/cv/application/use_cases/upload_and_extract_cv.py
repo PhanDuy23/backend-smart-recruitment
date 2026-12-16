@@ -34,6 +34,9 @@ from modules.cv.application.services.cv_processing_errors import (
     build_cv_processing_failure_report,
     user_facing_cv_processing_error,
 )
+from modules.cv.application.services.cv_processing_state import (
+    persist_cv_processing_state,
+)
 from modules.cv.application.services.extraction_report_llm import (
     apply_extraction_metrics,
 )
@@ -320,11 +323,25 @@ class UploadAndExtractCvHandler:
         return llm_call
 
     async def _score_cv(self, cv_id: 'UUID') -> None:
-        """Chấm điểm CV sau khi extraction hoàn tất, lưu vào cvs.score."""
+        """Chấm điểm CV sau extract; chỉ sau bước này mới set processing completed."""
         if self._scoring is None:
+            await persist_cv_processing_state(
+                self._db_conn,
+                cv_id,
+                processing_status=CvProcessingStatus.COMPLETED,
+                error_reason=None,
+                business_status=CvStatus.ACTIVE,
+            )
             return
         async with self._db_conn.async_sessionmaker() as session, session.begin():
             await self._scoring.run(cv_id, session)
+        await persist_cv_processing_state(
+            self._db_conn,
+            cv_id,
+            processing_status=CvProcessingStatus.COMPLETED,
+            error_reason=None,
+            business_status=CvStatus.ACTIVE,
+        )
 
     async def _process_after_upload(
         self, command: UploadCvFileCommand, result: UploadCvFileResult
