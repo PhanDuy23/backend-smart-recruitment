@@ -169,6 +169,7 @@ class SessionJdSummary(BaseModel):
     work_mode: str | None = None
     work_location: str | None = None
     employment_type: str | None = None
+    scoring_weights: dict[str, float] | None = None
     status: str
 
 

@@ -5,6 +5,7 @@ from dishka.integrations.fastapi import DishkaRoute
 from fastapi import APIRouter, Depends, HTTPException, Query
 from modules.auth.presentation.dependencies import (
     require_hr_manager,
+    require_interview_participant,
     require_session_viewer,
 )
 from modules.recruitment_sessions.dtos import (
@@ -59,7 +60,7 @@ async def create_session(
 
 @router.get('')
 async def list_sessions(
-    actor: Annotated[User, Depends(require_session_viewer)],
+    actor: Annotated[User, Depends(require_interview_participant)],
     service: FromDishka[RecruitmentSessionService],
     page: Annotated[int, Query(ge=1)] = 1,
     page_size: Annotated[int, Query(ge=1, le=100)] = 20,
