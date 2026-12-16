@@ -42,6 +42,14 @@ def _section_data(item: object, dto_type: type[EntityResponseDTO]) -> dict:
     return data
 
 
+def _persisted_skill_type(category: str | None) -> SkillType:
+    if category == 'soft_skill':
+        return SkillType.SOFT
+    if category in SkillType:
+        return SkillType(category)
+    return SkillType.OTHER
+
+
 def map_extracted_profile(
     profile: CVProfile,
     *,
@@ -65,7 +73,7 @@ def map_extracted_profile(
             cv_skill_id=str(uuid4()),
             skill_id=str(uuid4()),
             name=item.skill.name,
-            skill_type=item.skill.skill_type or SkillType.OTHER,
+            skill_type=_persisted_skill_type(item.skill.skill_type),
             description=None,
             months_of_experience=item.months_of_experience,
             canonical=item.skill.canonical,

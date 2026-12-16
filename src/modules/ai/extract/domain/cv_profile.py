@@ -53,7 +53,7 @@ class CVLevel:
 @dataclass
 class Skill:
     id: UUID | None = None
-    skill_type: int | None = None
+    skill_type: str | None = None
     name: str | None = None
     description: str | None = None
     # ── cv_structured v2 (Python-computed) ───────────────────────────────────

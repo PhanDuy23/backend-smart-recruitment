@@ -197,7 +197,7 @@ def test_jd_cv_similarity_sort_has_no_cartesian_product_warning() -> None:
 
 
 @pytest.mark.asyncio
-async def test_list_cvs_basic_expand_returns_score_only_when_sorted_by_final_score() -> None:
+async def test_list_cvs_basic_expand_returns_final_score_with_or_without_score_sort() -> None:
     conn = DBConnection('sqlite+aiosqlite:///:memory:')
     await conn.init_db(BaseModel)
     try:
@@ -234,7 +234,7 @@ async def test_list_cvs_basic_expand_returns_score_only_when_sorted_by_final_sco
         default_item = basic_default.unwrap_value().items[0]
         assert default_item.candidate.full_name == 'Tran Thi Basic'
         assert default_item.summary == 'Short summary'
-        assert default_item.final_score is None
+        assert default_item.final_score == 88.5
         assert default_item.jd_match is None
 
         basic_sorted_score = await handler.handle(

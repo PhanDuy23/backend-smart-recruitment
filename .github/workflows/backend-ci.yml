@@ -69,12 +69,22 @@ jobs:
         run: |
           ACCOUNT_ID=$(aws sts get-caller-identity --query Account --output text)
           REGISTRY="$ACCOUNT_ID.dkr.ecr.$AWS_REGION.amazonaws.com"
-          aws ecr get-login-password --region "$AWS_REGION" \
-            | docker login --username AWS --password-stdin "$REGISTRY"
           IMAGE_URI="$REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG"
-          docker buildx build --pull --tag "$IMAGE_URI" --push .
+          IMAGE_INFO=$(aws ecr batch-get-image --region "$AWS_REGION" \
+            --repository-name "$ECR_REPOSITORY" --image-ids "imageTag=$IMAGE_TAG" \
+            --output json)
+          if jq -e '.images | length > 0' <<< "$IMAGE_INFO" >/dev/null; then
+            echo "Reusing $IMAGE_URI"
+          elif jq -e '.failures | length == 1 and .[0].failureCode == "ImageNotFound"' <<< "$IMAGE_INFO" >/dev/null; then
+            aws ecr get-login-password --region "$AWS_REGION" \
+              | docker login --username AWS --password-stdin "$REGISTRY"
+            docker buildx build --pull --tag "$IMAGE_URI" --push .
+            echo "Pushed $IMAGE_URI"
+          else
+            jq '.failures' <<< "$IMAGE_INFO" >&2
+            exit 1
+          fi
           echo "IMAGE_URI=$IMAGE_URI" >> "$GITHUB_ENV"
-          echo "Pushed $IMAGE_URI"
 
       - name: Update ECS task definition and service
         if: vars.ECS_DEPLOY_ENABLED == 'true'
