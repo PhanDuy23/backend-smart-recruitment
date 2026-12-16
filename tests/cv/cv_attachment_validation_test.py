@@ -26,3 +26,8 @@ def test_validate_pdf_rejects_with_detailed_message() -> None:
 
 def test_validate_accepts_minimal_pdf_header() -> None:
     validate_cv_attachment_bytes(b'%PDF-1.4\n%', '.pdf')
+
+
+def test_validate_accepts_pdf_after_leading_whitespace_or_bom() -> None:
+    validate_cv_attachment_bytes(b' \t\r\n%PDF-1.4', '.pdf')
+    validate_cv_attachment_bytes(b'\xef\xbb\xbf%PDF-1.4', '.pdf')

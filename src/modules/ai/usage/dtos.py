@@ -22,6 +22,13 @@ class GeminiUsageTotalsDTO(BaseModel):
     estimated_cost_usd: float | None = None
 
 
+class GeminiUsageByOperationDTO(BaseModel):
+    """Thời gian/token extract profile vs chấm điểm sâu (một file hoặc tổng)."""
+
+    cv_profile: GeminiUsageTotalsDTO | None = None
+    cv_depth: GeminiUsageTotalsDTO | None = None
+
+
 class CvFileGeminiUsageDTO(BaseModel):
     cv_file_id: UUID
     cv_id: UUID
@@ -31,6 +38,7 @@ class CvFileGeminiUsageDTO(BaseModel):
     recorded_at: datetime | str | None = None
     calls: list[GeminiCallUsageDTO] = Field(default_factory=list)
     totals: GeminiUsageTotalsDTO | None = None
+    by_operation: GeminiUsageByOperationDTO | None = None
     timing: dict | None = None
 
 
@@ -42,6 +50,7 @@ class CvGeminiUsageSummaryDTO(BaseModel):
     total_tokens: int | None = None
     total_duration_ms: float | None = None
     estimated_cost_usd: float | None = None
+    by_operation: GeminiUsageByOperationDTO | None = None
     items: list[CvFileGeminiUsageDTO] = Field(
         default_factory=list,
         description='Chi tiết từng lần xử lý CV (theo trang).',

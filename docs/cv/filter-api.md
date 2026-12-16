@@ -407,7 +407,7 @@ HTTP `200 OK`. Wrapper thống nhất với các list API khác (`PaginatedRespo
 | Trường | Mô tả |
 | --- | --- |
 | `recruitment_session_id` | Phiên tuyển dụng gắn với CV (`cvs.recruitment_session_id`). |
-| Các trường scalar CV + `candidate` + `cv_level` | Giống `CvDetailDTO`. |
+| Các trường scalar CV + `candidate` + `cv_level` | Giống `CvDetailDTO` (gồm `error_reason` khi xử lý lỗi / `processing_status` = `failed`, …). |
 | `primary_file` | File `is_primary = true`, hoặc `null` nếu không có. |
 | `current_work` | Dòng `work_experiences` có `is_current = true`; nếu nhiều dòng, ưu tiên `start_date` mới nhất; không có thì `null`. |
 | `skills_preview` | Tối đa **5** skill, ưu tiên `months_of_experience` giảm dần (phục vụ card list). |

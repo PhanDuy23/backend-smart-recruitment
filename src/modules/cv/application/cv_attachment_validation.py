@@ -6,6 +6,13 @@ import zipfile
 from modules.email_cv.google_client import GmailOAuthError
 
 _PDF_MAGIC = b'%PDF-'
+_PDF_LEADING_JUNK = b'\xef\xbb\xbf \t\r\n\0'
+
+
+def _has_pdf_header(content: bytes) -> bool:
+    if content.startswith(_PDF_MAGIC):
+        return True
+    return content.lstrip(_PDF_LEADING_JUNK).startswith(_PDF_MAGIC)
 
 
 def _magic_hex(content: bytes, max_len: int = 8) -> str:
@@ -18,7 +25,7 @@ def sniff_cv_content(content: bytes) -> str:
     """Human-readable guess of file content for error messages."""
     if not content:
         return 'file rỗng (0 byte)'
-    if content.startswith(_PDF_MAGIC):
+    if _has_pdf_header(content):
         return 'PDF hợp lệ'
     head = content[:512]
     if head.startswith(b'PK\x03\x04'):
@@ -31,12 +38,6 @@ def sniff_cv_content(content: bytes) -> str:
         return 'ảnh JPEG'
     if len(head) >= 12 and head.startswith(b'RIFF') and head[8:12] == b'WEBP':
         return 'ảnh WEBP'
-    stripped = content.lstrip(b'\xef\xbb\xbf \t\r\n\0')
-    if stripped.startswith(_PDF_MAGIC):
-        return (
-            'PDF nhưng có byte thừa ở đầu (BOM/khoảng trắng); '
-            'hãy xuất lại PDF hoặc dùng bản gốc'
-        )
     sample = head.lstrip()
     if sample.startswith((b'<!DOCTYPE', b'<html', b'<?xml', b'<HTML')):
         return 'HTML/XML (trang web hoặc preview, không phải PDF)'
@@ -58,7 +59,7 @@ def validate_cv_attachment_bytes(content: bytes, suffix: str) -> None:
             422,
         )
     if suffix == '.pdf':
-        if not content.startswith(_PDF_MAGIC):
+        if not _has_pdf_header(content):
             detected = sniff_cv_content(content)
             raise GmailOAuthError(
                 'Tệp có đuôi .pdf nhưng không phải PDF hợp lệ (thiếu header %PDF-). '
