@@ -19,6 +19,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 
 from core.config import settings
+from modules.cv.domain.enums import CvStatus
 from modules.cv.infrastructure.persistence.models.tables.candidate import CandidateModel
 from modules.cv.infrastructure.persistence.models.tables.cv import CvModel
 from modules.recruitment_sessions.models import JobDescriptionModel, RecruitmentSessionModel
@@ -74,6 +75,7 @@ def _render_md(
     session: RecruitmentSessionModel,
     jd: JobDescriptionModel | None,
     rows: list[dict],
+    status_filter: list[str] | None = None,
 ) -> str:
     now = datetime.now(UTC).strftime('%Y-%m-%d %H:%M UTC')
     lines = [
@@ -83,11 +85,16 @@ def _render_md(
         f'- **Intake / mã phiên:** {session.intake_code or "—"}',
         f'- **JD:** {jd.role if jd else "—"} (`{session.jd_id}`)',
         f'- **Số CV:** {len(rows)}',
+        (
+            f'- **Lọc cv.status:** {", ".join(status_filter)}'
+            if status_filter
+            else '- **Lọc cv.status:** (tất cả)'
+        ),
         '',
         '## Bảng xếp hạng',
         '',
-        '| # | Ứng viên | CV | Điểm | Weighted | Phạt | Trạng thái |',
-        '|---|----------|-----|------|----------|------|------------|',
+        '| # | Ứng viên | CV | Điểm | Weighted | Phạt | status | processing |',
+        '|---|----------|-----|------|----------|------|--------|------------|',
     ]
     for i, row in enumerate(rows, start=1):
         sc = row.get('score') or {}
@@ -96,7 +103,7 @@ def _render_md(
             f'{_fmt_num(row.get("final_score"))} | '
             f'{_fmt_num(sc.get("weighted_sum"))} | '
             f'{_penalty_total(sc.get("penalty")):.1f} | '
-            f'{row["processing_status"]} |'
+            f'{row.get("status", "—")} | {row["processing_status"]} |'
         )
 
     lines.extend(['', '## Chi tiết từng CV', ''])
@@ -106,6 +113,7 @@ def _render_md(
         lines.append('')
         lines.append(f'- **CV ID:** `{row["cv_id"]}`')
         lines.append(f'- **Title:** {row.get("title") or "—"}')
+        lines.append(f'- **status:** `{row.get("status") or "—"}`')
         lines.append(f'- **processing_status:** `{row["processing_status"]}`')
         if row.get('error_reason'):
             lines.append(f'- **error_reason:** {row["error_reason"]}')
@@ -185,6 +193,13 @@ async def main() -> int:
         action='store_true',
         help='Tính lại điểm bằng ScoringService trước khi xuất.',
     )
+    parser.add_argument(
+        '--status',
+        nargs='+',
+        type=str,
+        metavar='CV_STATUS',
+        help='Lọc cvs.status (vd. ACTIVE DRAFT). Không truyền = mọi status.',
+    )
     args = parser.parse_args()
 
     out_path = args.output or (
@@ -202,14 +217,20 @@ async def main() -> int:
             return 1
         jd_row = await db.get(JobDescriptionModel, session_row.jd_id)
 
-        stmt = (
-            select(CvModel)
-            .where(
-                CvModel.recruitment_session_id == args.session_id,
-                CvModel.deleted_at.is_(None),
-            )
-            .options(selectinload(CvModel.candidate))
-            .order_by(CvModel.final_score.desc().nulls_last(), CvModel.title)
+        stmt = select(CvModel).where(
+            CvModel.recruitment_session_id == args.session_id,
+            CvModel.deleted_at.is_(None),
+        )
+        if args.status:
+            try:
+                status_filter = [CvStatus(s.upper()) for s in args.status]
+            except ValueError as err:
+                valid = ', '.join(s.value for s in CvStatus)
+                print(f'Invalid --status. Use one of: {valid}', file=sys.stderr)
+                return 2
+            stmt = stmt.where(CvModel.status.in_(status_filter))
+        stmt = stmt.options(selectinload(CvModel.candidate)).order_by(
+            CvModel.final_score.desc().nulls_last(), CvModel.title
         )
         cvs = (await db.execute(stmt)).scalars().all()
 
@@ -227,6 +248,7 @@ async def main() -> int:
                 'cv_id': str(cv.id),
                 'candidate': name,
                 'title': cv.title,
+                'status': cv.status.value,
                 'processing_status': cv.processing_status.value,
                 'error_reason': cv.error_reason,
                 'final_score': cv.final_score,
@@ -239,7 +261,12 @@ async def main() -> int:
                 r['candidate'],
             ),
         )
-        md = _render_md(session=session_row, jd=jd_row, rows=rows)
+        md = _render_md(
+            session=session_row,
+            jd=jd_row,
+            rows=rows,
+            status_filter=args.status,
+        )
 
     out_path.write_text(md, encoding='utf-8')
     print(f'Wrote {out_path} ({len(rows)} CVs)')
