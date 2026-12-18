@@ -1,7 +1,7 @@
 """Counts required by the HR Manager overview, without AI or business writes."""
 
 from collections.abc import Sequence
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
@@ -18,10 +18,14 @@ from modules.recruitment_sessions.models import (
     JobDescriptionModel,
     RecruitmentSessionModel,
 )
+from modules.recruitment_sessions.progress import (
+    accepted_hires,
+    deadline_status,
+    deadline_window,
+)
 from modules.users.domain.enums import Role
 from modules.users.infrastructure.persistence.models.orm import UserModel
 
-_NEAR_DAYS = 5
 _URGENT_DAYS = 2
 _TERMINAL = (
     CvStatus.ARCHIVED,
@@ -29,10 +33,6 @@ _TERMINAL = (
     CvStatus.INTERVIEW_FAILED,
     CvStatus.HIRED,
 )
-
-
-def aware(value: datetime) -> datetime:
-    return value.replace(tzinfo=UTC) if value.tzinfo is None else value.astimezone(UTC)
 
 
 def session_counts(
@@ -48,13 +48,17 @@ def session_counts(
             or row.role != Role.HR
         ):
             unassigned += 1
-        for value in (row.application_deadline, row.sla_due_at):
-            if value is not None:
-                remaining = aware(value) - now
-                if remaining <= timedelta(days=_NEAR_DAYS):
-                    near.add(row.id)
-                if remaining <= timedelta(days=_URGENT_DAYS):
-                    urgent.add(row.id)
+        # Dashboard tasks cover intake deadlines as well as hiring deadlines.
+        # Only the latter contribute to allocation SLA pressure.
+        missing = row.headcount - row.accepted
+        windows = (
+            deadline_status(row.sla_due_at, now, missing),
+            deadline_window(row.application_deadline, now),
+        )
+        if any(windows):
+            near.add(row.id)
+        if 'overdue' in windows or 'urgent' in windows:
+            urgent.add(row.id)
     return unassigned, near, urgent
 
 
@@ -98,17 +102,22 @@ async def workload_counts(conn: DBConnection, now: datetime) -> list[dict]:
             2,
             'requests',
         )
+        hires = accepted_hires().subquery()
         sessions = (
             await db.execute(
                 select(
                     RecruitmentSessionModel.id,
                     RecruitmentSessionModel.application_deadline,
                     RecruitmentSessionModel.sla_due_at,
+                    RecruitmentSessionModel.headcount,
+                    func.coalesce(hires.c.accepted, 0).label('accepted'),
                     UserModel.id.label('hr_id'),
                     UserModel.is_active,
                     UserModel.deleted_at,
                     UserModel.role,
                 )
+                .select_from(RecruitmentSessionModel)
+                .outerjoin(hires, hires.c.sid == RecruitmentSessionModel.id)
                 .outerjoin(
                     UserModel, UserModel.id == RecruitmentSessionModel.assigned_hr_id
                 )

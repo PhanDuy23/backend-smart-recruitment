@@ -378,3 +378,44 @@ async def test_require_interview_participant_allows_technical_interviewer() -> N
         await require_session_viewer(interviewer)  # type: ignore[arg-type]
     assert exc_info.value.status_code == 403
 
+
+
+@pytest.mark.asyncio
+async def test_session_cv_filter_summary_and_detail_scope() -> None:
+    conn = DBConnection('sqlite+aiosqlite:///:memory:')
+    await conn.init_db(BaseModel)
+    try:
+        session_id = uuid4()
+        candidate = CandidateModel(full_name='Test')
+        await candidate.save()
+        rows = []
+        for sid, status in (
+            (session_id, CvStatus.ACTIVE),
+            (session_id, CvStatus.DRAFT),
+            (session_id, CvStatus.CV_PASSED),
+            (uuid4(), CvStatus.ACTIVE),
+        ):
+            row = CvModel(
+                candidate_id=candidate.id, recruitment_session_id=sid,
+                title='Data Analyst', status=status,
+                processing_status=CvProcessingStatus.COMPLETED,
+            )
+            await row.save()
+            rows.append(str(row.id))
+
+        handler = ListCvsHandler(cv_list_repo=SQLCvListRepository(conn))
+        for expand, filters, expected in (
+            ('summary', {'statuses': ['ACTIVE', 'DRAFT']}, rows[:2]),
+            ('summary', {'statuses': ['HIRED']}, []),
+            ('summary', {'statuses': []}, rows[:3]),
+            ('summary', {'status': 'CV_PASSED'}, rows[2:3]),
+            ('full', {'ids': [rows[1], rows[3]]}, rows[1:2]),
+        ):
+            dto = ListCvsFilterRequestDTO.model_validate({
+                'recruitment_session_id': session_id, 'expand': expand, 'cv': filters,
+            })
+            result = (await handler.handle(ListCvsCommand(filter=dto))).unwrap_value()
+            assert result.total == len(expected)
+            assert {item.id for item in result.items} == set(expected)
+    finally:
+        await conn.close()

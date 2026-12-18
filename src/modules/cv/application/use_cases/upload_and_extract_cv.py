@@ -116,7 +116,7 @@ class UploadAndExtractCvHandler:
     ) -> Result[UploadCvFileResult, Exception]:
         try:
             await ensure_session_accepts_manual_upload(
-                self._db_conn, command.recruitment_session_id
+                self._db_conn, command.recruitment_session_id, actor_id=command.created_by
             )
         except ManualUploadSessionError as error:
             return Err(error)

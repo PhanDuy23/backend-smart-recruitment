@@ -20,6 +20,12 @@ from modules.recruitment_sessions.sessions_service import RecruitmentSessionServ
 from modules.users.domain.entities import User
 from shared.presentation.responses import DataResponse, data_response
 
+HANDOFF_CHANGED = (
+    'Dữ liệu tuyển dụng đã thay đổi. '
+    'Vui lòng cập nhật để xem phương án điều phối mới nhất.'
+)
+
+
 router = APIRouter(
     prefix='/process-intelligence',
     tags=['recruitment resource allocation'],
@@ -48,7 +54,7 @@ async def handoff_preview(sid: UUID, conn: FromDishka[DBConnection]) -> DataResp
         )
         proposal = await read_handoff(db, sid)
     if proposal is None:
-        raise HTTPException(409, 'Phiên không còn mở.')
+        raise HTTPException(409, HANDOFF_CHANGED)
     return data_response(proposal)
 
 
@@ -63,17 +69,14 @@ async def confirm_handoff(
         raise HTTPException(422, 'Cần xác nhận đã kiểm tra công việc dở dang.')
 
     async def check(db: AsyncSession) -> None:
-        plan = await read_handoff(db, sid)
+        plan = await read_handoff(db, sid, confirm_target=request.hr_id)
         if not plan or not any(
             c['id'] == request.hr_id
             and c['version'] == request.version
             and c['confirmable']
             for c in plan['choices']
         ):
-            raise HTTPException(
-                409,
-                'Phân công hoặc khối lượng công việc đã thay đổi. Vui lòng xem lại phương án.',
-            )
+            raise HTTPException(409, HANDOFF_CHANGED)
 
     try:
         session = await RecruitmentSessionService(conn).update(
@@ -83,12 +86,12 @@ async def confirm_handoff(
             check_handoff=check,
         )
     except JdError as exc:
+        if exc.status in (400, 404, 409):
+            raise HTTPException(409, HANDOFF_CHANGED) from None
         raise HTTPException(exc.status, exc.detail) from None
     except DBAPIError as exc:
         if getattr(exc.orig, 'sqlstate', None) in ('40001', '40P01'):
-            raise HTTPException(
-                409, 'Có thay đổi đồng thời. Vui lòng xem lại phương án.'
-            ) from None
+            raise HTTPException(409, HANDOFF_CHANGED) from None
         raise
     return data_response(
         {'session_id': session.id, 'assigned_hr_id': session.assigned_hr_id}

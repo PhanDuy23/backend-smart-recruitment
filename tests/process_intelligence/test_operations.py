@@ -62,7 +62,7 @@ def test_exact_deadlines(seconds, expected):
     assert deadline_status(None, now, 1) is None
 
 
-def seed(db):
+def seed_portfolio(db):
     UserModel.metadata.create_all(
         db,
         tables=[
@@ -129,13 +129,17 @@ def seed(db):
                     status='CLOSED' if i == 15 else 'OPEN',
                 )
             )
+
+
+def seed(db):
+    seed_portfolio(db)
     # Only the business columns used by the projection; deliberately no PI tables.
     db.exec_driver_sql("""
       CREATE TABLE candidates(id int PRIMARY KEY, deleted_at timestamptz);
       CREATE TABLE cvs(id int PRIMARY KEY, candidate_id int, recruitment_session_id uuid,
                        status text, interview_schedule text, deleted_at timestamptz);
       CREATE TABLE gmail_cv_imports(cv_id int,recruitment_session_id uuid,intake_status text,screening_result text);
-      CREATE TABLE offers(cv_id int,recruitment_session_id uuid,status text);
+      CREATE TABLE offers(cv_id int,recruitment_session_id uuid,status text,candidate_id int DEFAULT 1);
       CREATE TABLE candidate_emails(session_id uuid, status text);
       INSERT INTO candidates VALUES (1,NULL),(2,now());
     """)
@@ -164,7 +168,7 @@ def seed(db):
                 'sid': uid(10),
                 'status': status,
                 'schedule': 'confirmed' if i == 4 else None,
-                'deleted': now if i == 12 else None,
+                'deleted': datetime.now(UTC) if i == 12 else None,
             },
         )
     for i, intake in [
@@ -199,7 +203,7 @@ def seed(db):
 
 
 @contextmanager
-def isolated_client():
+def isolated_client(extra_seed=None, *, seed_data=seed, extra_routers=()):
     schema = 'ops_test_' + uuid4().hex
     admin = create_engine('postgresql+psycopg2://' + DATABASE)
     with admin.begin() as db:
@@ -207,8 +211,10 @@ def isolated_client():
     try:
         with admin.begin() as db:
             db.exec_driver_sql(f'SET LOCAL search_path TO {schema}')
-            seed(db)
-        with operations_client(DATABASE, schema) as client:
+            seed_data(db)
+            if extra_seed is not None:
+                extra_seed(db)
+        with operations_client(DATABASE, schema, extra_routers) as client:
             yield client
     finally:
         with admin.begin() as db:

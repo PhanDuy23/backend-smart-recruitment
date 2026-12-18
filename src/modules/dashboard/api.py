@@ -10,10 +10,11 @@ from dishka import FromDishka
 from dishka.integrations.fastapi import DishkaRoute
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlactive import DBConnection
-from sqlalchemy import func, select
+from sqlalchemy import func, select, text
 
 from modules.auth.presentation.dependencies import get_current_user
 from modules.cv.infrastructure.persistence.models.tables.cv import CvModel
+from modules.dashboard.overview import overview_page
 from modules.dashboard.reports import hr_kpi_report
 from modules.dashboard.workload import workload_counts
 from modules.offers.models import OfferModel
@@ -133,3 +134,25 @@ async def kpi_report(
     except ValueError as error:
         raise HTTPException(422, detail=str(error)) from None
     return data_response(payload)
+
+
+@router.get('/overview')
+async def overview(
+    _actor: Annotated[User, Depends(require_hr_manager)],
+    conn: FromDishka[DBConnection],
+    period: Literal['week', 'month', 'year', 'all'] = 'month',
+    group: Literal['all', 'expiring', 'completed', 'missed', 'pending_jds'] = 'all',
+    page: Annotated[int, Query(ge=1)] = 1,
+) -> DataResponse:
+    async with conn.async_sessionmaker() as db:
+        await db.execute(
+            text('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY')
+        )
+        now = (await db.execute(select(func.transaction_timestamp()))).scalar_one()
+        start = end = None
+        if period != 'all':
+            start = period_start(period, now)
+            # A full calendar period includes upcoming deadlines within that period.
+            offset = {'week': 7, 'month': 32, 'year': 366}[period]
+            end = period_start(period, start + timedelta(days=offset))
+        return data_response(await overview_page(db, now, start, end, group, page))

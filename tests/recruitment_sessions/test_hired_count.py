@@ -122,7 +122,7 @@ async def test_hired_count_ignores_accepted_intake_and_counts_real_hires():
         counts = await svc._compute_counts(db, [session_id])
         assert counts[session_id] == {'hired': 0, 'pending': 0, 'total': 5}
 
-    # Mark 1 CV HIRED and another with ACCEPTED Offer -> hired_count = 2
+    # Only the second CV has an accepted offer. A HIRED flag alone is insufficient.
     async with conn.async_sessionmaker() as db, db.begin():
         cv0 = await db.get(CvModel, cv_ids[0][1])
         assert cv0 is not None
@@ -143,6 +143,24 @@ async def test_hired_count_ignores_accepted_intake_and_counts_real_hires():
         assert cv2 is not None
         cv2.status = CvStatus.HIRED
         cv2.deleted_at = datetime.now(UTC)
+
+    async with conn.async_sessionmaker() as db:
+        counts = await svc._compute_counts(db, [session_id])
+        assert counts[session_id] == {'hired': 1, 'pending': 0, 'total': 5}
+
+    # Accept offers for both HIRED records. Only the non-deleted CV counts.
+    async with conn.async_sessionmaker() as db, db.begin():
+        for index in (0, 2):
+            candidate_id, cv_id = cv_ids[index]
+            db.add(
+                OfferModel(
+                    id=uuid4(),
+                    cv_id=cv_id,
+                    candidate_id=candidate_id,
+                    recruitment_session_id=session_id,
+                    status='ACCEPTED',
+                )
+            )
 
     async with conn.async_sessionmaker() as db:
         counts = await svc._compute_counts(db, [session_id])

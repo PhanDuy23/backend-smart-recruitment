@@ -1,0 +1,151 @@
+{
+  "containerDefinitions": [
+    {
+      "name": "backend",
+      "image": "793140949893.dkr.ecr.ap-southeast-1.amazonaws.com/smart-recruitment-backend:bf8e91812189de2f5cacbc60370cbb999628e851",
+      "cpu": 2048,
+      "memory": 6144,
+      "portMappings": [
+        {
+          "containerPort": 8000,
+          "hostPort": 8000,
+          "protocol": "tcp"
+        }
+      ],
+      "essential": true,
+      "environment": [
+        {
+          "name": "LOG__ACCESS_LOG_EXCLUDED_PATH_PREFIXES",
+          "value": "openapi.json,docs,redoc,health,admin"
+        },
+        {
+          "name": "OCR__ENABLED",
+          "value": "true"
+        },
+        {
+          "name": "CORS__ALLOW_METHODS",
+          "value": "GET,POST,PUT,PATCH,DELETE,OPTIONS"
+        },
+        {
+          "name": "GMAIL__MAILBOX",
+          "value": "hoanghaothien000@gmail.com"
+        },
+        {
+          "name": "CORS__ALLOW_ORIGINS",
+          "value": "http://localhost:3000"
+        },
+        {
+          "name": "SERVER__PORT",
+          "value": "8000"
+        },
+        {
+          "name": "S3__PREFIX",
+          "value": "cv/email"
+        },
+        {
+          "name": "GMAIL__REDIRECT_URI",
+          "value": "https://d305pk4ryqx1ja.cloudfront.net/api/v1/email-cv/oauth/callback"
+        },
+        {
+          "name": "OCR__MODEL_DIR",
+          "value": "/opt/models/SenOCR-Vi"
+        },
+        {
+          "name": "SERVER__ENV",
+          "value": "prod"
+        },
+        {
+          "name": "CORS__EXPOSE_HEADERS",
+          "value": "X-Request-ID"
+        },
+        {
+          "name": "S3__BUCKET",
+          "value": "smart-recruitment-cv-f13c3dc70c406829c0a0f7c143"
+        },
+        {
+          "name": "SERVER__DEBUG",
+          "value": "false"
+        },
+        {
+          "name": "S3__REGION",
+          "value": "ap-southeast-1"
+        },
+        {
+          "name": "SERVER__ALLOWED_HOSTS",
+          "value": "*"
+        },
+        {
+          "name": "CORS__ALLOW_HEADERS",
+          "value": "Authorization,Content-Type,Accept-Language,X-Requested-With,X-Request-ID"
+        },
+        {
+          "name": "EXTRACTION__MODEL",
+          "value": "gemini-3.1-flash-lite"
+        }
+      ],
+      "mountPoints": [
+        {
+          "sourceVolume": "senocr-model",
+          "containerPath": "/opt/models/SenOCR-Vi",
+          "readOnly": true
+        }
+      ],
+      "volumesFrom": [],
+      "secrets": [
+        {
+          "name": "DATABASE__URL",
+          "valueFrom": "arn:aws:secretsmanager:ap-southeast-1:793140949893:secret:smart-recruitment/backend/prod-cliPsT:DATABASE__URL::"
+        },
+        {
+          "name": "AUTH__SECRET_KEY",
+          "valueFrom": "arn:aws:secretsmanager:ap-southeast-1:793140949893:secret:smart-recruitment/backend/prod-cliPsT:AUTH__SECRET_KEY::"
+        },
+        {
+          "name": "EXTRACTION__API_KEY",
+          "valueFrom": "arn:aws:secretsmanager:ap-southeast-1:793140949893:secret:smart-recruitment/backend/prod-cliPsT:EXTRACTION__API_KEY::"
+        },
+        {
+          "name": "GMAIL__CLIENT_ID",
+          "valueFrom": "arn:aws:secretsmanager:ap-southeast-1:793140949893:secret:smart-recruitment/backend/prod-cliPsT:GMAIL__CLIENT_ID::"
+        },
+        {
+          "name": "GMAIL__CLIENT_SECRET",
+          "valueFrom": "arn:aws:secretsmanager:ap-southeast-1:793140949893:secret:smart-recruitment/backend/prod-cliPsT:GMAIL__CLIENT_SECRET::"
+        },
+        {
+          "name": "GMAIL__TOKEN_ENCRYPTION_KEY",
+          "valueFrom": "arn:aws:secretsmanager:ap-southeast-1:793140949893:secret:smart-recruitment/backend/prod-cliPsT:GMAIL__TOKEN_ENCRYPTION_KEY::"
+        }
+      ],
+      "healthCheck": {
+        "command": [
+          "CMD-SHELL",
+          "python -c \"import json,urllib.request; d=json.load(urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health/',timeout=4)); raise SystemExit(0 if d.get('data',{}).get('healthy') else 1)\""
+        ],
+        "interval": 30,
+        "timeout": 5,
+        "retries": 3,
+        "startPeriod": 180
+      },
+      "systemControls": []
+    }
+  ],
+  "family": "smart-recruitment-backend",
+  "taskRoleArn": "arn:aws:iam::793140949893:role/smart-recruitment-ecs-task-role",
+  "executionRoleArn": "arn:aws:iam::793140949893:role/smart-recruitment-ecs-task-execution-role",
+  "networkMode": "host",
+  "volumes": [
+    {
+      "name": "senocr-model",
+      "host": {
+        "sourcePath": "/opt/models/SenOCR-Vi"
+      }
+    }
+  ],
+  "placementConstraints": [],
+  "requiresCompatibilities": [
+    "EC2"
+  ],
+  "cpu": "2048",
+  "memory": "6144"
+}

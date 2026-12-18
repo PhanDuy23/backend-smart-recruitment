@@ -5,7 +5,7 @@ from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
 from sqlactive import DBConnection
-from sqlalchemy import distinct, exists, func, or_, select, text
+from sqlalchemy import exists, func, or_, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.exc import IntegrityError
 
@@ -19,6 +19,7 @@ from modules.recruitment_sessions.dtos import (
     UpdateSessionRequest,
 )
 from modules.recruitment_sessions.models import JobDescriptionModel, RecruitmentSessionModel
+from modules.recruitment_sessions.progress import accepted_hires
 from modules.recruitment_sessions.service import JdError
 from modules.notifications.events import notify_session
 from modules.users.domain.entities import User
@@ -77,10 +78,7 @@ class RecruitmentSessionService:
     ) -> dict[UUID, dict[str, int]]:
         if not session_ids:
             return {}
-        from modules.cv.domain.enums import CvStatus
-        from modules.cv.infrastructure.persistence.models.tables.cv import CvModel
         from modules.email_cv.models import GmailCvImport
-        from modules.offers.models import OfferModel
 
         rows = (
             await session.execute(
@@ -108,33 +106,9 @@ class RecruitmentSessionService:
             if st_upper not in ('ACCEPTED', 'INVALID'):
                 result[sid]['pending'] += count_val
 
-        hired_rows = (
-            await session.execute(
-                select(
-                    CvModel.recruitment_session_id,
-                    func.count(distinct(CvModel.id)).label('hired_cnt'),
-                )
-                .outerjoin(
-                    OfferModel,
-                    (OfferModel.cv_id == CvModel.id)
-                    & (OfferModel.recruitment_session_id == CvModel.recruitment_session_id)
-                    & (OfferModel.status == 'ACCEPTED'),
-                )
-                .where(
-                    CvModel.recruitment_session_id.in_(session_ids),
-                    CvModel.deleted_at.is_(None),
-                    or_(
-                        CvModel.status == CvStatus.HIRED,
-                        OfferModel.id.isnot(None),
-                    ),
-                )
-                .group_by(CvModel.recruitment_session_id)
-            )
-        ).all()
-        for sid, hired_cnt in hired_rows:
-            if sid in result:
-                result[sid]['hired'] = int(hired_cnt or 0)
-
+        # Intake ACCEPTED also covers new manual uploads, before any hiring decision.
+        for sid, hired in await session.execute(accepted_hires(session_ids)):
+            result[sid]['hired'] = hired
         return result
 
     async def _get_session(self, session, identity: UUID, lock: bool = False):
@@ -576,13 +550,24 @@ class RecruitmentSessionService:
                     'Bạn được phân công phiên tuyển dụng',
                     recipients=(rec.assigned_hr_id,),
                 )
+                if check_handoff:
+                    await notify_session(
+                        session,
+                        rec,
+                        actor_id,
+                        'SESSION_UNASSIGNED',
+                        'Bạn đã thôi phụ trách phiên tuyển dụng',
+                        recipients=(previous_hr,),
+                    )
                 await notify_session(
                     session,
                     rec,
                     actor_id,
                     'SESSION_UNASSIGNED',
                     'Phân công phiên tuyển dụng đã thay đổi',
-                    recipients=(previous_hr, rec.hiring_manager_id),
+                    recipients=(rec.hiring_manager_id,)
+                    if check_handoff
+                    else (previous_hr, rec.hiring_manager_id),
                 )
 
             jd = await session.get(JobDescriptionModel, rec.jd_id)
@@ -689,11 +674,15 @@ class RecruitmentSessionService:
                 .all()
             )
 
-            hr_rows = (
+            staff_rows = (
                 (
                     await session.execute(
                         select(UserModel)
-                        .where(UserModel.is_active == True)  # noqa: E712
+                        .where(
+                            UserModel.is_active.is_(True),
+                            UserModel.deleted_at.is_(None),
+                            UserModel.role.in_((Role.HR, Role.TECHNICAL_INTERVIEWER)),
+                        )
                         .order_by(UserModel.fullname)
                     )
                 )
@@ -707,8 +696,8 @@ class RecruitmentSessionService:
                     'fullname': u.fullname or u.email,
                     'email': u.email,
                 }
-                for u in hr_rows
-                if str(getattr(u.role, 'value', u.role)).lower() == 'hr'
+                for u in staff_rows
+                if u.role == Role.HR
             ]
             interviewers = [
                 {
@@ -716,9 +705,8 @@ class RecruitmentSessionService:
                     'fullname': u.fullname or u.email,
                     'email': u.email,
                 }
-                for u in hr_rows
-                if str(getattr(u.role, 'value', u.role)).lower()
-                in ('technical_interviewer', 'interviewer')
+                for u in staff_rows
+                if u.role == Role.TECHNICAL_INTERVIEWER
             ]
             jds = [
                 {
