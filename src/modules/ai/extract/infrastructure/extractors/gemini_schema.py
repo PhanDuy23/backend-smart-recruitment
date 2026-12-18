@@ -341,6 +341,8 @@ class WorkSchemaLenient(DatedSectionLenient):
 
     @model_validator(mode='after')
     def validate_current_work(self) -> Self:  # type: ignore[override]
+        if self.is_current and self.end_date is not None:
+            raise ValueError('Current employment must not have an end date.')
         return self
 
 
@@ -358,6 +360,8 @@ class GeminiCVSchemaLenient(Section):
     def coerce_llm_absent_sentinels(cls, data: Any) -> Any:
         return _coerce_llm_absent_value(data)
 
+    gender_quote: str | None = None
+    experience_quote: str | None = None
     title: Name | None = None
     summary: str | None = None
     total_months_of_experience: Months | None = None
@@ -400,7 +404,7 @@ class GeminiCVSchemaLenient(Section):
                 certificate=item.certificate,
             ))
 
-        data = self.model_dump(exclude={'skills', 'languages'})
+        data = self.model_dump(exclude={'skills', 'languages', 'gender_quote', 'experience_quote'})
         profile = TypeAdapter(CVProfile).validate_python(data)
         profile.skills = cv_skills
         profile.languages = cv_languages

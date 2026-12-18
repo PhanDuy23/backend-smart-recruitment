@@ -106,6 +106,28 @@ def test_gemini_sends_text_and_schema_and_maps_all_sections():
     assert profile.id is None
 
 
+@pytest.mark.parametrize(
+    ('source', 'gender_quote', 'experience_quote', 'gender', 'months'),
+    [
+        ('Giới tính: Nữ\nTôi có 3 năm kinh nghiệm.', 'Giới tính: Nữ', '3 năm kinh nghiệm', 'female', 36),
+        ('Gender: Male | 1.5 years of experience', 'Gender: Male', '1.5 years of experience', 'male', 18),
+        ('Việt Nam\n2022 - 2025', 'Nam', '3 năm kinh nghiệm', None, None),
+        ('At least 3 years of experience', None, '3 years of experience', None, None),
+        ('2 years of experience with SQL', None, '2 years of experience', None, None),
+        ('1-3 năm kinh nghiệm', None, '3 năm kinh nghiệm', None, None),
+        ('1 year 6 months of experience', None, '6 months of experience', None, None),
+        ('No data', None, None, None, None),
+    ],
+)
+def test_only_publishes_verified_claims(source, gender_quote, experience_quote, gender, months):
+    data = cv_json()
+    data['candidate']['gender'] = 'other'
+    data.update(total_months_of_experience=50, gender_quote=gender_quote, experience_quote=experience_quote)
+    profile = extractor(lambda request: result_response(data)).extract(source)
+    assert profile.candidate.gender == gender
+    assert profile.total_months_of_experience == months
+
+
 @pytest.mark.parametrize('status', [400, 401, 403, 404])
 def test_configuration_errors_are_not_retried(status):
     calls = []

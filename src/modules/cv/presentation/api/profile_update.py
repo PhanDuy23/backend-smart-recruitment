@@ -3,7 +3,9 @@ from uuid import UUID
 
 from dishka import FromDishka
 from dishka.integrations.fastapi import DishkaRoute
-from fastapi import APIRouter, BackgroundTasks, Depends
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
+from sqlactive import DBConnection
+from sqlalchemy import select
 
 from modules.auth.presentation.dependencies import (
     require_interview_participant,
@@ -18,18 +20,19 @@ from modules.cv.application.use_cases.update_cv_interview_schedule import (
 )
 from modules.cv.application.use_cases.update_cv_note import UpdateCvNoteHandler
 from modules.cv.application.use_cases.update_cv_status import UpdateCvStatusHandler
+from modules.cv.infrastructure.persistence.models.tables.cv import CvModel
 from modules.cv.presentation.dtos.candidate import CandidateDTO
 from modules.cv.presentation.dtos.cv_detail import CvDetailDTO
-from modules.cv.presentation.dtos.partial_update import (
-    PartialUpdateCandidateRequestDTO,
-    PartialUpdateCvRequestDTO,
-)
 from modules.cv.presentation.dtos.cv_interview_schedule import (
     CvInterviewScheduleDTO,
     UpdateCvInterviewScheduleRequestDTO,
 )
 from modules.cv.presentation.dtos.cv_note import CvNoteDTO, UpdateCvNoteRequestDTO
 from modules.cv.presentation.dtos.cv_status import CvStatusDTO, UpdateCvStatusRequestDTO
+from modules.cv.presentation.dtos.partial_update import (
+    PartialUpdateCandidateRequestDTO,
+    PartialUpdateCvRequestDTO,
+)
 from modules.cv.presentation.endpoints import (
     CANDIDATE_PREFIX,
     CV_INTERVIEW_SCHEDULE,
@@ -37,7 +40,9 @@ from modules.cv.presentation.endpoints import (
     CV_PREFIX,
     CV_STATUS,
 )
+from modules.recruitment_sessions.models import RecruitmentSessionModel
 from modules.users.domain.entities import User
+from modules.users.domain.enums import Role
 from shared.presentation.responses import DataResponse, data_response
 
 candidate_router = APIRouter(
@@ -66,11 +71,42 @@ async def partial_update_candidate(
     return data_response(CandidateDTO.from_entity(result.unwrap_value()))
 
 
+async def require_cv_editor(
+    id_: UUID,
+    request: Request,
+    actor: Annotated[User, Depends(require_session_viewer)],
+) -> User:
+    return await _check_cv_assignment(id_, request, actor)
+
+
+async def require_cv_note_editor(
+    id_: UUID,
+    request: Request,
+    actor: Annotated[User, Depends(require_interview_participant)],
+) -> User:
+    return await _check_cv_assignment(id_, request, actor)
+
+
+async def _check_cv_assignment(id_: UUID, request: Request, actor: User) -> User:
+    # A link or open tab from before a handoff must not retain HR write access.
+    if actor.role == Role.HR:
+        conn = await request.state.dishka_container.get(DBConnection)
+        async with conn.async_sessionmaker() as db:
+            assigned = await db.scalar(
+                select(RecruitmentSessionModel.assigned_hr_id)
+                .join(CvModel, CvModel.recruitment_session_id == RecruitmentSessionModel.id)
+                .where(CvModel.id == id_, CvModel.deleted_at.is_(None))
+            )
+        if assigned != actor.id:
+            raise HTTPException(404, 'Không tìm thấy hồ sơ trong phiên phụ trách.')
+    return actor
+
+
 @cv_profile_router.patch(CV_NOTE)
 async def update_cv_note(
     id_: UUID,
     dto: UpdateCvNoteRequestDTO,
-    actor: Annotated[User, Depends(require_interview_participant)],
+    actor: Annotated[User, Depends(require_cv_note_editor)],
     handler: FromDishka[UpdateCvNoteHandler],
 ) -> DataResponse[CvNoteDTO]:
     result = await handler.handle(id_, actor.id, dto)
@@ -83,7 +119,7 @@ async def update_cv_note(
 async def update_cv_interview_schedule(
     id_: UUID,
     dto: UpdateCvInterviewScheduleRequestDTO,
-    actor: Annotated[User, Depends(require_session_viewer)],
+    actor: Annotated[User, Depends(require_cv_editor)],
     handler: FromDishka[UpdateCvInterviewScheduleHandler],
 ) -> DataResponse[CvInterviewScheduleDTO]:
     result = await handler.handle(id_, actor.id, dto)
@@ -96,7 +132,7 @@ async def update_cv_interview_schedule(
 async def update_cv_status(
     id_: UUID,
     dto: UpdateCvStatusRequestDTO,
-    actor: Annotated[User, Depends(require_session_viewer)],
+    actor: Annotated[User, Depends(require_cv_editor)],
     handler: FromDishka[UpdateCvStatusHandler],
 ) -> DataResponse[CvStatusDTO]:
     result = await handler.handle(id_, actor.id, dto)
@@ -110,7 +146,7 @@ async def partial_update_cv(
     id_: UUID,
     dto: PartialUpdateCvRequestDTO,
     background_tasks: BackgroundTasks,
-    actor: Annotated[User, Depends(require_session_viewer)],
+    actor: Annotated[User, Depends(require_cv_editor)],
     handler: FromDishka[PartialUpdateCvHandler],
 ) -> DataResponse[CvDetailDTO]:
     result = await handler.handle(

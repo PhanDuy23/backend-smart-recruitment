@@ -59,6 +59,64 @@ def incomplete(row: dict) -> bool:
     return bool(row['unknown'] or row['unmatched'])
 
 
+def context_id(snapshot: dict, mail: dict) -> str:
+    """Compare decision inputs across requests, not their wall-clock timestamps."""
+    material = [
+        WEIGHTS,
+        THRESHOLDS,
+        snapshot['staff'],
+        [(row, mail.get(row['id'], {})) for row in snapshot['sessions']],
+    ]
+    return hashlib.sha256(
+        json.dumps(material, sort_keys=True, default=str).encode()
+    ).hexdigest()
+
+
+def group_metrics(values: dict) -> dict:
+    result = {}
+    for key in WEIGHTS:
+        column = [row[key] for row in values.values()]
+        result[key] = (
+            max(column) if key == 'sla_pressure' else max(column) - min(column)
+        )
+    return result
+
+
+def improvement_percent(gain: Fraction, spread: Fraction) -> float | None:
+    return points(100 * gain / spread) if spread else None
+
+
+def global_key(row: dict) -> tuple:
+    return (*rank_key(row), row['session_id'], row['id'])
+
+
+def tie_reason(first: dict, second: dict) -> str | None:
+    if first['_gain'] != second['_gain']:
+        return None
+    # The first three keys are equal for two eligible options with equal exact gain.
+    fields = (
+        'overdue',
+        'sla_pressure',
+        'interviews',
+        'offers',
+        'mail',
+        'waiting_cvs',
+        'sessions',
+        'session_id',
+        'target_hr_id',
+    )
+    return next(
+        (
+            name
+            for name, a, b in zip(
+                fields, global_key(first)[3:], global_key(second)[3:], strict=True
+            )
+            if a != b
+        ),
+        None,
+    )
+
+
 class Allocation:
     def __init__(self, snapshot: dict) -> None:
         self.staff = {row['id']: row for row in snapshot['staff']}
@@ -148,14 +206,15 @@ class Allocation:
             if receiver is not source
         ]
 
-    def preview(self, sid: UUID, mail: dict) -> dict | None:
+    def preview(self, sid: UUID, mail: dict, *, context: str = '') -> dict | None:
         session = self.sessions.get(sid)
         if session is None:
             return None
         source = self.staff.get(session['assigned_hr_id'])
         choices = self.choices(session, mail)
         choices.sort(key=lambda row: (*rank_key(row), row['id']))
-        material = [WEIGHTS, THRESHOLDS, session, list(self.staff.values()), mail]
+        # Bind each recipient's version to the entire ranking, including other sessions' mail.
+        material = [WEIGHTS, THRESHOLDS, session, list(self.staff.values()), mail, context]
         fingerprint = hashlib.sha256(
             json.dumps(material, sort_keys=True, default=str).encode()
         )
@@ -189,6 +248,41 @@ class Allocation:
             'choices': choices,
         }
 
+    def explain(self, row: dict) -> dict:
+        source, target = row['source_hr_id'], row['id']
+        session = self.sessions[row['session_id']]
+        before = self.values[source]
+        after = {
+            **self.values,
+            source: criteria(shift(self.staff[source], session, -1)),
+            target: criteria(row['after']),
+        }
+        contributions = {}
+        for key, weight in WEIGHTS.items():
+            low, high = self.bounds[key]
+            contributions[key] = (
+                weight * Fraction(before[key] - after[source][key], high - low)
+                if low != high
+                else Fraction()
+            )
+        gaps = {k: before[k] - self.values[target][k] for k in WEIGHTS}
+        return {
+            'score_gap': points(self.scores[source] - self.scores[target]),
+            'raw_gaps': gaps,
+            'met': [
+                k for k, limit in THRESHOLDS['raw_gap'].items() if gaps[k] >= limit
+            ],
+            'pressure_limit': max(
+                before['sla_pressure'], self.values[target]['sla_pressure']
+            ),
+            'source_reduction': points(sum(contributions.values(), Fraction())),
+            'contributions': {k: points(n) for k, n in contributions.items()},
+            'source_after': after[source],
+            'group_before': group_metrics(self.values),
+            'group_after': group_metrics(after),
+            'improvement_percent': improvement_percent(row['_gain'], self.spread),
+        }
+
     def recommendations(self, mail_by_session: dict) -> dict:
         ranked = []
         if self.scores:
@@ -201,7 +295,16 @@ class Allocation:
                     for choice in self.choices(session, mail_by_session.get(sid, {}))
                     if choice['suggested']
                 )
-        ranked.sort(key=lambda row: (*rank_key(row), row['session_id'], row['id']))
+        ranked.sort(key=global_key)
+        for index, item in enumerate(ranked[:3]):
+            explanation = self.explain(item)
+            # Explain exact ties among the displayed alternatives only.
+            explanation['ties'] = [
+                {'rank': i + 1, 'criterion': reason}
+                for i, peer in enumerate(ranked[:3])
+                if i != index and (reason := tie_reason(item, peer))
+            ]
+            item['explanation'] = explanation
         for rank, item in enumerate(ranked, 1):
             item['rank'] = rank
             item.pop('_gain')
@@ -217,6 +320,7 @@ class Allocation:
             'thresholds': THRESHOLDS,
             'bounds': self.bounds if self.scores else {},
             'spread_before': points(self.spread),
+            'eligible_count': len(ranked),
             'recommendations': ranked[:3],
         }
 
@@ -237,16 +341,15 @@ def rank_key(choice: dict) -> tuple:
     )
 
 
-async def pending_mail(db: AsyncSession, sid: UUID | None = None) -> dict:
+async def pending_mail(db: AsyncSession) -> dict:
     rows = await db.execute(
         text("""
         SELECT e.session_id, e.status, count(*)
         FROM candidate_emails e JOIN recruitment_sessions s ON s.id=e.session_id
-        WHERE s.status='OPEN' AND (CAST(:sid AS uuid) IS NULL OR e.session_id=:sid)
+        WHERE s.status='OPEN'
           AND e.status IN ('DRAFT','QUEUED','SENDING','FAILED','UNKNOWN')
         GROUP BY e.session_id, e.status
-        """),
-        {'sid': sid},
+        """)
     )
     result = defaultdict(dict)
     for session_id, status, count in rows:
@@ -261,6 +364,7 @@ async def operations_snapshot(conn: DBConnection) -> dict:
         )
         snapshot = await read_operations(db)
         mail = await pending_mail(db)
+    snapshot['context_id'] = context_id(snapshot, mail)
     allocation = Allocation(snapshot)
     analysis = allocation.recommendations(mail)
     transfer_sessions = {row['session_id'] for row in analysis['recommendations']}
@@ -291,7 +395,27 @@ async def operations_snapshot(conn: DBConnection) -> dict:
     return {**snapshot, 'allocation': analysis}
 
 
-async def read_handoff(db: AsyncSession, sid: UUID) -> dict | None:
+async def read_handoff(
+    db: AsyncSession, sid: UUID, *, confirm_target: UUID | None = None
+) -> dict | None:
     snapshot = await read_operations(db)
-    mail = await pending_mail(db, sid)
-    return Allocation(snapshot).preview(sid, mail.get(sid, {}))
+    mail = await pending_mail(db)
+    allocation = Allocation(snapshot)
+    if confirm_target is not None:
+        # The preview also lists alternatives outside the global recommendations.
+        # Recompute eligibility using the same transaction as the reassignment.
+        top = allocation.recommendations(mail)['recommendations']
+        if not any(
+            row['session_id'] == sid
+            and row['id'] == confirm_target
+            and row['source_hr_id'] != confirm_target
+            and row['confirmable']
+            and not row['blockers']
+            for row in top
+        ):
+            return None
+    context = context_id(snapshot, mail)
+    result = allocation.preview(sid, mail.get(sid, {}), context=context)
+    if result is not None:
+        result['context_id'] = context
+    return result

@@ -21,6 +21,7 @@ from modules.ai.extract.application.services.cv_extraction import (
     _response_json_schema,
 )
 from modules.ai.extract.infrastructure.extractors.gemini_client import GeminiClient
+from modules.ai.extract.infrastructure.extractors.cv_evidence import supported_gender, supported_months
 from modules.ai.extract.infrastructure.extractors.gemini_schema import (
     GeminiCVSchemaLenient,
 )
@@ -64,9 +65,10 @@ class GeminiProfileExtractor(ProfileExtractorABC):
         )
         logger.debug('CV extraction raw response', raw=generated.text)
         try:
-            profile = GeminiCVSchemaLenient.model_validate_json(
-                generated.text
-            ).to_profile()
+            parsed = GeminiCVSchemaLenient.model_validate_json(generated.text)
+            profile = parsed.to_profile()
+            profile.candidate.gender = supported_gender(text, parsed.gender_quote)
+            profile.total_months_of_experience = supported_months(text, parsed.experience_quote)
             profile.extraction_llm_calls = [
                 generated.to_llm_call('cv_profile'),
             ]

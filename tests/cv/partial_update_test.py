@@ -53,6 +53,7 @@ from modules.cv.infrastructure.persistence.repositories.mock import (
 from modules.cv.presentation.api.profile_update import (
     candidate_router,
     cv_profile_router,
+    require_cv_editor,
 )
 from modules.cv.presentation.dtos.partial_update import (
     PartialUpdateCandidateRequestDTO,
@@ -313,6 +314,7 @@ def api_client(
         id=uuid.uuid4(),
         role=Role.HR,
     )
+    app.dependency_overrides[require_cv_editor] = app.dependency_overrides[require_session_viewer]
     return TestClient(app)
 
 

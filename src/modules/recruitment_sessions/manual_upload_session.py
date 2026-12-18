@@ -18,7 +18,7 @@ class ManualUploadSessionError(Exception):
 
 
 async def ensure_session_accepts_manual_upload(
-    conn: DBConnection, session_id: UUID
+    conn: DBConnection, session_id: UUID, *, actor_id: UUID | None
 ) -> RecruitmentSessionModel:
     async with conn.async_sessionmaker() as session:
         row = (
@@ -63,4 +63,9 @@ async def ensure_session_accepts_manual_upload(
             raise ManualUploadSessionError(
                 'Phiên chưa có HR phụ trách hợp lệ.', 409
             )
+        if actor_id != hr.id:
+            actor = await session.get(UserModel, actor_id) if actor_id else None
+            if actor is None or actor.role == Role.HR:
+                message = 'Bạn không phụ trách phiên tuyển dụng này.'
+                raise ManualUploadSessionError(message, 403)
         return recruitment

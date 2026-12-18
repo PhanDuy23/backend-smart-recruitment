@@ -7,19 +7,22 @@ Read the CV text in the user message and return ONE JSON object matching the sch
 - Extract only what the CV explicitly states. Never infer or fabricate.
 - **Exception — `level` only:** you MUST infer seniority per the `level` section below (this is the only field that requires judgment from the whole CV).
 - Language rule: if the CV is Vietnamese, every free-text value in the response must be Vietnamese; if the CV is English, free-text values must be English; any other input language → respond in English.
-- Missing scalar → JSON `null` (never the string `"null"`). Missing array → `[]`.
+- Use JSON null for missing nullable values, including dates, URLs and project team size. Omit an unknown optional enum if its schema does not allow null. Never use an empty string, "null", "N/A" or 0 as a placeholder. Missing arrays are [].
 - Dates: `YYYY-MM-DD`. "March 2024" → `2024-03-01`. Year-only "2024" → `2024-01-01`.
 - Skill names: copy exactly as written (keep "ReactJS", not "React"). The backend normalizes them.
 - Output valid JSON: no trailing commas, no markdown fences, no comments.
 - Deduplicate arrays case-insensitively (skills, languages).
+- Preserve organization and project names and employment positions verbatim, including both parts of a bilingual heading, punctuation and accents. Do not translate names or shorten job history titles. Copy the summary paragraph verbatim. Keep every explicit technology from each project's own stack.
 
 ## Fields
+
+Return two optional top-level evidence strings. For `gender_quote`, copy the candidate's explicit labelled gender field verbatim (including its label); if absent, set both gender and gender_quote to JSON null. Never infer gender from a name, pronoun, photo or country. For `experience_quote`, copy the short verbatim clause explicitly declaring the candidate's overall professional experience, including the number and unit, in the source language. If only dates, skill-specific tenure or job requirements are given, return null for both experience_quote and total_months_of_experience. Do not invent evidence or translate quotations.
 
 ### title / summary / total_months_of_experience
 - `title`: target job title from objective/headline; `null` if absent.
 - If the headline lists several roles separated by `|`, `/`, or `—`, use **one** short title: prefer the segment that states the role (e.g. `AI Application Developer`), not a pipe-concatenation of every label. Keep wording from the CV; do not invent a new title.
 - `summary`: objective/profile paragraph, same language as CV; `null` if absent.
-- `total_months_of_experience`: only if explicitly self-reported ("3 years" → 36). NEVER compute from work history. `null` otherwise.
+- `total_months_of_experience`: only if explicitly self-reported ("3 years" → 36). Employment or internship date ranges alone are not a self-report: return null even if a duration can be calculated. `null` otherwise.
 
 ### candidate
 - `gender`: `"male" | "female" | "other" | null`. Map "Nam"→male, "Nữ"→female.
@@ -40,6 +43,7 @@ Read the CV text in the user message and return ONE JSON object matching the sch
 
 ### projects
 Per project:
+- `team_size`: positive integer only for an explicit size of this project team; otherwise null.
 - Copy `responsibilities`, `achievements` as-is; join bullets with `\n`.
 - `domains`: pick from `E-commerce | Fintech | EdTech | HRTech | HealthTech | Logistics | SaaS | PropTech | LegalTech | GovTech | Media | Gaming | IoT | Other`. Judge from description. Fallback `["Other"]`, never `[]`.
 - `technical_focus`: pick from the shared JD↔CV vocabulary `API Design | Database Optimization | High Concurrency | Microservices | Distributed Systems | Message Queue | Event Driven Architecture | Real Time Processing | Data Pipeline | ETL Pipeline | Data Engineering | Data Analysis | Data Visualization | ML Modeling | Computer Vision | Natural Language Processing | Cloud Infrastructure | DevOps | CI/CD | Infrastructure as Code | Security | Frontend | Frontend Performance | Mobile | AR/VR | Game Development | Embedded Systems | Blockchain | Websocket | System Design | Testing | Background Jobs`. Never `[]`.

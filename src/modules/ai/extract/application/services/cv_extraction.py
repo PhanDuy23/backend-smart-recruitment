@@ -18,9 +18,11 @@ from modules.ai.extract.infrastructure.extractors.gemini_schema import (
 )
 
 _STR = {'type': 'string'}
-_INT = {'type': 'integer'}
-_NUM = {'type': 'number'}
-_BOOL = {'type': 'boolean'}
+_OPTIONAL_STR = {'type': ['string', 'null']}
+_DATE = {**_OPTIONAL_STR, 'format': 'date'}
+_MONTHS = {'type': ['integer', 'null'], 'minimum': 0}
+_NUM = {'type': ['number', 'null'], 'minimum': 0}
+_BOOL = {'type': ['boolean', 'null']}
 _STR_LIST = {'type': 'array', 'items': _STR}
 _SKILLS_USED_LIST = {
     'type': 'array',
@@ -31,8 +33,8 @@ _SKILLS_USED_LIST = {
 
 def _dated_fields() -> dict[str, Any]:
     return {
-        'start_date': _STR,
-        'end_date': _STR,
+        'start_date': _DATE,
+        'end_date': _DATE,
     }
 
 
@@ -40,14 +42,14 @@ def _project_item() -> dict[str, Any]:
     return {
         'type': 'object',
         'properties': {
-            'name': _STR,
-            'description': _STR,
-            'role': _STR,
-            'team_size': _INT,
-            'responsibilities': _STR,
-            'achievements': _STR,
-            'project_url': _STR,
-            'github_url': _STR,
+            'name': _OPTIONAL_STR,
+            'description': _OPTIONAL_STR,
+            'role': _OPTIONAL_STR,
+            'team_size': {'type': ['integer', 'null'], 'minimum': 1},
+            'responsibilities': _OPTIONAL_STR,
+            'achievements': _OPTIONAL_STR,
+            'project_url': _OPTIONAL_STR,
+            'github_url': _OPTIONAL_STR,
             'domains': _STR_LIST,
             'technical_focus': {
                 'type': 'array',
@@ -63,12 +65,12 @@ def _education_item() -> dict[str, Any]:
     return {
         'type': 'object',
         'properties': {
-            'institution': _STR,
-            'degree': _STR,
-            'field_of_study': _STR,
+            'institution': _OPTIONAL_STR,
+            'degree': _OPTIONAL_STR,
+            'field_of_study': _OPTIONAL_STR,
             'gpa': _NUM,
             'gpa_scale': _NUM,
-            'description': _STR,
+            'description': _OPTIONAL_STR,
             **_dated_fields(),
         },
     }
@@ -78,8 +80,8 @@ def _work_item() -> dict[str, Any]:
     return {
         'type': 'object',
         'properties': {
-            'company_name': _STR,
-            'position': _STR,
+            'company_name': _OPTIONAL_STR,
+            'position': _OPTIONAL_STR,
             'employment_type': {
                 'type': 'string',
                 'enum': [
@@ -90,11 +92,11 @@ def _work_item() -> dict[str, Any]:
                     'FREELANCE',
                 ],
             },
-            'location': _STR,
+            'location': _OPTIONAL_STR,
             'is_current': _BOOL,
-            'description': _STR,
-            'responsibilities': _STR,
-            'achievements': _STR,
+            'description': _OPTIONAL_STR,
+            'responsibilities': _OPTIONAL_STR,
+            'achievements': _OPTIONAL_STR,
             'domains': _STR_LIST,
             'technical_focus': {
                 'type': 'array',
@@ -110,13 +112,13 @@ def _certificate_item() -> dict[str, Any]:
     return {
         'type': 'object',
         'properties': {
-            'name': _STR,
-            'issuing_organization': _STR,
-            'issue_date': _STR,
-            'expiration_date': _STR,
-            'credential_id': _STR,
-            'credential_url': _STR,
-            'description': _STR,
+            'name': _OPTIONAL_STR,
+            'issuing_organization': _OPTIONAL_STR,
+            'issue_date': _DATE,
+            'expiration_date': _DATE,
+            'credential_id': _OPTIONAL_STR,
+            'credential_url': _OPTIONAL_STR,
+            'description': _OPTIONAL_STR,
         },
     }
 
@@ -126,25 +128,24 @@ def _response_json_schema() -> dict[str, Any]:
     return {
         'type': 'object',
         'properties': {
-            'title': _STR,
-            'summary': _STR,
-            'total_months_of_experience': _INT,
+            'title': _OPTIONAL_STR,
+            'summary': _OPTIONAL_STR,
+            'total_months_of_experience': _MONTHS,
+            'experience_quote': _OPTIONAL_STR,
+            'gender_quote': _OPTIONAL_STR,
             'level': {'type': 'string', 'enum': list(get_args(CvLevelEnum))},
             'candidate': {
                 'type': 'object',
                 'properties': {
-                    'full_name': _STR,
-                    'email': _STR,
-                    'phone_number': _STR,
-                    'address': _STR,
-                    'date_of_birth': _STR,
-                    'gender': {
-                        'type': 'string',
-                        'enum': ['male', 'female', 'other'],
-                    },
-                    'linked_in_url': _STR,
-                    'github_url': _STR,
-                    'portfolio_url': _STR,
+                    'full_name': _OPTIONAL_STR,
+                    'email': _OPTIONAL_STR,
+                    'phone_number': _OPTIONAL_STR,
+                    'address': _OPTIONAL_STR,
+                    'date_of_birth': _DATE,
+                    'gender': _OPTIONAL_STR,
+                    'linked_in_url': _OPTIONAL_STR,
+                    'github_url': _OPTIONAL_STR,
+                    'portfolio_url': _OPTIONAL_STR,
                 },
             },
             'skills': {
@@ -153,8 +154,8 @@ def _response_json_schema() -> dict[str, Any]:
                     'type': 'object',
                     'properties': {
                         'name': _STR,
-                        'months_of_experience': _INT,
-                        'canonical': _STR,
+                        'months_of_experience': _MONTHS,
+                        'canonical': _OPTIONAL_STR,
                     },
                     'required': ['name'],
                 },
@@ -165,7 +166,7 @@ def _response_json_schema() -> dict[str, Any]:
                     'type': 'object',
                     'properties': {
                         'name': _STR,
-                        'code': _STR,
+                        'code': _OPTIONAL_STR,
                         'proficiency': {
                             'type': 'string',
                             'enum': [
@@ -177,7 +178,7 @@ def _response_json_schema() -> dict[str, Any]:
                                 'native',
                             ],
                         },
-                        'certificate': _STR,
+                        'certificate': _OPTIONAL_STR,
                     },
                     'required': ['name'],
                 },
