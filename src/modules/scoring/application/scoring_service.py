@@ -38,6 +38,35 @@ from modules.scoring.domain.models import (
     SkillScoreDetail,
 )
 
+_SKILL_DISPLAY_NAMES: dict[str, str] = {
+    'git': 'Git',
+    'rest_api': 'REST API',
+    'fastapi': 'FastAPI',
+    'react': 'React',
+    'postgresql': 'PostgreSQL',
+    'redis': 'Redis',
+    'typescript': 'TypeScript',
+    'nodejs': 'Node.js',
+    'csharp': 'C#',
+    'dotnet': '.NET',
+    'docker': 'Docker',
+    'kubernetes': 'Kubernetes',
+    'aws': 'AWS',
+}
+
+
+def _skill_display_name(canonical: str) -> str:
+    key = (canonical or '').strip().lower()
+    if not key:
+        return canonical
+    if key in _SKILL_DISPLAY_NAMES:
+        return _SKILL_DISPLAY_NAMES[key]
+    return key.replace('_', ' ').title()
+
+
+def _skill_list_vi(canonicals: list[str]) -> str:
+    return ', '.join(_skill_display_name(c) for c in canonicals)
+
 
 def _build_tech_reason(
     tech_detail: list[SkillScoreDetail],
@@ -45,22 +74,44 @@ def _build_tech_reason(
     nice_missing: list[str],
 ) -> str:
     if not tech_detail:
-        return 'JD không yêu cầu kỹ năng cụ thể.'
+        return 'JD không yêu cầu kỹ năng kỹ thuật cụ thể.'
 
     proven = [d.canonical for d in tech_detail if d.evidence == 'proven']
     declared = [d.canonical for d in tech_detail if d.evidence == 'declared_only']
     missing = [d.canonical for d in tech_detail if d.evidence == 'missing']
     total = len(tech_detail)
 
-    parts = [f'{len(proven)}/{total} must-have proven']
+    parts: list[str] = [
+        (
+            f'Kỹ năng bắt buộc: {len(proven)}/{total} đã chứng minh '
+            f'(xuất hiện trong kinh nghiệm làm việc hoặc dự án)'
+        ),
+    ]
     if declared:
-        parts.append(f'{len(declared)} chỉ khai báo: {", ".join(declared)}')
+        parts.append(
+            f'Chỉ khai báo trong danh sách kỹ năng, chưa có bằng chứng thực chiến '
+            f'({len(declared)}): {_skill_list_vi(declared)}'
+        )
     if missing:
-        parts.append(f'thiếu: {", ".join(missing)}')
-    if nice_matched:
-        parts.append(f'{len(nice_matched)} nice-to-have khớp')
-    if nice_missing:
-        parts.append(f'{len(nice_missing)} nice-to-have thiếu')
+        parts.append(
+            f'Thiếu hoàn toàn — không khai báo và không chứng minh '
+            f'({len(missing)}): {_skill_list_vi(missing)}'
+        )
+
+    nice_total = len(nice_matched) + len(nice_missing)
+    if nice_total > 0:
+        parts.append(
+            f'Kỹ năng ưu tiên (nice-to-have): {len(nice_matched)}/{nice_total} '
+            f'đã chứng minh qua công việc/dự án'
+        )
+        if nice_matched:
+            parts.append(
+                f'Đã đạt ({len(nice_matched)}): {_skill_list_vi(nice_matched)}'
+            )
+        if nice_missing:
+            parts.append(
+                f'Chưa chứng minh ({len(nice_missing)}): {_skill_list_vi(nice_missing)}'
+            )
 
     return '. '.join(parts) + '.'
 
@@ -261,9 +312,6 @@ class ScoringService(IScoringService):
         penalty = self._penalty_calc.calculate(cv, jd)
         if s_tech < PENALTY_LOW_TECH_SKILL_THRESHOLD:
             factor = max(PENALTY_LOW_TECH_MIN_FACTOR, s_tech / PENALTY_LOW_TECH_SKILL_THRESHOLD)
-            penalty.missing_must_have_penalty = round(
-                penalty.missing_must_have_penalty * factor, 2,
-            )
             penalty.keyword_stuffing_penalty = round(
                 penalty.keyword_stuffing_penalty * factor, 2,
             )

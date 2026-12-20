@@ -458,7 +458,10 @@ class UploadAndExtractCvHandler:
             enriched_profile, proven, stats, flags = enricher.enrich(profile)
             step = 'map_extracted_profile'
             dto = map_extracted_profile(
-                enriched_profile, candidate=result.candidate, cv=result.cv
+                enriched_profile,
+                candidate=result.candidate,
+                cv=result.cv,
+                experience_stats=stats,
             )
             step = 'save_cv_detail'
             persist_started = monotonic()
@@ -517,6 +520,7 @@ class UploadAndExtractCvHandler:
                             experience_stats=structured['experience_stats'],
                             proven_skills=structured['proven_skills'],
                             red_flags=structured['red_flags'],
+                            total_months_of_experience=dto.total_months_of_experience,
                         )
                     )
                     baseline_result = await session.execute(

@@ -125,8 +125,8 @@ FOCUS_MATCH_WEIGHT: Final[float] = 0.40    # tỷ lệ technical_focus JD đư�
 # [PENALTY] P_penalty — điểm phạt trực tiếp
 # ===========================================================================
 
-# Must-have skills — tỷ lệ thiếu * trần (tránh phạt cứng chồng S_tech)
-PENALTY_MAX_MISSING_SKILLS: Final[float] = 7.0
+# Deprecated: thiếu must-have không còn vào penalty (chỉ S_tech). Giữ tên cho tương thích doc cũ.
+PENALTY_MAX_MISSING_SKILLS: Final[float] = 0.0
 
 # Job hopping: không gắn cờ khi thâm niên formal còn quá ngắn
 JOB_HOPPING_MIN_FORMAL_MONTHS: Final[int] = 12

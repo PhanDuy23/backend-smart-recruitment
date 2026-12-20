@@ -2,10 +2,6 @@
 
 from __future__ import annotations
 
-from modules.scoring.application.lang_match import (
-    best_cv_lang_rank_for_requirement,
-    lang_rank as _lang_rank,
-)
 from modules.scoring.application.skill_requirements import (
     jd_target_canonicals,
     missing_requirement_labels,
@@ -24,7 +20,6 @@ from modules.scoring.domain.constants import (
     PENALTY_KEYWORD_STUFFING_HEAVY,
     PENALTY_KEYWORD_STUFFING_MILD,
     PENALTY_MAX_EXP_RANGE,
-    PENALTY_MAX_MISSING_SKILLS,
     PENALTY_PER_MONTH_BELOW_MIN_EXP,
     KEYWORD_STUFFING_SKIP_MISSING_RATIO,
 )
@@ -120,10 +115,9 @@ class PenaltyCalculator(IPenaltyCalculator):
         )
         missing_ratio = missing_weight / resolved.total_units
 
+        # Chỉ truy vết — thiếu must-have đã làm giảm S_tech, không trừ penalty thêm.
         detail.missing_must_have_skills = missing_skills
-        detail.missing_must_have_penalty = round(
-            missing_ratio * PENALTY_MAX_MISSING_SKILLS, 2,
-        )
+        detail.missing_must_have_penalty = 0.0
 
         min_exp = jd.min_experience_months or 0
         if min_exp > 0:
@@ -147,17 +141,7 @@ class PenaltyCalculator(IPenaltyCalculator):
             if cv_rank < jd_rank:
                 violations.append(f'education: cần {jd.required_degree}')
 
-        for lang_req in jd.languages:
-            if lang_req.get('requirement_type') != 'required':
-                continue
-            lang_name = lang_req.get('language') or ''
-            jd_lv_rank = _lang_rank(lang_req.get('min_level'))
-            cv_lv_rank = best_cv_lang_rank_for_requirement(lang_name, cv.languages)
-
-            if cv_lv_rank < jd_lv_rank:
-                violations.append(
-                    f'language: {lang_name.lower()} (cần {lang_req.get("min_level")})'
-                )
+        # Ngoại ngữ required: chỉ S_lang_cert, không penalty (tránh chồng −20 component + −10 penalty).
 
         detail.hard_constraint_violations = violations
         detail.hard_constraint_penalty = min(

@@ -20,6 +20,10 @@ from modules.cv.domain.value_objects import (
     ProvenSkill,
     RedFlags,
 )
+from modules.cv.application.services.tech_major_match import (
+    is_tech_field_of_study,
+    load_tech_majors,
+)
 from shared.skill_canonical import resolve_skill_canonical
 
 _SRC_ROOT = Path(__file__).resolve().parents[4]  # .../backend-smart-recruitment/src
@@ -54,10 +58,6 @@ def _add_synonym(key: str, canonical: str) -> None:
         with _SYNONYMS_FILE.open('w', encoding='utf-8') as f:
             json.dump(data, f, ensure_ascii=False, indent=2)
         _load_json.cache_clear()
-
-
-def load_tech_majors() -> frozenset[str]:
-    return frozenset(_load_json('tech_majors.json'))
 
 
 def load_recognized_certs() -> frozenset[str]:
@@ -219,9 +219,11 @@ class CvEnrichmentService:
     def _enrich_educations(self, profile: CVProfile):
         out = []
         for edu in profile.educations:
-            field = (edu.field_of_study or '').strip().lower()
-            degree = (edu.degree or '').strip().lower()
-            is_tech = field in self._tech_majors or degree in self._tech_majors
+            is_tech = is_tech_field_of_study(
+                edu.field_of_study,
+                edu.degree,
+                tech_majors=self._tech_majors,
+            )
             gpa_scale = None
             if edu.gpa is not None:
                 gpa_val = float(edu.gpa)

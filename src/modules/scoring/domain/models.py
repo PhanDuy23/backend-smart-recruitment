@@ -159,7 +159,7 @@ class ScoringReasons:
     mà không cần đọc dữ liệu kỹ thuật chi tiết.
 
     Ví dụ:
-      tech     = "4/5 must-have proven, thiếu: golang. 2 nice-to-have khớp."
+      tech     = "Kỹ năng bắt buộc: 4/5 đã chứng minh... Kỹ năng ưu tiên: 2/4..."
       exp      = "avg top-3: 76.2, avg all: 68.4. Tất cả đã được đánh giá."
       domain   = "1/2 domains khớp (thiếu: e-commerce). 3/3 technical focus khớp."
       edu      = "bachelor đúng yêu cầu, đúng ngành kỹ thuật, GPA 3.5/4.0."

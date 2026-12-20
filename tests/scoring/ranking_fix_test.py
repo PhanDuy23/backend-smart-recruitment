@@ -113,8 +113,7 @@ def test_missing_secondary_frontend_skills_penalty_under_10():
     )
     detail = calc.calculate(cv, jd)
     assert set(detail.missing_must_have_skills) <= {'nextjs', 'rest_api', 'websocket'}
-    assert detail.missing_must_have_penalty < 10.0
-    assert detail.missing_must_have_penalty != 30.0
+    assert detail.missing_must_have_penalty == 0.0
 
 
 def test_uiux_without_jd_skills_has_no_stuffing_penalty():
