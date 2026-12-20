@@ -5,6 +5,10 @@ from datetime import UTC, date, datetime
 from uuid import uuid4
 
 from modules.ai.extract.domain.cv_profile import CVProfile
+from modules.cv.application.services.experience_months_sync import (
+    resolve_total_months_of_experience,
+)
+from modules.cv.domain.value_objects import ExperienceStats
 from modules.cv.domain.entities.candidate import Candidate
 from modules.cv.domain.entities.cv import Cv
 from modules.cv.domain.enums import SkillType
@@ -55,6 +59,7 @@ def map_extracted_profile(
     *,
     candidate: Candidate,
     cv: Cv,
+    experience_stats: ExperienceStats | None = None,
 ) -> CvDetailDTO:
     """Keep upload IDs and fallback names; unknown extracted fields remain NULL.
 
@@ -100,7 +105,14 @@ def map_extracted_profile(
         updated_at=cv.updated_at,
         title=profile.title or cv.title,
         summary=profile.summary,
-        total_months_of_experience=profile.total_months_of_experience,
+        total_months_of_experience=(
+            resolve_total_months_of_experience(
+                experience_stats,
+                profile.total_months_of_experience,
+            )
+            if experience_stats is not None
+            else profile.total_months_of_experience
+        ),
         expected_salary=None,
         currency=None,
         available_from=None,

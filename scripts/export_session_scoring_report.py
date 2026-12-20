@@ -162,8 +162,8 @@ def _render_md(
             lines.append('**Penalty breakdown:**')
             if penalty.get('missing_must_have_skills'):
                 lines.append(
-                    f'- Thiếu must-have: {penalty["missing_must_have_skills"]} '
-                    f'(-{penalty.get("missing_must_have_penalty", 0)})'
+                    f'- Must-have thiếu (đã tính trong điểm kỹ năng, không phạt thêm): '
+                    f'{penalty["missing_must_have_skills"]}'
                 )
             for pk, pl in (
                 ('exp_range_penalty', 'Thiếu kinh nghiệm'),

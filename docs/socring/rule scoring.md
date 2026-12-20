@@ -46,7 +46,7 @@ Mục tiêu là phân biệt ứng viên **thực sự dùng kỹ năng trong c�
   * Với `nice_to_have`, chỉ đếm kỹ năng **proven** (không tính declared-only).
   * **Proven nhưng `months_used = 0`:** `skill_score = max(prof_factor * (months_capped/cap), prof_factor * 0.5)`.
 * **Ràng buộc & Phạm vi:** $S_{\text{tech}} \in [0, 100]$. JD không có `must_have` lẫn `nice_to_have` $\rightarrow$ `DEFAULT_SCORE_NO_SKILLS = 100.0`.
-* **Tín hiệu kép (có chủ ý):** thiếu must-have vừa hạ $S_{\text{tech}}$ vừa có thể bị $P_{\text{penalty}}$ mục F.1 — HR cần đọc cả component lẫn penalty.
+* **Thiếu must-have:** Chỉ làm giảm $S_{\text{tech}}$ (và hiện trong `reasons.tech` / `penalty.missing_must_have_skills` để truy vết). **Không** còn trừ thêm $P_{\text{penalty}}$ vì skill thiếu.
 
 ---
 
@@ -106,7 +106,7 @@ Mục tiêu là phân biệt ứng viên **thực sự dùng kỹ năng trong c�
   JD không yêu cầu ngôn ngữ **và** không yêu cầu chứng chỉ $\rightarrow$ `DEFAULT_SCORE_NO_LANG_CERT = 75.0`.
 
 * **Ngoại ngữ:** Thang `beginner` … `native`.
-  * Có `required`: `lang_score` khởi đầu `100`; không đạt `−20` (đồng thời F.3 `−15`/vi phạm — **không** knockout). `preferred_*` đạt thêm `+3`.
+  * Có `required`: `lang_score` khởi đầu `100`; không đạt `−20` mỗi yêu cầu (**không** còn $P_{\text{penalty}}$ riêng cho TA). `preferred_*` đạt thêm `+3`.
   * Chỉ `preferred_*` (không `required`): khởi đầu `50`; đạt min_level `+35`; có ngôn ngữ nhưng dưới mức `+15`; không khai báo thì giữ `50`. Không còn mặc định `lang=100` cho mọi CV.
   * TOEIC/IELTS trên CV (nếu extract map vào `proficiency`) dùng cùng thang; không có quy đổi riêng trong scorer.
 
@@ -118,12 +118,9 @@ Mục tiêu là phân biệt ứng viên **thực sự dùng kỹ năng trong c�
 Khác với các thành phần $S_i$ (được nhân với trọng số $w_i$), $P_{\text{penalty}}$ là **điểm trừ trực tiếp** sau khi tính tổng có trọng số nhằm xử lý các rủi ro thực tế hoặc điều kiện bắt buộc không đạt.
 
 * **Các nguồn tạo penalty (tính bằng code Python):**
-  1. **Thiếu `must_have_skills`:** `weighted_missing / total_units * 7` (trần nhóm `7`). Unit hoàn toàn missing (không proven, không declared). Trên JD Frontend, skill ngoài core (language + framework chính) có trọng số `0.5`. Nhóm `skill_or_groups` (OR) tính 1 unit; nhánh không chọn không đưa vào missing. Khi $S_{\text{tech}} < 30$, phạt nhóm skill/stuffing nhân thêm hệ số (tối thiểu `0.45`).
+  1. **Thiếu `must_have_skills`:** Không trừ điểm penalty (đã phản ánh trong $S_{\text{tech}}$). `missing_must_have_skills` trong JSON vẫn được điền để truy vết. Tỷ lệ thiếu must-have vẫn dùng nội bộ để **bỏ qua** nhồi từ khóa khi `missing_ratio ≥ 0.70`. Khi $S_{\text{tech}} < 30$, chỉ **nhồi từ khóa** nhân thêm hệ số (tối thiểu `0.45`).
   2. **Lệch `experience_range`:** Chỉ `min_experience_months`. Phần thiếu **sau** ngưỡng `EXP_RANGE_PENALTY_THRESHOLD_MONTHS = 6` → trừ `1` điểm/tháng, trần `15`. `max_experience_months` **chưa** xử lý trong code.
-  3. **Vi phạm hard constraint (penalty):** Mỗi vi phạm trừ `10`, trần nhóm `20`. Trong code hiện tại:
-     * `languages` với `requirement_type = required` và CV không đạt `min_level` (proficiency; TOEIC ≥ 600 coi như đạt `intermediate` khi đọc chứng chỉ).
-     * `education.is_strict` cũng có nhánh trong `PenaltyCalculator`, nhưng case này **đã bị loại** ở hard filter (2b) trước — nhánh edu trong penalty không chạy thực tế.
-     * **`certifications.required` không** vào penalty — chỉ $S_{\text{lang\_cert}}$.
+  3. **Vi phạm hard constraint (penalty):** Mỗi vi phạm trừ `10`, trần nhóm `20`. Trong code hiện tại chỉ còn nhánh `education.is_strict` (thực tế **đã knockout** ở hard filter 2b — penalty edu hầu như không chạy). **`languages` required** và **`certifications.required`** chỉ trong $S_{\text{lang\_cert}}$, không penalty.
   4. **Rủi ro hồ sơ (`red_flags`):**
      * `job_hopping_detected = true` **và** thâm niên ≥ `12` tháng **và** ≥ 2 job formal `<12` tháng (loại intern/part-time): trừ `5` điểm. Intern + Fresher ngắn không bị hopping.
      * `employment_gaps_months` $> 6` (tổng gap tính từ timeline trong `CvEnrichmentService`): trừ `4` điểm.
@@ -164,7 +161,7 @@ Interface: `IHardFilter` tại `src/modules/scoring/domain/interfaces.py` — im
 | $S_{\text{domain}}$ | `0 – 100` | Tỷ lệ khớp `domains` & `technical_focus` (rule-based thuần, `0.60/0.40`) | Không dùng embedding; JD không yêu cầu → sub-metric đó = `1.0` |
 | $S_{\text{edu}}$ | `0 – 100` | Bậc học vấn vs `required_degree`, `is_tech_major` / `preferred_majors`, GPA chuẩn hóa | Không để bằng cấp/GPA lấn át năng lực làm việc thực tế |
 | $S_{\text{lang\_cert}}$ | `0 – 100` | Khớp `languages` (`requirement_type`, `min_level`) + `certifications` & `credibility_tier` | Kiểm tra hiệu lực chứng chỉ; JD không yêu cầu thì cho điểm cơ sở hợp lý |
-| $P_{\text{penalty}}$ | `>= 0` (trần 45) | Thiếu must-have, thiếu `min_exp`, `language` required, `red_flags` | Edu strict $\rightarrow$ knockout (2b), không penalty; cert required chỉ trong $S_{\text{lang\_cert}}$ |
+| $P_{\text{penalty}}$ | `>= 0` (trần 32) | Thiếu `min_exp`, `red_flags` | Thiếu must-have $\rightarrow$ $S_{\text{tech}}$; TA/cert $\rightarrow$ $S_{\text{lang\_cert}}$; edu strict $\rightarrow$ knockout (2b) |
 
 ---
 

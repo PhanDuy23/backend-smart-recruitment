@@ -5,7 +5,7 @@ from __future__ import annotations
 import uuid
 from decimal import Decimal
 from types import SimpleNamespace
-from unittest.mock import MagicMock
+from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 from dishka import Provider, Scope, make_async_container
@@ -152,9 +152,29 @@ def candidate_handler(candidate_repo: MockCandidateRepository) -> PartialUpdateC
     return PartialUpdateCandidateHandler(candidate_repo)
 
 
+class _AsyncContextManagerMock:
+    def __init__(self, value=None):
+        self.value = value
+
+    async def __aenter__(self):
+        return self.value
+
+    async def __aexit__(self, exc_type, exc_val, exc_tb):
+        return None
+
+
+def _make_db_conn_mock() -> SimpleNamespace:
+    session_mock = MagicMock()
+    session_mock.execute = AsyncMock(return_value=MagicMock())
+    session_mock.begin = lambda: _AsyncContextManagerMock(session_mock)
+    return SimpleNamespace(
+        async_sessionmaker=lambda: _AsyncContextManagerMock(session_mock),
+    )
+
+
 @pytest.fixture
-def db_conn_mock() -> MagicMock:
-    return MagicMock()
+def db_conn_mock() -> SimpleNamespace:
+    return _make_db_conn_mock()
 
 
 @pytest.fixture

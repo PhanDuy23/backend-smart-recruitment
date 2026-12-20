@@ -310,4 +310,4 @@ interface SessionCvItem {
 - **`jd_cv_similarity` ≠ `final_score`:** Sort field `jd_cv_similarity` dùng embedding; `final_score` là rule-based theo `rule scoring.md`.
 - **`has_unevaluated_items`:** Một số work/project chưa có `depth_evaluation` → `experience_depth` dùng fallback; hiển thị warning (xem mẫu UI §3.3).
 - **`disqualified`:** Hiện chỉ knockout `education.is_strict` + thiếu bậc. `final_score = 0`, breakdown tối giản; CV **vẫn** trong list/filter — dùng banner, không ẩn mặc định.
-- **Thiếu must-have:** Vừa giảm `component_scores.tech_skills` vừa có thể có `penalty.missing_must_have_penalty` — đọc cả hai khi giải thích cho HR.
+- **Thiếu must-have:** Chỉ giảm `component_scores.tech_skills`; `penalty.missing_must_have_skills` truy vết, `missing_must_have_penalty` luôn `0`.

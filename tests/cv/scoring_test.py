@@ -16,7 +16,8 @@ from modules.scoring.application.scorers.hard_filter import HardFilter
 from modules.scoring.application.scorers.lang_cert_scorer import LangCertScorer
 from modules.scoring.application.scorers.penalty_calculator import PenaltyCalculator
 from modules.scoring.application.scorers.tech_skills_scorer import TechSkillsScorer
-from modules.scoring.application.scoring_service import ScoringService
+from modules.scoring.application.scoring_service import ScoringService, _build_tech_reason
+from modules.scoring.domain.models import SkillScoreDetail
 from modules.scoring.domain.constants import (
     DECLARED_ONLY_SCORE_FACTOR,
     DEFAULT_SCORE_NO_DOMAIN,
@@ -328,12 +329,12 @@ def test_penalty_no_violations_returns_zero():
     assert detail.total == 0.0
 
 
-def test_penalty_missing_must_have():
+def test_penalty_missing_must_have_tracked_not_fined():
     calc = PenaltyCalculator()
     jd = _jd(must_have_skills=[{'canonical': 'golang', 'min_proficiency': None}])
     cv = _cv()
     detail = calc.calculate(cv, jd)
-    assert detail.missing_must_have_penalty == 7.0
+    assert detail.missing_must_have_penalty == 0.0
     assert 'golang' in detail.missing_must_have_skills
 
 
@@ -355,6 +356,21 @@ def test_penalty_language_tieng_anh_alias_meets_intermediate():
     )
     detail = calc.calculate(cv, jd)
     assert detail.hard_constraint_penalty == 0.0
+
+
+def test_penalty_language_required_not_met_no_hard_constraint_fine():
+    calc = PenaltyCalculator()
+    jd = _jd(
+        languages=[{
+            'language': 'english',
+            'requirement_type': 'required',
+            'min_level': 'intermediate',
+        }],
+    )
+    cv = _cv(languages=[])
+    detail = calc.calculate(cv, jd)
+    assert detail.hard_constraint_penalty == 0.0
+    assert detail.hard_constraint_violations == []
 
 
 def test_penalty_language_toeic_meets_intermediate_without_hard_violation():
@@ -503,3 +519,35 @@ def test_full_pipeline_reasons_populated():
     assert result.reasons.edu != ''
     assert result.reasons.lang_cert != ''
     assert result.reasons.penalty != ''
+
+
+def test_tech_reason_vietnamese_evidence_wording():
+    details = [
+        SkillScoreDetail(
+            canonical='python', evidence='proven',
+            months_used=12, months_capped=12,
+            proficiency_met=True, score_contribution=1.0,
+        ),
+    ] * 7 + [
+        SkillScoreDetail(
+            canonical='git', evidence='declared_only',
+            months_used=0, months_capped=0,
+            proficiency_met=False, score_contribution=0.25,
+        ),
+        SkillScoreDetail(
+            canonical='rest_api', evidence='declared_only',
+            months_used=0, months_capped=0,
+            proficiency_met=False, score_contribution=0.25,
+        ),
+    ]
+    reason = _build_tech_reason(
+        details,
+        nice_matched=['docker'],
+        nice_missing=['aws', 'jest', 'cicd', 'tailwind', 'redux'],
+    )
+    assert 'Kỹ năng bắt buộc: 7/9 đã chứng minh' in reason
+    assert 'Git' in reason
+    assert 'REST API' in reason
+    assert 'Chỉ khai báo' in reason
+    assert 'Kỹ năng ưu tiên' in reason
+    assert 'Chưa chứng minh (5)' in reason

@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from decimal import Decimal
 
+from modules.cv.application.services.tech_major_match import is_tech_field_of_study
 from modules.scoring.domain.constants import DEFAULT_SCORE_NO_EDUCATION
 from modules.scoring.domain.interfaces import IEducationScorer
 from modules.scoring.domain.models import CvScoringContext, JdScoringContext
@@ -100,6 +101,10 @@ class EducationScorer(IEducationScorer):
 
         # ── Major bonus ───────────────────────────────────────────────────────
         field_lower = (best.get('field_of_study') or '').lower()
+        is_tech = bool(best.get('is_tech_major')) or is_tech_field_of_study(
+            best.get('field_of_study'),
+            best.get('degree'),
+        )
         major_matched = False
         major_bonus = 0.0
 
@@ -107,11 +112,11 @@ class EducationScorer(IEducationScorer):
             if any(m in field_lower or field_lower in m for m in jd.preferred_majors):
                 major_bonus = _MAX_MAJOR_BONUS
                 major_matched = True
-            elif best.get('is_tech_major'):
+            elif is_tech:
                 major_bonus = _TECH_MAJOR_BONUS
             else:
                 major_bonus = -_NON_TECH_MAJOR_PENALTY
-        elif best.get('is_tech_major'):
+        elif is_tech:
             major_bonus = _TECH_MAJOR_BONUS
         else:
             major_bonus = -_NON_TECH_MAJOR_PENALTY
@@ -131,8 +136,8 @@ class EducationScorer(IEducationScorer):
         ]
         if major_matched:
             summary_parts.append(f"major ✓ (+{major_bonus})")
-        elif best.get('is_tech_major'):
-            summary_parts.append(f"tech major (+{major_bonus})")
+        elif is_tech:
+            summary_parts.append(f"ngành CNTT (+{major_bonus})")
         elif major_bonus < 0:
             summary_parts.append(f"non-tech major ({major_bonus})")
         if gpa_norm is not None:

@@ -11,6 +11,10 @@ from modules.ai.embed.schedule_embed import schedule_embedding_cv
 from modules.cv.application.exceptions import CvNotFoundError
 from modules.cv.application.services.cv_detail_loader import RepositoryCvDetailLoader
 from modules.cv.application.services.cv_detail_merge import anchor_candidate_id, merge_cv_detail
+from modules.cv.application.services.experience_months_sync import (
+    persist_experience_months_sync,
+    recompute_experience_stats,
+)
 from modules.cv.application.use_cases.partial_update_candidate import (
     PartialUpdateCandidateHandler,
 )
@@ -72,6 +76,23 @@ class PartialUpdateCvHandler:
         reloaded = await self._loader.load(cv_id)
         if reloaded is None:
             return Err(CvNotFoundError(cv_id))
+
+        if 'work_experiences' in dto.model_fields_set or (
+            'projects' in dto.model_fields_set
+        ):
+            stats = recompute_experience_stats(
+                reloaded.work_experiences,
+                reloaded.projects,
+            )
+            await persist_experience_months_sync(
+                self._db_conn,
+                cv_id,
+                stats,
+                reloaded.total_months_of_experience,
+            )
+            reloaded = await self._loader.load(cv_id)
+            if reloaded is None:
+                return Err(CvNotFoundError(cv_id))
 
         schedule_embedding_cv(
             self._db_conn,

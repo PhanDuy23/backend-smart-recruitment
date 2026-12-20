@@ -22,7 +22,7 @@ Return two optional top-level evidence strings. For `gender_quote`, copy the can
 - `title`: target job title from objective/headline; `null` if absent.
 - If the headline lists several roles separated by `|`, `/`, or `—`, use **one** short title: prefer the segment that states the role (e.g. `AI Application Developer`), not a pipe-concatenation of every label. Keep wording from the CV; do not invent a new title.
 - `summary`: objective/profile paragraph, same language as CV; `null` if absent.
-- `total_months_of_experience`: only if explicitly self-reported ("3 years" → 36). Employment or internship date ranges alone are not a self-report: return null even if a duration can be calculated. `null` otherwise.
+- `total_months_of_experience`: only if explicitly self-reported ("3 years" → 36). Employment or internship date ranges alone are not a self-report: return null even if a duration can be calculated. NEVER compute from work history in this JSON field. `null` otherwise. After save, the backend may overwrite `cvs.total_months_of_experience` from computed work timeline (formal + internship months).
 
 ### candidate
 - `gender`: `"male" | "female" | "other" | null`. Map "Nam"→male, "Nữ"→female.
