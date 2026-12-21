@@ -310,7 +310,10 @@ class OfferService:
             if offer is None:
                 msg = 'Không tìm thấy offer.'
                 raise NotFoundError(msg)
-            await self._load_session(db, offer.recruitment_session_id, actor)
+            session = await self._load_session(db, offer.recruitment_session_id, actor)
+            if session.status != 'OPEN':
+                msg = 'Phiên tuyển dụng đã đóng, không thể cập nhật offer.'
+                raise ConflictError(msg)
             if offer.status in _TERMINAL_STATUSES:
                 msg = 'Offer đã kết thúc, không thể cập nhật thông tin.'
                 raise ConflictError(msg)
@@ -350,7 +353,10 @@ class OfferService:
             if offer is None:
                 msg = 'Không tìm thấy offer.'
                 raise NotFoundError(msg)
-            await self._load_session(db, offer.recruitment_session_id, actor)
+            session = await self._load_session(db, offer.recruitment_session_id, actor)
+            if session.status != 'OPEN':
+                msg = 'Phiên tuyển dụng đã đóng, không thể thay đổi trạng thái offer.'
+                raise ConflictError(msg)
 
             allowed = _ALLOWED_TRANSITIONS.get(offer.status, set())
             if dto.status not in allowed:

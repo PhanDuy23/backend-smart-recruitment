@@ -88,17 +88,35 @@ async def require_cv_note_editor(
 
 
 async def _check_cv_assignment(id_: UUID, request: Request, actor: User) -> User:
-    # A link or open tab from before a handoff must not retain HR write access.
-    if actor.role == Role.HR:
-        conn = await request.state.dishka_container.get(DBConnection)
-        async with conn.async_sessionmaker() as db:
-            assigned = await db.scalar(
-                select(RecruitmentSessionModel.assigned_hr_id)
-                .join(CvModel, CvModel.recruitment_session_id == RecruitmentSessionModel.id)
+    # A link or open tab from before a handoff must not retain HR write access,
+    # and CLOSED sessions must reject all CV write operations with 409 Conflict.
+    conn = await request.state.dishka_container.get(DBConnection)
+    async with conn.async_sessionmaker() as db:
+        row = (
+            await db.execute(
+                select(
+                    RecruitmentSessionModel.assigned_hr_id,
+                    RecruitmentSessionModel.status,
+                )
+                .join(
+                    CvModel,
+                    CvModel.recruitment_session_id == RecruitmentSessionModel.id,
+                )
                 .where(CvModel.id == id_, CvModel.deleted_at.is_(None))
             )
-        if assigned != actor.id:
+        ).first()
+    if row is None:
+        if actor.role == Role.HR:
             raise HTTPException(404, 'Không tìm thấy hồ sơ trong phiên phụ trách.')
+        return actor
+    assigned_hr_id, session_status = row
+    if actor.role == Role.HR and assigned_hr_id != actor.id:
+        raise HTTPException(404, 'Không tìm thấy hồ sơ trong phiên phụ trách.')
+    if session_status != 'OPEN':
+        raise HTTPException(
+            409,
+            'Phiên tuyển dụng đã kết thúc, không thể thao tác trên hồ sơ này.',
+        )
     return actor
 
 

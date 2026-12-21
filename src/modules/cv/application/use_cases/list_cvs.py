@@ -1,4 +1,5 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
+from uuid import UUID
 
 from simple_result import Err, Ok, Result
 
@@ -21,6 +22,7 @@ from shared.application.instrumentation import ListingUseCaseInstrumentation
 @dataclass
 class ListCvsCommand:
     filter: ListCvsFilterRequestDTO
+    assigned_hr_id: UUID | None = None
 
 
 @dataclass
@@ -40,6 +42,8 @@ class ListCvsHandler:
     async def handle(self, command: ListCvsCommand) -> Result[ListCvsResult, Exception]:
         self._instrumentation.before()
         criteria = to_list_cvs_criteria(command.filter)
+        if command.assigned_hr_id is not None:
+            criteria = replace(criteria, assigned_hr_id=command.assigned_hr_id)
 
         try:
             models, levels, total, jd_match_by_id = await self._cv_list_repo.list_filtered(
