@@ -40,6 +40,7 @@ from modules.cv.infrastructure.persistence.models.tables.skill import (
 from modules.cv.infrastructure.persistence.models.tables.work_experience import (
     WorkExperienceModel,
 )
+from modules.recruitment_sessions.models import RecruitmentSessionModel
 
 
 def _ilike_contains(column: ColumnElement, value: str | None) -> ColumnElement | None:
@@ -66,6 +67,13 @@ def build_cv_list_id_query(criteria: ListCvsCriteria) -> Select:  # noqa: C901, 
     if criteria.recruitment_session_id is not None:
         where_clauses.append(
             CvModel.recruitment_session_id == criteria.recruitment_session_id
+        )
+    if criteria.assigned_hr_id is not None:
+        where_clauses.append(
+            exists().where(
+                RecruitmentSessionModel.id == CvModel.recruitment_session_id,
+                RecruitmentSessionModel.assigned_hr_id == criteria.assigned_hr_id,
+            )
         )
     stmt = (
         select(CvModel.id)

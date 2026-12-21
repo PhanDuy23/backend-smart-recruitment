@@ -102,6 +102,7 @@ class LanguageFilterCriteria:
 class ListCvsCriteria:
     """Phiên tuyển dụng (tùy chọn khi liệt kê; khi sort theo JD–CV, repository resolve `jd_id` từ session)."""
     recruitment_session_id: UUID | None = None
+    assigned_hr_id: UUID | None = None
     page: int = 1
     page_size: int = 20
     expand: CvListExpand = CvListExpand.SUMMARY
