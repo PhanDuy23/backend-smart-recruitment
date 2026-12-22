@@ -14,7 +14,11 @@ def to_api_datetime(value: float | date | datetime | None) -> datetime | None:
     if value is None:
         return None
     if isinstance(value, datetime):
-        return value
+        return (
+            value.replace(tzinfo=UTC)
+            if value.tzinfo is None
+            else value.astimezone(UTC)
+        )
     if isinstance(value, date):
         return datetime(value.year, value.month, value.day, tzinfo=UTC)
     ts = max(value, _MIN_TIMESTAMP)

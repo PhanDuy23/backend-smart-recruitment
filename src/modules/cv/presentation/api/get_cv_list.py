@@ -11,7 +11,7 @@ from modules.cv.presentation.dtos.cv_detail import CvDetailDTO
 from modules.cv.presentation.dtos.cv_list_summary import CvListSummaryDTO
 from modules.cv.presentation.dtos.list_cv_filter import ListCvsFilterRequestDTO
 from modules.cv.presentation.endpoints import CV_FILTER, CV_PREFIX
-from modules.users.domain.entities import User
+from modules.users.domain.entities import Role, User
 from shared.presentation.responses import PaginatedResponse, paginated_response
 
 router = APIRouter(
@@ -23,12 +23,13 @@ router = APIRouter(
 
 @router.post(CV_FILTER)
 async def list_cvs_filter(
-    _: Annotated[User, Depends(require_interview_participant)],
+    actor: Annotated[User, Depends(require_interview_participant)],
     body: ListCvsFilterRequestDTO,
     handler: FromDishka[ListCvsHandler],
 ) -> PaginatedResponse[CvListSummaryDTO | CvDetailDTO]:
     command = ListCvsCommand(
         filter=body,
+        assigned_hr_id=actor.id if actor.role == Role.HR else None,
     )
     result = await handler.handle(command)
     if not result:

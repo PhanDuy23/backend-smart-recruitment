@@ -10,7 +10,7 @@ from decimal import Decimal
 import re
 from typing import Literal
 from uuid import UUID
-from datetime import datetime
+from datetime import datetime, timezone
 
 from pydantic import (
     BaseModel,
@@ -110,6 +110,7 @@ class CreateSessionRequest(BaseModel):
             raise ValueError(
                 'Currency is required when salary_min or salary_max is set.'
             )
+        _validate_session_deadlines(self.application_deadline, self.sla_due_at)
         return self
 
 
@@ -150,7 +151,29 @@ class UpdateSessionRequest(BaseModel):
             raise ValueError(
                 'Currency is required when salary_min or salary_max is set.'
             )
+        _validate_session_deadlines(self.application_deadline, self.sla_due_at)
         return self
+
+
+def _validate_session_deadlines(
+    application_deadline: datetime | None, sla_due_at: datetime | None
+) -> None:
+    if application_deadline is None or sla_due_at is None:
+        return
+    dl = (
+        application_deadline.astimezone(timezone.utc)
+        if application_deadline.tzinfo is not None
+        else application_deadline.replace(tzinfo=timezone.utc)
+    )
+    sla = (
+        sla_due_at.astimezone(timezone.utc)
+        if sla_due_at.tzinfo is not None
+        else sla_due_at.replace(tzinfo=timezone.utc)
+    )
+    if sla < dl:
+        raise ValueError(
+            'Hạn hoàn thành phải lớn hơn hoặc bằng hạn nhận hồ sơ.'
+        )
 
 
 class SessionUserSummary(BaseModel):
