@@ -1,7 +1,7 @@
 from abc import ABC
-from datetime import datetime
+from datetime import UTC, datetime
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 class DTO(BaseModel, ABC):
@@ -29,6 +29,13 @@ class EntityResponseDTO(ResponseDTO, ABC):
     updated_at: datetime = Field(
         ..., description='Last update time (ISO 8601 in JSON, same semantics as DB)'
     )
+
+    @field_validator('created_at', 'updated_at', mode='after')
+    @classmethod
+    def _ensure_utc(cls, value: datetime) -> datetime:
+        if value.tzinfo is None:
+            return value.replace(tzinfo=UTC)
+        return value.astimezone(UTC)
 
 
 class DBHealthStatus(BaseModel):
