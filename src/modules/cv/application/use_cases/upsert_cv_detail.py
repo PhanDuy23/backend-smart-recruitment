@@ -133,15 +133,16 @@ class UpsertCvDetailHandler:
             candidate = await self._upsert_candidate(
                 dto, updated_by, command.anchor_candidate_id
             )
-            if command.reuse_candidate_cv:
+            if command.reuse_candidate_cv and dto.recruitment_session_id is not None:
                 matches = [
                     item
                     for item in await self._cv_repo.all_by_candidate(candidate.id)
-                    if item.id != cv_id and item.deleted_at is None
+                    if item.id != cv_id
+                    and item.deleted_at is None
+                    and item.recruitment_session_id == dto.recruitment_session_id
                 ]
                 if matches:
-                    # Older data may already contain multiple CVs. Prefer a
-                    # completed CV, then the latest update, with a stable tie-break.
+                    # Chỉ gộp trong cùng một phiên tuyển dụng; ưu tiên CV đã COMPLETED rồi đến bản cập nhật mới nhất.
                     cv_id = max(
                         matches,
                         key=lambda item: (

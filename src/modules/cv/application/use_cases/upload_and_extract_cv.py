@@ -389,7 +389,7 @@ class UploadAndExtractCvHandler:
         updated_by=None,
         parse_path: Path | None = None,
         confirmed_text: str | None = None,
-        reuse_candidate_cv: bool = False,
+        reuse_candidate_cv: bool = True,
         authorize=None,
     ) -> Result[UploadCvFileResult, Exception]:
         step = 'set_processing_status'
@@ -485,7 +485,31 @@ class UploadAndExtractCvHandler:
             temporary_cv_id = result.cv.id
             temporary_candidate_id = result.candidate.id
             if detail.cv.id != temporary_cv_id:
+                from sqlalchemy import update as sa_update
+
+                from modules.cv.infrastructure.persistence.models.tables.cv_file import (
+                    CvFileModel,
+                )
+                from modules.email_cv.models import GmailCvImport
+
+                async with self._db_conn.async_sessionmaker() as session, session.begin():
+                    # Hạ các file cũ của CV xuống phụ để file mới tải lên luôn là bản chính (latest CV).
+                    await session.execute(
+                        sa_update(CvFileModel)
+                        .where(
+                            CvFileModel.cv_id == detail.cv.id,
+                            CvFileModel.id != result.cv_file.id,
+                        )
+                        .values(is_primary=False)
+                    )
+                    # Cập nhật bản ghi import trỏ về CV tái sử dụng trước khi xóa CV tạm.
+                    await session.execute(
+                        sa_update(GmailCvImport)
+                        .where(GmailCvImport.cv_file_id == result.cv_file.id)
+                        .values(cv_id=detail.cv.id)
+                    )
                 result.cv_file.cv_id = detail.cv.id
+                result.cv_file.is_primary = True
                 await self._update_file(result)
             result.candidate = detail.candidate
             result.cv = detail.cv
