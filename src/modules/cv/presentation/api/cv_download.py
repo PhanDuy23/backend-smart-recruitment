@@ -1,4 +1,6 @@
+import unicodedata
 from typing import Annotated
+from urllib.parse import quote
 from uuid import UUID
 
 from dishka import FromDishka
@@ -20,6 +22,20 @@ router = APIRouter(
 )
 
 
+def _build_inline_content_disposition(file_name: str) -> str:
+    cleaned = file_name.replace('\r', '').replace('\n', '').replace('"', '').strip()
+    ascii_fallback = (
+        unicodedata.normalize('NFKD', cleaned.replace('đ', 'd').replace('Đ', 'D'))
+        .encode('ascii', 'ignore')
+        .decode('ascii')
+        .strip()
+    )
+    if not ascii_fallback or ascii_fallback.startswith('.'):
+        ascii_fallback = f'cv{ascii_fallback}'
+    utf8_encoded = quote(cleaned or ascii_fallback, safe='')
+    return f'inline; filename="{ascii_fallback}"; filename*=UTF-8\'\'{utf8_encoded}'
+
+
 @router.get(CV_FILE)
 async def download_cv_file(
     id_: UUID,
@@ -36,13 +52,12 @@ async def download_cv_file(
         raise exc
 
     payload = result.unwrap_value()
-    safe_name = payload.file_name.replace('"', '')
     return Response(
         content=payload.content,
         media_type=payload.media_type,
         headers={
             'Cache-Control': 'no-store',
             'X-Content-Type-Options': 'nosniff',
-            'Content-Disposition': f'inline; filename="{safe_name}"',
+            'Content-Disposition': _build_inline_content_disposition(payload.file_name),
         },
     )

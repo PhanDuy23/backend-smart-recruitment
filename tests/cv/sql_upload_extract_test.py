@@ -110,7 +110,7 @@ async def test_real_sql_repositories_upload_extract_and_query(
         assert (
             await language_repo.get_or_create('Regression language', 'en')
         ).id == first_language.id
-        # Each manual upload keeps a separate CV for the same candidate.
+        # Re-uploading in the same session reuses the candidate's CV and makes the latest file primary.
         repeated = await handler.handle(
             UploadCvFileCommand(
                 original_filename=sample.name,
@@ -120,18 +120,22 @@ async def test_real_sql_repositories_upload_extract_and_query(
         )
         assert repeated, str(repeated.unwrap_error()) if not repeated else ''
         replacement = repeated.unwrap_value()
-        assert replacement.cv.id != uploaded.cv.id
+        assert replacement.cv.id == uploaded.cv.id
         assert replacement.candidate.id == uploaded.candidate.id
-        assert replacement.cv_file.cv_id == replacement.cv.id
+        assert replacement.cv_file.cv_id == uploaded.cv.id
         assert replacement.cv_file.processing_status.value == 'processing'
         assert replacement.cv_file.id != uploaded.cv_file.id
+        assert replacement.cv_file.is_primary is True
         assert (
             len(await SQLCvRepository(conn).all_by_candidate(uploaded.candidate.id))
-            == 2
+            == 1
         )
-        assert len(await SQLCvFileRepository(conn).all_by_cv(uploaded.cv.id)) == 1
+        files_after_second = await SQLCvFileRepository(conn).all_by_cv(uploaded.cv.id)
+        assert len(files_after_second) == 2
+        primary_ids = [f.id for f in files_after_second if f.is_primary]
+        assert primary_ids == [replacement.cv_file.id]
         assert await candidates.count() == 1
-        # Legacy duplicate CVs must not prevent subsequent uploads.
+        # Legacy duplicate CVs in the same session reuse the completed CV without deleting legacy rows.
         legacy = uploaded.cv.model_copy(
             update={
                 'id': uuid4(),
@@ -139,22 +143,41 @@ async def test_real_sql_repositories_upload_extract_and_query(
             }
         )
         await SQLCvRepository(conn).create(legacy)
-        repeated = await handler.handle(
+        repeated_again = await handler.handle(
             UploadCvFileCommand(
                 original_filename=sample.name,
                 file_content=sample.read_bytes(),
                 recruitment_session_id=session_id,
             )
         )
-        assert repeated, str(repeated.unwrap_error()) if not repeated else ''
-        assert repeated.unwrap_value().cv.id not in {
-            uploaded.cv.id, replacement.cv.id, legacy.id
-        }
+        assert repeated_again, (
+            str(repeated_again.unwrap_error()) if not repeated_again else ''
+        )
+        assert repeated_again.unwrap_value().cv.id == uploaded.cv.id
         assert (
             len(await SQLCvRepository(conn).all_by_candidate(uploaded.candidate.id))
-            == 4
+            == 2
         )
         assert await SQLCvRepository(conn).get_by_id(legacy.id) is not None
+        # Uploading in a different recruitment session creates a separate CV for the same candidate.
+        other_session = await handler.handle(
+            UploadCvFileCommand(
+                original_filename=sample.name,
+                file_content=sample.read_bytes(),
+                recruitment_session_id=uuid4(),
+            )
+        )
+        assert other_session, (
+            str(other_session.unwrap_error()) if not other_session else ''
+        )
+        other_cv = other_session.unwrap_value()
+        assert other_cv.candidate.id == uploaded.candidate.id
+        assert other_cv.cv.id != uploaded.cv.id
+        assert other_cv.cv.id != legacy.id
+        assert (
+            len(await SQLCvRepository(conn).all_by_candidate(uploaded.candidate.id))
+            == 3
+        )
         await _check_child_queries(conn, uploaded.cv.id)
     finally:
         await container.close()
